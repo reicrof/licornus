@@ -1,0 +1,33 @@
+{
+  "manifestVersion": 1,
+  "id": "neon_rash",
+  "version": "1.0.0",
+  "title": "Ultimatron - Neon Rash",
+  "instructions": "Last bike riding wins. Avoid light walls and bank charged discs. Three damage wrecks your bike.",
+  "controls": "Mouse aim   Hold LMB to charge   RMB recall   Shift boost   C guard",
+  "min": 2,
+  "max": 12,
+  "distribution": "package",
+  "requires": {
+    "licornusApi": 1,
+    "features": [
+      "humanoid.hands",
+      "trails"
+    ],
+    "assets": [
+      "characters.humanoid",
+      "props.ion",
+      "animations.idle",
+      "local.ride",
+      "local.throw"
+    ]
+  },
+  "optionalAssets": [
+    "faces.focused",
+    "sound.tap",
+    "sound.impact",
+    "sound.launch",
+    "sound.catch"
+  ],
+  "preview": true
+}

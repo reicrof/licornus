@@ -1,0 +1,26 @@
+{
+  "manifestVersion": 1,
+  "id": "quick_tap",
+  "version": "1.0.0",
+  "title": "Quick Tap",
+  "instructions": "Land the last tap on the shared counter. Save a charge for the finish!",
+  "controls": "Tap Action to press the button",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 1,
+    "features": [
+      "humanoid.hands"
+    ],
+    "assets": [
+      "characters.humanoid",
+      "animations.idle",
+      "local.button_press"
+    ]
+  },
+  "optionalAssets": [
+    "faces.focused",
+    "sound.tap"
+  ]
+}

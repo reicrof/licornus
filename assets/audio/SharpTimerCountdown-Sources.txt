@@ -1,0 +1,14 @@
+SharpTimerCountdown.wav
+Approved single cue: SharpTimer-Countdown-Beep.wav
+ChatGPT Library: libfile_869c06fd30ec8191846118f671f3ac56
+Original source: Setting Electronic Timer 1 Beep, Rudmer_Rotteveel
+https://freesound.org/people/Rudmer_Rotteveel/sounds/536422/
+License: CC0 https://creativecommons.org/publicdomain/zero/1.0/
+User-approved derivative of the public HQ preview, normalized about -3.1 dBFS.
+Exact user-downloaded bytes verified 2026-10-08; no new trimming, normalization or generation.
+SHA256: 16a1d427a2c0c632c2cc6f886a0a1c88693b837e249323a3b7a91d98b0470b47
+Mono, 48000 Hz, signed 16-bit PCM, 9950 samples, 0.207291667 seconds.
+WAV exception: this 19,944-byte single attack/decay cue uses sample-accurate late seeks;
+retain the exact approved PCM and duration without MP3 encoder/import padding.
+Only this source recording is imported; Unity PCM/preloaded import preserves its attack.
+Playback uses authored level 1 and shared SFX/Master routing.

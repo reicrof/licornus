@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 1,
+  "id": "dawnstone_keep",
+  "version": "1.0.0",
+  "title": "Dawnstone Keep",
+  "instructions": "Race to the gate. Stop before the red signal or return to your last checkpoint.",
+  "controls": "Hold Action to run. Release to stop",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 1,
+    "features": [
+      "humanoid.hands",
+      "race_movement"
+    ],
+    "assets": [
+      "characters.humanoid",
+      "animations.idle",
+      "animations.run"
+    ]
+  },
+  "optionalAssets": [
+    "faces.hurt",
+    "sound.tap"
+  ]
+}
