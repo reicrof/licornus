@@ -154,6 +154,26 @@ static inline LcVec lc_ray(LcVec forward, float verticalFov, float aspect, LcPoi
     return lc_vunit(lc_vadd(forward, lc_vadd(lc_vmul(right, (2 * pointer.x - 1) * tangent * aspect),
                                              lc_vmul(up, (1 - 2 * pointer.y) * tangent))));
 }
+// Project a point onto the logical 16:9 canvas of a perspective scene.
+static inline bool lc_project(const LcScene *s, LcVec point, float *x, float *y) {
+    if (!s || !x || !y || s->orthoHeight > 0 || !(s->fov > 0 && s->fov < LC_PI)) {
+        return false;
+    }
+    LcVec v = lc_vsub(point, s->eye), forward = lc_aim(s->yaw, s->pitch);
+    LcVec right = {cosf(s->yaw), 0, sinf(s->yaw)};
+    float distance = lc_vdot(v, forward);
+    if (!(distance > .00001f)) {
+        return false;
+    }
+    float factor = 360.f / (distance * tanf(s->fov * .5f));
+    *x = 640 + lc_vdot(v, right) * factor;
+    *y = 360 - lc_vdot(v, lc_vcross(right, forward)) * factor;
+    return *x >= 0 && *x < 1280 && *y >= 0 && *y < 720;
+}
+// Downward pointer ray against the ground at y=0. Supply a stable horizon aim.
+static inline LcVec lc_ground_hit(LcVec eye, LcVec ray, LcVec fallback) {
+    return ray.y < -.00001f && eye.y >= 0 ? lc_vadd(eye, lc_vmul(ray, -eye.y / ray.y)) : fallback;
+}
 // First contact with a rounded box. Split at the six slab planes. Inside
 // each interval the closest feature stays fixed and the distance is quadratic.
 static inline float lc_cast_rounded_box(LcVec p, LcVec v, LcVec half, float radius) {

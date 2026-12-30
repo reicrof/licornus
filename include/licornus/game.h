@@ -185,6 +185,12 @@ typedef struct {
     } copy[256];
     LcVec sunDirection, sunColor, ambient;
     bool spriteLayer;
+    // Non-participant instances share prepared wardrobe models and motion bindings.
+    unsigned extras;
+    struct {
+        unsigned source;
+        LcActor actor;
+    } extra[64];
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -197,6 +203,19 @@ static inline bool lc_radial_copies(LcScene *s, unsigned first, unsigned count) 
     s->radialFirst = first;
     s->radialLength = s->boxes - first;
     s->radialCopies = count;
+    return true;
+}
+static inline bool lc_extra(LcScene *s, unsigned source, LcVec at, float yaw, float scale, const char *clip,
+                            float seconds) {
+    if (!s || source >= LC_PLAYERS || !clip || !*clip || strlen(clip) >= sizeof s->extra[0].actor.clip ||
+        s->extras >= sizeof s->extra / sizeof s->extra[0] || !(scale > 0) ||
+        !isfinite(at.x + at.y + at.z + yaw + scale + seconds)) {
+        return false;
+    }
+    unsigned i = s->extras++;
+    s->extra[i].source = source;
+    s->extra[i].actor = (LcActor){.at = at, .yaw = yaw, .time = seconds, .scale = scale};
+    strcpy(s->extra[i].actor.clip, clip);
     return true;
 }
 static inline bool lc_sheet(LcScene *s, const char *image, unsigned background) {
@@ -584,6 +603,25 @@ static inline bool lc_attach(LcScene *s, unsigned seat, const char *joint, const
     m->seat = seat + 1;
     strcpy(m->joint, joint);
     s->mounted |= 1u << seat;
+    return true;
+}
+// Use one zeroed group per material, part and scale for this draw only.
+typedef struct {
+    unsigned first;
+} LcPropGroup;
+static inline bool lc_repeat(LcScene *s, LcPropGroup *group, const char *part, LcVec at, float yaw,
+                             float pitch, float scale, unsigned color) {
+    if (!s || !group) {
+        return false;
+    }
+    if (group->first) {
+        return lc_prop_copy(s, group->first - 1, at, yaw, pitch);
+    }
+    if (!lc_prop(s, part, at.x, at.y, at.z, yaw, scale, color)) {
+        return false;
+    }
+    group->first = s->props;
+    s->propTilt[s->props - 1] = pitch;
     return true;
 }
 // A rigid track stores equally spaced keys in model space. Placement and

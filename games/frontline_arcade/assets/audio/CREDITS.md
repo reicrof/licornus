@@ -1,0 +1,1 @@
+This private build uses the local GameJam2026 track The Last Red Banner. The effects are rendered from the supplied FrontlineSynth recipes and the variants selected in FrontlineAudio. Verify redistribution rights before sharing.

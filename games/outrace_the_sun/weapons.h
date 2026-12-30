@@ -56,8 +56,7 @@ static LcVec aim_hook(const Race *g, LcVec ray) {
 }
 static LcXZ aim_missile(const Race *g, LcVec ray) {
     float z = g->car->p.z, near = fminf(z + 20, FINISH), far = fminf(z + 160, FINISH);
-    LcVec point =
-        ray.y < -.00001f ? lc_vadd(g->eye, lc_vmul(ray, -g->eye.y / ray.y)) : road(g->car->p.x, 0, far);
+    LcVec point = lc_ground_hit(g->eye, ray, road(g->car->p.x, 0, far));
     float best = 1.e12f, at = near;
     for (float d = near; d <= far + 2; d += 2) {
         float t = fminf(d, far);

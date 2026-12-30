@@ -148,19 +148,13 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
             lc_prop(s, "burst", p.x, p.y, p.z, 0, .3f - .1f * left, 0xffffff);
         }
     }
-    unsigned first[2] = {128, 128};
+    LcPropGroup darts[2] = {0};
     for (int j = 0; j < g->count; j++) {
         const Dart *d = g->darts + j;
         LcVec p = d->at;
         float yaw = d->flying ? atan2f(-d->v.x, -d->v.z) : -(float)d->id * (137.5f * LC_PI / 180);
         float pitch = d->flying ? atan2f(d->v.y, lc_length(lc_xz(d->v))) : 0;
-        unsigned *base = &first[d->flying];
-        if (*base < 128) {
-            lc_prop_copy(s, *base, p, yaw, pitch);
-        } else if (lc_prop(s, d->flying ? "dart_flying" : "dart", p.x, p.y, p.z, yaw, 1, 0xffffff)) {
-            *base = s->props - 1;
-            s->propTilt[*base] = pitch;
-        }
+        lc_repeat(s, &darts[d->flying], d->flying ? "dart_flying" : "dart", p, yaw, pitch, 1, 0xffffff);
     }
     hud(g, r, &s->canvas);
 }

@@ -758,6 +758,73 @@ static void fragments(const App *a, fw_scene_draw_t *out, fw_alloc_t *f) {
     }
 }
 
+static void draw_group(const App *a, const Avatar *v, fw_scene_draw_t *out, fw_alloc_t *f,
+                       fw_model_instance_t *inst, const fw_skin_pose_t **skin, unsigned count,
+                       const char *expression, const Decals *decals, int logo) {
+    fw_model_batch_t *batches = (fw_model_batch_t *)out->models;
+    int face = 0, piece = 0;
+    if (expression && *expression) {
+        for (int k = 1; k < v->faces.count; k++) {
+            if (!strncmp(v->faces.id[k], expression, 32)) {
+                face = k;
+                break;
+            }
+        }
+    }
+    fw_overlays_t body = {0}, head = {0};
+    if (v->bodyPieces) {
+        head = wardrobe_face(v, f, face, decals->layer[DECAL_FACE]);
+        body = wardrobe_logo(a, f, logo, decals->layer[DECAL_LOGO], 1);
+    }
+    for (fw_animated_model_t *m = v->model; m && out->model_batch_count < AVATAR_BATCHES;
+         m = fw_model_next_piece(m), ++piece) {
+        batches[out->model_batch_count++] =
+            (fw_model_batch_t){.model = m,
+                               .instances = inst,
+                               .count = count,
+                               .solved = skin,
+                               .overlays = piece == v->bodyPieces ? head : body};
+    }
+}
+
+// Group independent samples by wardrobe source. One model batch per piece
+// regardless of crowd size. No allocator state or renderer handles enter replay.
+static void extras(const App *a, fw_scene_draw_t *out, fw_alloc_t *f) {
+    const LcScene *s = &a->scene;
+    if (!s->extras || s->extras > ARRAY(s->extra)) {
+        return;
+    }
+    fw_model_instance_t *instances = fw_alloc_push_struct_array(f, fw_model_instance_t, s->extras);
+    const fw_skin_pose_t **skins = fw_alloc_push_struct_array(f, const fw_skin_pose_t *, s->extras);
+    unsigned used = 0;
+    for (unsigned j = 0; j < a->avatars; j++) {
+        const Avatar *v = a->avatar + j;
+        unsigned first = used;
+        for (unsigned k = 0; k < s->extras; k++) {
+            if (s->extra[k].source != j) {
+                continue;
+            }
+            const LcActor *actor = &s->extra[k].actor;
+            if (!(actor->scale > 0) || !memchr(actor->clip, 0, sizeof actor->clip)) {
+                continue;
+            }
+            const Binding *b = avatar_binding(v, actor->clip);
+            if (!b) {
+                missing_query(a, "extra clip", actor->clip);
+                continue;
+            }
+            instances[used] =
+                (fw_model_instance_t){.position = vec(actor->at), .scale = actor->scale, .yaw = actor->yaw};
+            skins[used] = clip_sample(b, actor->time, instances[used], f);
+            if (skins[used]) {
+                used++;
+            }
+        }
+        if (used > first) {
+            draw_group(a, v, out, f, instances + first, skins + first, used - first, NULL, &a->decals, 0);
+        }
+    }
+}
 void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
     const App *a = ctx->state;
     const LcScene *s = &a->scene;
@@ -902,6 +969,7 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
                     i || s->logoSize ? 0 : a->profile.value[LOGO]);
         wounds(a, v, out, f, first, s->hidden[i]);
     }
+    extras(a, out, f);
     if (a->current >= 0 && a->current <= STUDIO_SLOT && s->props) {
         uint64_t begin = a->measuring ? SDL_GetTicksNS() : 0;
         submit_props(a, out, f, actors);
@@ -922,28 +990,5 @@ void draw_avatar(const App *a, const Avatar *v, fw_scene_draw_t *out, fw_alloc_t
     *inst = instance;
     const fw_skin_pose_t **skin = fw_alloc_push_struct(f, const fw_skin_pose_t *);
     *skin = pose;
-    fw_model_batch_t *batches = (fw_model_batch_t *)out->models;
-    int face = 0, piece = 0;
-    if (expression && *expression) {
-        for (int k = 1; k < v->faces.count; k++) {
-            if (!strncmp(v->faces.id[k], expression, 32)) {
-                face = k;
-                break;
-            }
-        }
-    }
-    fw_overlays_t body = {0}, head = {0};
-    if (v->bodyPieces) {
-        head = wardrobe_face(v, f, face, decals->layer[DECAL_FACE]);
-        body = wardrobe_logo(a, f, logo, decals->layer[DECAL_LOGO], 1);
-    }
-    for (fw_animated_model_t *m = v->model; m && out->model_batch_count < AVATAR_BATCHES;
-         m = fw_model_next_piece(m), ++piece) {
-        batches[out->model_batch_count++] =
-            (fw_model_batch_t){.model = m,
-                               .instances = inst,
-                               .count = 1,
-                               .solved = skin,
-                               .overlays = piece == v->bodyPieces ? head : body};
-    }
+    draw_group(a, v, out, f, inst, skin, 1, expression, decals, logo);
 }

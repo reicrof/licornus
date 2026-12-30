@@ -1,0 +1,139 @@
+{
+  "manifestVersion": 1,
+  "id": "frontline_arcade",
+  "version": "1.0.0",
+  "title": "Frontline Arcade",
+  "instructions": "Score the most points in 90 seconds. Fight inside the crater, grab gold crates and keep your streak. No friendly fire.",
+  "controls": "WASD or arrows move. Aim with the mouse and hold left to fire. Right or F stabs, R reloads, Space rolls and G throws a grenade.",
+  "min": 1,
+  "max": 10,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "humanoid.hands",
+      "props.copies",
+      "scene.extras",
+      "scene.sun",
+      "round.stats",
+      "canvas.center"
+    ],
+    "assets": [
+      "props.kit",
+      "characters.humanoid",
+      "animations.idle",
+      "local.standing",
+      "local.march",
+      "local.dodge",
+      "local.bayonet",
+      "local.down",
+      "local.salute",
+      "images.tutorial"
+    ],
+    "parts": [
+      "rifle",
+      "mp18",
+      "shotgun",
+      "lewis",
+      "rifle_bayonet",
+      "grenade_a",
+      "cloth",
+      "pole",
+      "steel",
+      "crate",
+      "chute",
+      "earth",
+      "disc",
+      "shot",
+      "ring",
+      "line"
+    ]
+  },
+  "optionalAssets": [
+    "sound.rifleplayer0",
+    "sound.rifleplayer1",
+    "sound.rifleplayer2",
+    "sound.rifleenemy0",
+    "sound.rifleenemy1",
+    "sound.rifleenemy2",
+    "sound.rifleenemy3",
+    "sound.bolt0",
+    "sound.reloadload0",
+    "sound.botdown0",
+    "sound.botdown1",
+    "sound.hit0",
+    "sound.clang0",
+    "sound.whiz0",
+    "sound.whiz1",
+    "sound.shellwhistle0",
+    "sound.explosion0",
+    "sound.explosion1",
+    "sound.officerwhistle0",
+    "sound.victory0",
+    "sound.round0",
+    "sound.round1",
+    "sound.throw0",
+    "sound.parachute0",
+    "sound.lewisshot0",
+    "sound.lewisshot1",
+    "sound.lewisshot2",
+    "sound.gear0",
+    "sound.grenadeblast0",
+    "sound.grenadeblast1",
+    "sound.digdone0",
+    "sound.heartbeat0",
+    "sound.dirt0",
+    "sound.dirt1",
+    "sound.dirt2",
+    "faces.hurt",
+    "faces.focused",
+    "faces.dead"
+  ],
+  "cinematic": {
+    "policy": "first_per_session"
+  },
+  "tutorial": {
+    "objective": "Score the most points in 90 seconds. Fight inside the crater, grab gold crates and keep your streak. No friendly fire.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{up} {left} {down} {right}",
+        "text": "Move inside the ring. Aim with your mouse.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{fire}",
+        "text": "Fire. R loads one at a time. An empty rifle takes a full clip.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{dodge}",
+        "text": "Roll three meters. Bullets can't hurt you during a roll.",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{stab}",
+        "text": "Bayonet a nearby enemy for five bonus points.",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{grenade}",
+        "text": "Throw a grenade. Regenerate one every ten seconds.",
+        "gesture": "press"
+      },
+      {
+        "type": "text",
+        "text": "Streaks of 5 / 10 / 20 multiply points. Gold crates give ten seconds of unlimited ammo and double points."
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Frontline Arcade"
+      }
+    ]
+  }
+}
