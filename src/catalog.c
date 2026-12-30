@@ -6,6 +6,7 @@ typedef struct {
     const char *key;
     LcEntry entry;
     bool studio;
+    LcNetworkEncoder network_encode;
 } Built;
 #include "catalog.inc"
 #ifdef _WIN32
@@ -235,6 +236,8 @@ static void add(App *a, const char *folder, LcEntry entry, bool studio) {
     Item candidate;
     Item *i = &candidate;
     *i = (Item){.entry = entry, .dynamic = !entry};
+    for (const Built *b = built; entry && b->key; ++b)
+        if (b->entry == entry) i->network_encode = b->network_encode;
     SET(i->id, "%s", folder);
     SET(i->title, "%s", folder);
     SET(i->dir, "%s/%s", entry ? "bundled" : "installed", folder);
@@ -275,6 +278,7 @@ void unload_packages(App *a) {
         SDL_UnloadObject(i->so);
         i->so = NULL;
         i->entry = NULL;
+        i->network_encode = NULL;
         i->game = NULL;
         i->checked = false;
         memset(i->invalid, 0, sizeof i->invalid);
@@ -343,6 +347,7 @@ bool activate(App *a, int n) {
             i->so = SDL_LoadObject(path);
             if (i->so) {
                 i->entry = (LcEntry)SDL_LoadFunction(i->so, "licornus_game");
+                i->network_encode = (LcNetworkEncoder)SDL_LoadFunction(i->so, "licornus_network_snapshot");
             }
             if (!i->entry) {
                 report(a, i, "Loading " LIBRARY " failed: %.140s", SDL_GetError());

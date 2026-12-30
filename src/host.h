@@ -38,6 +38,7 @@ typedef struct {
     const fw_part_library_t *data;
     bool optional;
 } PropLibrary;
+typedef size_t (*LcNetworkEncoder)(const void *, bool (*)(void *, const void *, size_t), void *);
 typedef struct {
     char id[48], dir[512], title[64], version[32], instructions[220], controls[160], error[240], badge[64],
         description[128];
@@ -60,6 +61,7 @@ typedef struct {
     float imageAspect[16];
     const fw_sprite_atlas_t *pregameAtlas;
     LcEntry entry;
+    LcNetworkEncoder network_encode;
     SDL_SharedObject *so;
     const LcGame *game;
     Asset clips[AVATAR_CLIPS];
@@ -457,3 +459,6 @@ bool controls_key(const App *, unsigned key);
 void load_preferences(App *);
 bool store_preferences(App *, const char *, const LcPreparation *);
 LcPreparation game_preferences(const App *, const char *);
+
+bool lic_network_sample(const fw_game_t *, fw_game_network_sample_t *);
+bool lic_network_check(fw_game_t *);

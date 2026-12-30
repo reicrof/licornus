@@ -53,6 +53,11 @@ static bool init(fw_game_t *g) {
     if (a->measuring) {
         printf("catalog %d %.3f\n", a->total, (SDL_GetTicksNS() - begin) * 1e-6);
     }
+    if (mode && !strcmp(mode, "--snapshot-check")) {
+        bool ok = lic_network_check(g);
+        fw_game_exit(g, ok ? 0 : 1);
+        return ok;
+    }
     if (open_studio) {
         studio_open(g);
     }
@@ -128,7 +133,8 @@ int main(int argc, char **argv) {
                           .presented = presented,
                           .checkpoint_saving = history_save,
                           .checkpoint_restored = history_restore,
-                          .sample_track = record};
+                          .sample_track = record,
+                          .network_sample = lic_network_sample};
     // Fieldwork selects the material pipeline once, before loading any rigs or props.
     const fw_hdr_t hdr = {.pbr = true, .exposure_ev = -.55f};
     fw_game_config_t config = {.hdr = &hdr,

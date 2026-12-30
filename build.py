@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+from tools.snapshots import codec, prepare_game
 from tools.package import assets, compile_game, copy_assets, read_manifest, validate, pack_images
 
 ROOT = Path(__file__).resolve().parent
@@ -87,16 +88,19 @@ def games(tmp, args, compiler, check, windows):
         copy_assets(folder, dest, assets(folder, m, Path('assets'), check, args.release))
         pack_images(folder, dest, m, check)
         if dynamic:
-            compile_game(folder, m, dest, windows, compiler)
+            compile_game(folder, m, dest, windows, compiler, args.sdk/'tools')
             continue
         symbol = 'lc_entry_' + key
         obj = tmp/(key+'.o')
-        run(*compiler, '-DLC_ENTRY='+symbol, '-c', folder/'game.c', '-o', obj)
+        wire_symbol = symbol + '_snapshot'
+        wrapper = prepare_game(folder, tmp/('snapshot-'+key), compiler, args.sdk/'tools', wire_symbol)
+        run(*compiler, '-DLC_ENTRY='+symbol, '-c', wrapper, '-o', obj)
         objects.append(obj)
         declarations.append(f'extern const LcGame *{symbol}(const LcHost*);')
-        entries.append('{"'+key+'",'+symbol+','+str(is_studio).lower()+'},')
+        declarations.append(f'extern size_t {wire_symbol}(const void*, bool (*)(void*, const void*, size_t), void*);')
+        entries.append('{"'+key+'",'+symbol+','+str(is_studio).lower()+','+wire_symbol+'},')
         (dest/'game.json').write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding='utf-8')
-    rows = declarations + ['static const Built built[]={'] + entries + ['{NULL,NULL,false}};']
+    rows = declarations + ['static const Built built[]={'] + entries + ['{NULL,NULL,false,NULL}};']
     (tmp/'catalog.inc').write_text('\n'.join(rows))
     return objects
 
@@ -190,6 +194,11 @@ def main():
         (app/'installed').mkdir()
         shutil.copytree('include', sdk/'include')
         shutil.copy2('tools/package.py', sdk)
+        shutil.copy2('tools/snapshots.py', sdk)
+        for tool in ['snapshot_codegen.py', 'world_codegen.py', 'zig/world_generate.zig', 'zig/reflect_common.zig']:
+            output = sdk/'snapshot_tools'/tool
+            output.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(args.sdk/'tools'/tool, output)
         if cross:
             compile_checker(compiler, args.sdk, True, sdk/'check.exe')
         else:
@@ -198,8 +207,10 @@ def main():
             shutil.copy2('docs/authoring.md', sdk)
         if Path('docs/assets.md').is_file():
             shutil.copy2('docs/assets.md', app/'ASSETS.md')
+        codec('src/network_state.h', 'LcNetworkState', tmp/'host-snapshot',
+              [*compiler, '-I'+str(args.sdk/'include')], args.sdk/'tools')
         objects = games(tmp, args, compiler, check, windows)
-        run(*compiler, '-I'+str(args.sdk/'include'), '-I'+str(tmp), *sorted(Path('src').glob('*.c')),
+        run(*compiler, '-I'+str(args.sdk/'include'), '-I'+str(tmp), '-I'+str(tmp/'host-snapshot'), *sorted(Path('src').glob('*.c')),
             *objects, *libs(args.sdk, windows), '-o', app/exe)
         if args.release:
             for debug in tmp.rglob('*.pdb'):

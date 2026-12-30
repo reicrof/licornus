@@ -79,6 +79,12 @@ Specify `--app path/to/app` for a different layout. On Linux, add `--windows` to
 
 Only install trusted code. Native libraries share the process and its permissions. Manifest checks catch mistakes and incompatible data. A module containing arbitrary faulty C can still crash or corrupt the process.
 
+## Offline network diagnostics
+
+The shared F11 panel measures a full baseline, including the host's round/presentation state and every field of the game's `sizeof(State)` record. The builder and exported packager generate the codec from the target C declarations; adding a scalar or fixed array automatically updates the estimate. Use a named struct typedef for the state. Replace native pointers with IDs or indices. Padding, asset addresses, heap bookkeeping and unused arena capacity are never counted as game data. This defines a full-snapshot budget; it does not enable multiplayer or predict compression, delta updates or transport overhead. The bandwidth row uses the full encoded snapshot at an assumed 20 updates/s (KB/s = bytes × 20 / 1000), independent of rendering and diagnostics refresh. Older installed packages need repackaging with the current SDK.
+
+Run `FW_TEST_OFFSCREEN=1 python3 -B tests/snapshots.py` for serializer-only checks of every game field, array endpoints, source immutability and the exported package encoder. It does not run gameplay or open a renderer.
+
 ## Contract
 
 * Keep `id` identical to the folder and `LC_GAME.id`. Use a lowercase letter followed by up to 42 lowercase letters, digits or underscores. Keep it stable across releases.

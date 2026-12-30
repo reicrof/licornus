@@ -1,4 +1,9 @@
 """Compile a trusted minigame using only the public headers and Zig."""
+try:
+    from .snapshots import prepare_game
+except ImportError:
+    from snapshots import prepare_game
+
 import argparse
 import json
 from functools import cache
@@ -117,12 +122,16 @@ def pack_images(folder, dest, m, check):
                         *[path if path.is_file() else '-' for path in images]], check=True)
 
 
-def compile_game(folder, metadata, dest, windows, compiler):
+def compile_game(folder, metadata, dest, windows, compiler, snapshot_tools=None):
     platform = 'windows-x64' if windows else 'linux-x64'
     lib = 'game.dll' if windows else 'game.so'
     flags = [] if windows else ['-fPIC', '-Wl,--no-undefined', '-lm']
-    subprocess.run([*compiler, '-DLC_PACKAGE', '-shared', folder / 'game.c', *flags,
-                    '-o', dest / lib], check=True)
+    import tempfile
+    tools = snapshot_tools or Path(__file__).resolve().parent/'snapshot_tools'
+    with tempfile.TemporaryDirectory(prefix='licornus-snapshot-') as tmp:
+        wrapper = prepare_game(folder, tmp, compiler, tools, 'licornus_network_snapshot')
+        subprocess.run([*compiler, '-DLC_PACKAGE', '-shared', wrapper, *flags,
+                        '-o', dest / lib], check=True)
     if windows:
         for name in ['game.pdb', 'game.lib']:
             (dest/name).unlink(missing_ok=True)
