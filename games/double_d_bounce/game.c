@@ -16,10 +16,7 @@ typedef struct {
 static void bindings(const LcPregameContext *ctx, LcBindings *b) {
     (void)ctx;
     lc_bind(b, "jump", ACTION, LC_KEY_SPACE, 0);
-    lc_bind(b, "left", LEFT, 'A', LC_KEY_LEFT);
-    lc_bind(b, "right", RIGHT, 'D', LC_KEY_RIGHT);
-    lc_bind(b, "up", BOOST, 'W', LC_KEY_UP);
-    lc_bind(b, "down", GUARD, 'S', LC_KEY_DOWN);
+    lc_bind_movement(b);
 }
 static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
     (void)context;

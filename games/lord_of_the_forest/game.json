@@ -1,0 +1,92 @@
+{
+  "manifestVersion": 1,
+  "id": "lord_of_the_forest",
+  "version": "1.0.0",
+  "title": "Lord of the Forest",
+  "instructions": "Be the last bird standing. If time runs out, health leads, then damage, meals and distance to the centre.",
+  "controls": "WASD or arrows move. Mouse turns. Hold Space to fly. Click to peck or eat. Hold and release in flight to slam.",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [],
+    "assets": [
+      "props.forest",
+      "images.tutorial"
+    ],
+    "parts": [
+      "robin",
+      "jay",
+      "cardinal",
+      "chickadee",
+      "crow",
+      "finch",
+      "sparrow",
+      "tree1",
+      "tree2",
+      "rock1",
+      "rock2",
+      "rock3",
+      "rock5",
+      "earth",
+      "acorn",
+      "turf",
+      "rim"
+    ]
+  },
+  "optionalAssets": [
+    "sound.peck",
+    "sound.hit",
+    "sound.flight",
+    "sound.death",
+    "sound.seed",
+    "sound.robin",
+    "sound.jay",
+    "sound.cardinal",
+    "sound.chickadee",
+    "sound.crow",
+    "sound.finch",
+    "sound.sparrow"
+  ],
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Be the last bird standing. If time runs out, health leads, then damage, meals and distance to the centre.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{fly}",
+        "text": "Fly for up to three seconds. Release to land.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{peck}",
+        "text": "Peck ahead or eat an acorn under the dot. Stay still while eating.",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{peck}",
+        "text": "In flight, hold to aim, then release to shove birds away and interrupt meals.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{spectate}",
+        "text": "Switch birds after elimination.",
+        "gesture": "press"
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Lord of the Forest"
+      }
+    ]
+  },
+  "input": {
+    "look": "free"
+  }
+}

@@ -549,3 +549,5 @@ Call `lc_points(round, seat, value)` to populate a results column. `lc_leaders(r
 For 2D art submitted through rigid parts, set boardView and a positive boardLight on the scene to use uniform ambient light. The default zero keeps regular stage lighting. `Library.shape_keys` exports up to four ordered position deltas. Assign their weights on the prop in draw.
 
 Use `lc_limit(v, maximum)` for bounded movement or impulses in a plane. It preserves direction and returns zero for a nonpositive bound.
+
+Use `lc_bind_movement(b)` in a game's bindings callback to map WASD and the arrow keys to the left, right, up and down actions (LEFT, RIGHT, BOOST and GUARD). For solid surfaces without atlas seams, `tools/parts.py` provides `cuboid`. Legacy FBX sources can be sampled offline with ufbx 0.0.13 and `tools/fbx_parts.py`. The helper duplicates UV seams consistently across sampled positions and generates normals. Use triangulated meshes or convex faces.

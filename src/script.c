@@ -119,6 +119,12 @@ static int studio_test_row(const Studio *s, const char *target) {
     }
     return -1;
 }
+static void reveal_studio_clip(fw_game_t *g, Studio *s, const char *target) {
+    int row = studio_test_row(s, target);
+    if (row >= 0 && (row < s->firstClip || row >= s->firstClip + s->layout.motions.rows)) {
+        studio_action(g, ST_SCROLL_CLIP, row - s->firstClip);
+    }
+}
 // Use a disposable clip in the test export directory. Never edit library assets.
 static bool inspect_live_clip(fw_game_t *g, Studio *s) {
     int slot = studio_test_row(s, "button_press");
@@ -260,6 +266,8 @@ static void inspect_studio(fw_game_t *g) {
             return;
         }
         studio_key(g, FW_KEY_B);
+        // More installed games can push the merge fixtures below the visible rows.
+        reveal_studio_clip(g, s, "button_press");
         break;
     case 4:
         studio_key(g, FW_KEY_B);
@@ -269,6 +277,7 @@ static void inspect_studio(fw_game_t *g) {
             fail(g, "first merge");
             return;
         }
+        reveal_studio_clip(g, s, "ride");
         break;
     case 5:
         if (!studio_click(g, ST_MERGE, studio_test_row(s, "ride")) || !model_contains(&s->file, "ride")) {

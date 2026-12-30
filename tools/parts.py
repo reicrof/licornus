@@ -116,3 +116,18 @@ def cylinder(lib, name, sides=48, color=0xffffff, metal=0, rough=.8):
         if 0 < i < sides-1:
             faces.extend([(2,k+2,j+2),(3,j+3,k+3)])
     lib.add(name,v,normals,faces,color,metal,rough)
+
+
+def cuboid(lib, name, width=1, height=1, depth=1, color=0xffffff, rough=.88):
+    """Centred flat-colour prop without the tiling of the host's construction boxes."""
+    points, normals, faces = [], [], []
+    for axis in range(3):
+        for sign in (-1, 1):
+            start = len(points)
+            for x, y in ((-1,-1), (1,-1), (1,1), (-1,1)):
+                vec = [0,0,0]
+                vec[axis], vec[(axis+1)%3], vec[(axis+2)%3] = sign, x, y*sign
+                points.append(tuple(a*b*.5 for a,b in zip(vec,(width,height,depth))))
+                normals.append(tuple(sign if k==axis else 0 for k in range(3)))
+            faces.extend([(start,start+1,start+2),(start,start+2,start+3)])
+    lib.add(name,points,normals,faces,color,rough=rough)

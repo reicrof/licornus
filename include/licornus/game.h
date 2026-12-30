@@ -594,6 +594,12 @@ static inline void lc_detail(LcScene *s, const char *fmt, ...) {
 }
 static inline void lc_meter(LcScene *s, float f) { s->meter = lc_clamp(f, 0, 1); }
 
+static inline void lc_bind_movement(LcBindings *b) {
+    lc_bind(b, "left", LEFT, 'A', LC_KEY_LEFT);
+    lc_bind(b, "right", RIGHT, 'D', LC_KEY_RIGHT);
+    lc_bind(b, "up", BOOST, 'W', LC_KEY_UP);
+    lc_bind(b, "down", GUARD, 'S', LC_KEY_DOWN);
+}
 #include "geometry.h"
 #include "character.h"
 #include "camera.h"

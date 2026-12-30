@@ -344,6 +344,10 @@ static void touches(unsigned i) {
     }
 }
 int main(void) {
+    LcBindings moveKeys = {0};
+    lc_bind_movement(&moveKeys);
+    assert(moveKeys.count == 4 && moveKeys.actions[0].bit == LEFT && moveKeys.actions[0].keys[0] == 'A');
+    assert(moveKeys.actions[2].bit == BOOST && moveKeys.actions[2].keys[1] == LC_KEY_UP);
     assert(lc_limit((LcXZ){3, 4}, 10).x == 3);
     assert(lc_limit((LcXZ){3, 4}, 2.5f).z == 2);
     assert(lc_limit((LcXZ){3, 4}, -1).z == 0);

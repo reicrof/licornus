@@ -74,3 +74,17 @@ The generator matches the source seed mixer, paired width and height, 24-slot ri
 One point per full second alive, five per heart and 15 for no deaths. Lovable recognizes every top heart collector. All high scorers share round credit. Verified the four measured launch heights to within 0.005 units, negative and positive pairs, pickups, contact rescue, score bonuses, shared wins, twelve crowded runs, full roster extremes and offscreen captures.
 
 Review moved velocity limiting into lc_limit for Ball Race and the spring simulation and checked short, clipped and negative bounds centrally. The vote screen keeps its compact win tally. Points and winner labels appear on results. Compared board exposure at tick 173 after tuning the background for the host's lighting.
+
+## Lord of the Forest
+
+Rebuild with `python3 games/lord_of_the_forest/export.py /path/to/GameJam2026` using ufbx 0.0.13 and ffmpeg. The exporter evaluates the legacy FBX clips on each Living Birds mesh and converts the rest, peck, two wing positions and death pose into a rigid part with four shapes. The canopy and rock meshes use Skyden's original palette. The acorn profiles follow ForestSeedArt. Game audio uses the five assigned recordings, seven calls and supplied background track.
+
+Fixed-tick rules use the tuning asset for movement, diagonal speed, cover, attack cone, seed selection, meal interruption, flight latch, slams and tie breaking. The practice bots stay near the centre for repeated peck and slam drills. The live bots are specific to the local port. In Unity only people play the full match. Five feats contribute to the shared Forest honours badge. The host displays health as round points. Individual feat tooltips and Unity's detailed breakdown are outside the current result screen.
+
+Matched the supplied starting frame with a 45-degree vertical lens and a slightly larger bird under the host renderer. The source prefab specifies 55 degrees. Occluding crowns cut away instead of using Unity's gradual transparency. Exact per-instance alpha on textured parts, continuous FBX deformation and 3D audio panning are deferred. The two quality tiers use the same species texture here. Rule tests include the last possible eating tick, trading lethal pecks, actual health, cover, recharge, flight controls, exact push distance and 2–12 seats. Captured opening and combat frames offscreen.
+
+The larger animation library exposed a Model Studio smoke test that clicked merge rows without scrolling to them. The test now uses the Studio scroll action for both fixture clips. Verified the controller, both earlier consumers of the new movement binding helper and the complete Studio smoke test.
+
+Review replaced a duplicate mouse-relative motion transform with lc_character_input and checked diagonals at 90 degrees. Flight, cylindrical clearance and feeding remain local. Dawn's blockers are wall openings with material and damage states, so substituting the forest's cylinder test there would be incorrect. Added early flight recharge feedback and made the Studio test scroll only when needed.
+
+The sanitizer run and Zig rule checks passed. In the 11-seat bot test GCC with the system math library completed in 795 ticks and Zig in 610. These continuous simulations support host-side replay. Cross-toolchain lockstep is unverified.
