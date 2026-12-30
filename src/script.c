@@ -1524,7 +1524,50 @@ static void inspect_playground(fw_game_t *g) {
     }
 }
 
+// A deterministic, composed frame for comparing a port with its reference.
+// Use the normal session and countdown. Only the requested live tick is saved.
+static unsigned review_tick(void) {
+    const char *tick = getenv("LC_REVIEW_TICK");
+    return tick ? (unsigned)lc_clamp(atoi(tick), 1, 36000) : 60;
+}
+static void review_game(fw_game_t *g, const char *id) {
+    App *a = g->state;
+    if (a->clock == 1) {
+        int k = 0;
+        while (k < a->total && strcmp(a->items[k].id, id)) {
+            ++k;
+        }
+        if (k == a->total) {
+            return fail(g, "unknown review game");
+        }
+        Item *item = a->items + k;
+        a->bots = lc_clamp(getenv("LC_BOTS") ? atoi(getenv("LC_BOTS")) : 5, item->min - 1, item->max - 1);
+        start(g, k);
+        if (a->screen != HOW) {
+            return fail(g, "review activation");
+        }
+    } else if (a->screen == HOW) {
+        countdown(g);
+        if (a->intro) {
+            preparation_vote(g);
+        }
+        a->prep.flow.age = a->prep.flow.go_at - .5f / RATE;
+    } else if (a->screen == LIVE) {
+        if (a->round.tick >= review_tick()) {
+            fw_game_exit(g, 0);
+            return;
+        }
+        if (getenv("LC_REVIEW_ACTION") && !(a->round.tick % 12)) {
+            a->round.pressed |= ACTION;
+        }
+    } else if (a->screen != COUNTDOWN || a->clock > 600) {
+        fail(g, "review frame unavailable");
+    }
+}
 static void inspect(fw_game_t *g) {
+    if (getenv("LC_REVIEW_GAME")) {
+        return review_game(g, getenv("LC_REVIEW_GAME"));
+    }
     const char *probe = getenv("LC_SKIN_TEST");
     if (probe) {
         static FallFrame pausedFall;
@@ -3050,6 +3093,9 @@ void presented(fw_game_t *g, fw_frame_info_t info) {
     }
     if (a->measuring) {
         printf("present %d %.3f\n", a->clock, (SDL_GetTicksNS() - a->probeStart) * 1e-6);
+    }
+    if (getenv("LC_REVIEW_GAME") && (a->screen != LIVE || a->round.tick != review_tick())) {
+        return;
     }
     const char *path = getenv("LC_CAPTURE_DIR");
     if (getenv("LC_OWNERSHIP_CASES")) {

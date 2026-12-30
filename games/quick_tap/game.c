@@ -1,15 +1,16 @@
 #include <licornus/game.h>
 typedef struct {
-    int charges, taps;
+    int charges, taps, sequence;
     float next, press, think, trail[5];
 } Player;
 typedef struct {
-    int target, hits, last;
-    float interval, endTime;
+    int target, hits, last, capOwner, contacts;
+    float interval, endTime, reveal;
     bool locked;
     unsigned screams[12];
     Player player[LC_PLAYERS];
 } Counter;
+static const float strike = .035f, pressDuration = .075f, doorDuration = .25f, fallDuration = .85f;
 static float door_at(unsigned order, unsigned count) { return (order - 1) * 3.f / fmaxf(1, count - 2); }
 static void lock(Counter *c, LcRound *r) {
     c->locked = true;
@@ -17,6 +18,15 @@ static void lock(Counter *c, LcRound *r) {
     // Keep the shuffle independent of bot decisions.
     unsigned seed = r->seed;
     lc_shuffle(&seed, c->screams, 12);
+    // Actual durations of the imported mono cries. The short two-player
+    // ending has only one fall. A long last scream delays the winner reveal.
+    static const float lengths[] = {0.8402917f, 0.6302083f, 0.7002292f, 0.8400000f, 0.9100000f, 1.0500000f,
+                                    1.3300000f, 0.8400000f, 0.6848542f, 1.2798125f, 1.5930000f, 1.6658750f};
+    for (unsigned j = 1; j < r->count; ++j) {
+        float finish =
+            door_at(j, r->count) + doorDuration + fmaxf(fallDuration, lengths[c->screams[j - 1]]);
+        c->reveal = fmaxf(c->reveal, finish);
+    }
     lc_sound(r, "door");
 }
 static void ending(const Counter *c, LcRound *r) {
@@ -26,16 +36,16 @@ static void ending(const Counter *c, LcRound *r) {
         if (j > 1 && lc_crossed(t, 0, r->dt)) {
             lc_sound(r, "door");
         }
-        if (lc_crossed(t, .12f, r->dt)) {
+        if (lc_crossed(t, doorDuration, r->dt)) {
             char cue[12];
             snprintf(cue, sizeof cue, "cry%u", c->screams[j - 1]);
             lc_sound(r, cue);
         }
-        if (lc_crossed(t, .79f, r->dt)) {
+        if (lc_crossed(t, doorDuration + fallDuration, r->dt)) {
             lc_sound(r, "flame");
         }
     }
-    if (lc_crossed(age, 5, r->dt)) {
+    if (lc_crossed(age, c->reveal, r->dt)) {
         lc_sound(r, "cheer");
     }
 }
@@ -54,9 +64,21 @@ static void initialize(void *data, LcRound *r, const LcPregameContext *context) 
 }
 static void step(void *data, LcRound *r) {
     Counter *c = data;
+    // Let the decisive strike reach the button even after input locks.
+    for (unsigned i = 0; i < r->count; ++i) {
+        const Player *p = c->player + i;
+        if (p->taps && lc_crossed(r->time - p->press, strike, r->dt)) {
+            // Arbitration can visit seats in any order, including simultaneous presses.
+            if (p->sequence > c->contacts) {
+                c->contacts = p->sequence;
+                c->capOwner = i + 1;
+            }
+            lc_sound(r, "press");
+        }
+    }
     if (c->locked) {
         ending(c, r);
-        if (r->time - c->endTime >= 10) {
+        if (r->time - c->endTime >= c->reveal + 5) {
             lc_win(r, c->last);
         }
         return;
@@ -74,7 +96,7 @@ static void step(void *data, LcRound *r) {
     for (unsigned j = 0; j < r->count; j++) {
         unsigned i = (start + j) % r->count;
         Player *p = &c->player[i];
-        if (p->charges < 5 && r->time >= p->next) {
+        while (p->charges < 5 && r->time >= p->next) {
             p->charges++;
             p->next += c->interval;
         }
@@ -83,7 +105,7 @@ static void step(void *data, LcRound *r) {
             continue;
         }
         p->think = r->time + .22f + lc_rand(r, 1100) * .001f;
-        if (!p->charges || r->time - p->press < .075f) {
+        if (!p->charges || r->time - p->press < pressDuration) {
             continue;
         }
         if (p->charges-- == 5) {
@@ -93,8 +115,8 @@ static void step(void *data, LcRound *r) {
         p->trail[p->taps % 5] = r->time;
         p->taps++;
         c->last = (int)i;
-        lc_sound(r, "press");
-        if (++c->hits == c->target) {
+        p->sequence = ++c->hits;
+        if (c->hits == c->target) {
             if (p->taps == 1) {
                 lc_badge(r, i);
             }

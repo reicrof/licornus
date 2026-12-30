@@ -15,7 +15,8 @@
     ],
     "parts": [
       "base",
-      "cap"
+      "cap",
+      "crown"
     ],
     "assets": [
       "characters.humanoid",
@@ -27,6 +28,7 @@
   },
   "optionalAssets": [
     "faces.focused",
+    "faces.scared",
     "sound.press",
     "sound.cheer",
     "sound.door",

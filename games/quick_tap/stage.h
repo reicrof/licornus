@@ -1,20 +1,30 @@
-// Doors pivot at their outer hinge, with planks and steel edging in the same
-// frame.
+// PlayerStation/TrapdoorPit has a 1.2x footprint and two independent
+// hinges along local Z. Rotate the long axis of each box onto the leaf.
+static void pit_piece(LcScene *s, float angle, float radius, float x, float y, float z, float w, float h,
+                      float d, float tilt, unsigned color) {
+    float sn = sinf(angle), cs = cosf(angle);
+    LcBox *b = lc_box(s, (radius + z) * sn + x * cs, y, (radius + z) * cs - x * sn, d, h, w, color);
+    if (b) {
+        b->yaw = angle + LC_PI * .5f;
+        b->tilt = tilt;
+    }
+}
 static void door(LcScene *s, float radius, float angle, float open) {
-    float sn = sinf(angle), cs = cosf(angle), tilt = -open * LC_PI * .5f;
-    for (int k = 0; k < 9; k++) {
-        bool rail = k >= 5 && k < 7, end = k >= 7;
-        float lateral = rail ? (k == 5 ? -.667f : .667f) : end ? 0 : (k - 2) * .255f;
-        float hinge = .57f + (end ? (k == 7 ? -.55f : .55f) : 0);
-        float dist = radius + .57f - hinge * cosf(tilt);
-        LcBox *b = lc_box(s, dist * sn + lateral * cs, hinge * sinf(tilt) - .057f, dist * cs - lateral * sn,
-                          rail  ? .064f
-                          : end ? 1.4f
-                                : .242f,
-                          .11f, end ? .065f : 1.052f, k >= 5 ? 0x999ba1 : (k % 2 ? 0x8d5027 : 0x724323));
-        if (b) {
-            b->yaw = angle;
-            b->tilt = tilt;
+    radius += .18f;
+    float turn = lc_smooth(open) * 105 * LC_PI / 180;
+    for (int side = -1; side <= 1; side += 2) {
+        pit_piece(s, angle, radius, side * .696f, -.055f, 0, .072f, .11f, .96f, 0, 0x545860);
+        pit_piece(s, angle, radius, 0, -.055f, side * .456f, 1.32f, .11f, .072f, 0, 0x545860);
+        if (open > 0) {
+            pit_piece(s, angle, radius, side * .684f, -1.6f, 0, .048f, 3.1f, .864f, 0, 0x100805);
+            pit_piece(s, angle, radius, 0, -1.6f, side * .432f, 1.32f, 3.1f, .048f, 0, 0x100805);
+        }
+        float x = side * (.66f - .33f * cosf(turn)), y = -.33f * sinf(turn);
+        float tilt = -side * turn;
+        pit_piece(s, angle, radius, x + side * .04f * sinf(turn), y - .04f * cosf(turn), 0, .66f, .08f,
+                  .84f, tilt, 0x73401e);
+        for (int j = -1; j <= 1; ++j) {
+            pit_piece(s, angle, radius, x, y, .228f * j, .552f, .006f, .03f, tilt, 0x999ca0);
         }
     }
 }
@@ -44,12 +54,13 @@ static void stage_draw(const void *data, const LcRound *r, LcScene *s, float sto
     float radius = fmaxf(2.05f, .9f / sinf(.5f * step)), edge = radius - .45f;
     float winnerAngle = step * c->last - 2.25f;
     float wx = radius * sinf(winnerAngle), wz = radius * cosf(winnerAngle);
-    float close = lc_smooth((elapsed - 5) * .8f);
-    float yaw = orbit + fmaxf(0, elapsed - 5) * 1.34f;
+    float victory = c->locked ? elapsed - c->reveal : -1;
+    float close = lc_smooth(victory * .8f);
+    float yaw = orbit + fmaxf(0, victory) * 1.34f;
     float pitch = .7854f - .58f * close;
     float dist = 13;
     lc_orbit(s, (LcVec){wx * close, r->practice ? .60f : .86f, wz * close}, yaw, -pitch, dist, .77f);
-    s->orthoHeight = (1 - close) * (radius * 1.69f + (r->practice ? 4.65f : 3.7f)) + close * 3.12f;
+    s->orthoHeight = (1 - close) * (radius * 1.69f + (r->practice ? 4.65f : 4.56f)) + close * 3.12f;
     if (story >= 0) {
         float rise = lc_smooth((story - 4) * .5f);
         float pan = (story - 6) * .37f;
@@ -63,56 +74,63 @@ static void stage_draw(const void *data, const LcRound *r, LcScene *s, float sto
         }
     }
     s->blackStage = true;
-    s->nameplates = elapsed < 5 && story < 0;
+    s->nameplates = victory < 0 && story < 0;
     lc_box(s, 0, -15, 0, 240, .1f, 240, 0x010101);
     float age = c->hits ? r->time - c->player[c->last].press : 2;
-    float travel = lc_clamp((age - .075f) / .045f, 0, 1) * lc_clamp((.20f - age) / .08f, 0, 1);
+    float travel = lc_clamp((age - .020f) / .015f, 0, 1) * lc_clamp((pressDuration - age) / .04f, 0, 1);
     // The base origin is its bottom. The cap is centered on its own pivot.
     // Lower both sections out of the winner's orbit during the reveal.
-    float height = 1.025f - .114f * travel - close * 1.75f;
+    float height = 1.025f - .05f * travel - close * 1.75f;
     s->clickCenter = (LcVec){0, height + .12f, 0};
     s->clickRadius = edge;
     lc_radial_prop(s, "base", -close * 1.75f, edge / 1.6f, 0xbd802e);
-    lc_radial_prop(s, "cap", height, edge / 1.6f, c->hits ? r->color[c->last] : 0xffc249);
+    lc_radial_prop(s, "cap", height, edge / 1.6f, c->capOwner ? r->color[c->capOwner - 1] : 0xcb8b30);
     for (unsigned i = 0; i < r->count; i++) {
         float angle = step * i - 2.25f, x = radius * sinf(angle), z = radius * cosf(angle);
         float dt = c->player[i].taps ? r->time - c->player[i].press : 2;
         unsigned order = (i + r->count - c->last) % r->count;
         float drop = order && c->locked ? elapsed - door_at(order, r->count) : 0;
-        door(s, radius, angle, lc_clamp(drop * 4, 0, 1));
-        if (drop > .8f && drop < 1.62f) {
-            burst(s, x, z, drop - .8f, 0, true);
+        door(s, radius, angle, lc_clamp(drop / doorDuration, 0, 1));
+        float landed = drop - doorDuration - fallDuration;
+        if (landed > 0 && landed < .82f) {
+            burst(s, x, z, landed, 0, true);
         }
-        if (drop > .28f && drop < 4 && r->tick % 15 == i % 15) {
+        if (landed >= 0 && victory < 1 && r->tick % 15 == i % 15) {
             lc_burst(s, LC_FIRE, x, -1.86f, z, 0xff630e, r->tick + i);
         }
-        if (drop > .8f && elapsed < 7 && r->tick % 25 == i % 25) {
+        if (landed >= 0 && victory < 1 && r->tick % 25 == i % 25) {
             lc_burst(s, LC_SMOKE, x, -.25f, z, 0x56505c, r->tick + i);
         }
-        if (lc_crossed(drop, .80f, r->dt)) {
+        if (lc_crossed(landed, 0, r->dt)) {
             lc_burst(s, LC_BLAST, x, -2, z, 0xff640d, i + 34);
         }
-        if (drop > .99f) {
+        if (landed >= 0) {
             continue;
         }
-        float fall = fmaxf(0, drop - .14f);
-        // Let the weight shift and recovery finish instead of compressing the clip
-        // into 75 ms.
-        lc_actor(s, i, x, -8 * fall * fall, z, angle + LC_PI, dt < .4f ? "button_press" : "idle",
-                 dt < .4f ? dt : r->time);
-        if (dt < .4f) {
+        float fall = fmaxf(0, drop - doorDuration) / fallDuration;
+        // Preserve the authored contact key at 120 ms, mapped to the game's 35 ms strike.
+        float phase =
+            dt < strike ? .12f * dt / strike : .12f + .28f * (dt - strike) / (pressDuration - strike);
+        lc_actor(s, i, x, -3.4f * fall * fall, z, angle + LC_PI,
+                 dt < pressDuration ? "button_press" : "idle", dt < pressDuration ? phase : r->time);
+        if (fall > 0) {
+            s->actorPitch[i] = sinf(drop * 20) * .28f;
+            lc_face(s, i, "scared");
+        } else if (dt < pressDuration) {
             lc_face(s, i, "focused");
         }
         for (int j = 0; j < 5 && j < c->player[i].taps; j++) {
-            float contact = r->time - c->player[i].trail[j] - .11f;
-            if (contact < 0 || contact >= .36f) {
+            float contact = r->time - c->player[i].trail[j] - strike;
+            if (contact < 0 || contact >= .9f) {
                 continue;
             }
             float px = (edge - .22f) * sinf(angle), pz = (edge - .22f) * cosf(angle);
             if (contact < r->dt) {
                 lc_burst(s, LC_SPARK, px, height + .17f, pz, r->color[i], r->tick + i);
             }
-            lc_ring(s, px, height + .14f, pz, .045f + contact * 1.72f, .031f, r->color[i], 14);
+            if (contact < .4f) {
+                lc_ring(s, px, height + .14f, pz, .045f + contact * 1.72f, .031f, r->color[i], 9);
+            }
             float y = height + .23f + contact * 1.7f;
             float dx = .145f * cosf(yaw), dz = .145f * sinf(yaw);
             LcBox *bar = lc_box(s, px, y, pz, .17f, .038f, .029f, 0xffffff);
@@ -123,16 +141,16 @@ static void stage_draw(const void *data, const LcRound *r, LcScene *s, float sto
             lc_box(s, px + dx, y, pz + dz, .044f, .18f, .04f, 0xffffff);
         }
     }
-    if (elapsed >= 5) {
-        if (lc_crossed(elapsed, 5, r->dt)) {
+    if (victory >= 0) {
+        if (lc_crossed(victory, 0, r->dt)) {
             lc_burst(s, LC_BLAST, wx, 1.21f, wz, r->color[c->last], c->target);
         }
         lc_prop(s, "crown", wx, 1.728f, wz, winnerAngle, .73f, 0xffce49);
-        burst(s, wx, wz, elapsed - 5, r->color[c->last], false);
+        burst(s, wx, wz, victory, r->color[c->last], false);
     }
     lc_heading(s, "%d of %d presses", c->hits, c->target);
     if (c->locked) {
-        lc_detail(s, elapsed < 5 ? "Last press locked" : "Winner crowned");
+        lc_detail(s, victory < 0 ? "Last press locked" : "Winner crowned");
     } else {
         const Player *p = &c->player[0];
         lc_detail(s, "%d s remaining    /    %d charges", (int)ceilf(60 - r->time), p->charges);
