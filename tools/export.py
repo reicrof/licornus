@@ -42,27 +42,7 @@ def hands(k):
     return ret
 for k in poses.poses:
     clip(k.lower().replace(' ','_'),1,[hands(k)])
-def frame(t,mode='idle',ride=False,push=False):
-    walk=mode in ('walk','run')
-    push=math.sin(t*math.pi) if push else 0
-    wave=math.sin(t*math.tau)
-    d=hands('Narrow grip' if ride else 'Point' if push>.1 else 'Relaxed')
-    d['Spine']=axis((1,0,0),18 if ride else (7 if walk else 2)*wave)
-    for side,s in [('Left',-1),('Right',1)]:
-        p=push if s>0 else 0
-        lean=wave*s*(40 if mode=='run' else 21) if walk else wave*3
-        d[side+'UpperArm']=axis((1,0,0),(-60 if ride else -8)+lean-p*61) @ axis((0,0,1),(-75+p*5)*s)
-        d[side+'LowerArm']=axis((0,1,0),(-22 if ride else -35 if walk else -10)*s)
-        d[side+'UpperLeg']=axis((1,0,0),-70 if ride else -lean if walk else 0)
-        d[side+'LowerLeg']=axis((1,0,0),76 if ride else max(0,lean*1.5) if walk else 0)
-    return d
-for k,d in [('idle',3),('walk',1.2),('run',.65)]:
-    clip(k,d,[frame(i/8,k) for i in range(9)],'assets/animations')
 import runpy
-for exporter in Path('games').glob('*/export_clips.py'):
-    def save(name, duration, frames):
-        clip(name, duration, frames, exporter.parent / 'assets/animations')
-    runpy.run_path(str(exporter))['export'](frame, save)
 nodes=[];inv=bytearray()
 for i,b in enumerate(bones):
     p=point(i)
@@ -256,3 +236,6 @@ def helmet():
             ix.extend([a,a+1,a+2,a+2,a+3,a])
     part('helmet',vs,ix)
 helmet()
+
+# Regenerate motion after the rig and hand poses have been written.
+runpy.run_path(str(Path(__file__).with_name('animations.py')))['export'](Path.cwd())

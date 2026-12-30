@@ -3,6 +3,7 @@
 
 static void clear_motion(Studio *s) {
     studio_end_physics(s);
+    free(s->current.binding.tracks);
     free(s->current.clip.tracks);
     s->current = (Bound){0};
     s->embedded = NULL;

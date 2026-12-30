@@ -68,6 +68,7 @@ def extended_rig(rig, target):
 
 
 def suite(tmp):
+    print(run(sys.executable, 'tests/animations.py').strip(), flush=True)
     for unit in sorted(Path('games').glob('*/tests.c')):
         binary = tmp / ('rules_' + unit.parent.name + EXT)
         run('zig', 'cc', '-std=c11', '-Iinclude', unit, '-o', binary, '-lm')

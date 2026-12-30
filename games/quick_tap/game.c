@@ -80,9 +80,9 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         float a = 2 * LC_PI * i / r->count - 1.57f, x = radius * sinf(a), z = radius * cosf(a),
               dt = r->time - c->player[i].press;
         age = fminf(dt, age);
-        lc_actor(s, i, x, 0, z, a + LC_PI, dt < .23f ? "button_press" : "idle",
-                 dt < .23f ? fminf(.227f, dt + .057f) : r->time);
-        if (dt < .23f) {
+        lc_actor(s, i, x, 0, z, a + LC_PI, dt < .4f ? "button_press" : "idle",
+                 dt < .4f ? dt : r->time);
+        if (dt < .4f) {
             lc_face(s, i, "focused");
         }
         lc_box(s, x, .01f, z, .68f, .04f, .68f, r->color[i]);

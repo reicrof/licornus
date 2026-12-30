@@ -41,28 +41,37 @@ bool clip_load(Clip *c, const char *owner, const char *name, const char *path) {
     int got;
     for (;;) {
         Track track = {0};
-        got = fscanf(f, "%63s%63s", track.name, track.parent);
+        got = fscanf(f, "%63s", track.name);
         if (got == EOF && !ferror(f)) {
             break;
         }
-        if (got != 2 || c->count == JOINTS) {
+        if (got != 1 || c->count == JOINTS) {
+            goto fail;
+        }
+        if (!strcmp(track.name, "@translation")) {
+            track.translation = true;
+            if (fscanf(f, "%63s", track.name) != 1) {
+                goto fail;
+            }
+        }
+        if (track.name[0] == '@' || fscanf(f, "%63s", track.parent) != 1) {
             goto fail;
         }
         for (unsigned i = 0; i < c->count; i++) {
-            if (!strcmp(track.name, c->tracks[i].name)) {
+            if (track.translation == c->tracks[i].translation && !strcmp(track.name, c->tracks[i].name)) {
                 goto fail;
             }
         }
         for (unsigned j = 0; j < c->frames; j++) {
             float len = 0;
-            for (int a = 0; a < 4; a++) {
+            for (int a = 0; a < (track.translation ? 3 : 4); a++) {
                 float *v = track.q[j] + a;
                 if (fscanf(f, "%f", v) != 1 || !isfinite(*v)) {
                     goto fail;
                 }
                 len += *v * *v;
             }
-            if (fabsf(1 - len) > .01f) {
+            if (!track.translation && fabsf(1 - len) > .01f) {
                 goto fail;
             }
         }
@@ -119,18 +128,35 @@ bool clip_bind(Binding *b, Clip *c, const fw_rig_t *rig, const fw_motion_t *moti
     if (!c || !c->tracks || !rig || !motion) {
         return false;
     }
+    if (!c->count || c->count > JOINTS || !c->frames || c->frames > SAMPLES) {
+        return false;
+    }
+    fw_rotation_track_t *tracks = calloc(c->count, sizeof *tracks);
+    if (!tracks) {
+        return false;
+    }
+    unsigned rotations = 0, positions = 0;
     for (unsigned i = 0; i < c->count; i++) {
-        Track *t = c->tracks + i;
-        int j = fw_rig_joint(rig, t->name);
-        if (j < 0) {
+        const Track *t = c->tracks + i;
+        int joint = fw_rig_joint(rig, t->name);
+        bool ok = joint >= 0;
+        if (ok && t->translation) {
+            tracks[c->count - 1 - positions++] = (fw_rotation_track_t){
+                .rig = rig, .keys = t->q, .joint = (unsigned)joint, .frames = c->frames};
+        } else if (ok) {
+            ok = fw_rotation_track_bind(&tracks[rotations++], rig, t->name, t->q, c->frames);
+        }
+        if (!ok) {
             if (!c->warned) {
                 fprintf(stderr, "%s / %s / humanoid: missing bone %s\n", c->owner, c->name, t->name);
             }
             c->warned = true;
+            free(tracks);
             return false;
         }
-        b->joint[i] = (uint16_t)j;
     }
+    b->tracks = tracks;
+    b->rotations = rotations;
     b->clip = c;
     b->rig = rig;
     b->motion = motion;
@@ -139,44 +165,38 @@ bool clip_bind(Binding *b, Clip *c, const fw_rig_t *rig, const fw_motion_t *moti
 fw_pose_t *clip_pose(const Binding *b, float time, bool loop, fw_model_instance_t instance,
                      fw_alloc_t *scratch) {
     if (!b || !b->clip || !b->clip->count || !b->clip->frames || !b->clip->tracks || !b->rig ||
-        !b->motion || !isfinite(time) || !scratch) {
+        !b->motion || !b->tracks || !isfinite(time) || !scratch) {
         return NULL;
     }
     const Clip *c = b->clip;
     fw_clip_sample_t rest = {.clip = fw_rig_clip_at(b->rig, 0), .weight = 1};
-    fw_layers_t *l = fw_layers_sample(b->motion, &rest, 1, scratch);
+    if (b->rotations > c->count || !isfinite(c->duration) || c->duration <= 0) {
+        return NULL;
+    }
+    fw_layers_t *l = b->rotations
+        ? fw_layers_sample_rotations(b->motion, rest, b->tracks, b->rotations,
+                                    c->duration, time, loop, scratch)
+        : fw_layers_sample(b->motion, &rest, 1, scratch);
     if (!l) {
         return NULL;
     }
-    float seconds = loop ? fmodf(fmaxf(0, time), c->duration) : fminf(fmaxf(0, time), c->duration);
-    float t = seconds / c->duration * (c->frames - 1);
-    unsigned a = (unsigned)t, d = a + 1 < c->frames ? a + 1 : a;
-    if (a >= c->frames) {
-        return NULL;
-    }
-    for (unsigned i = 0; i < c->count; i++) {
-        unsigned j = b->joint[i];
+    float seconds = fmaxf(0, time);
+    double phase = (loop ? fmodf(seconds, c->duration) : fminf(seconds, c->duration)) / (double)c->duration;
+    double frame = phase * (c->frames - 1);
+    unsigned first = (unsigned)frame, next = first + 1 < c->frames ? first + 1 : first;
+    float mix = frame - first;
+    for (unsigned i = b->rotations; i < c->count; i++) {
+        const fw_rotation_track_t *t = b->tracks + i;
         fw_joint_pose_t local;
-        if (!fw_layers_joint(l, j, &local)) {
+        if (t->rig != b->rig || !t->keys || t->frames != c->frames ||
+            !fw_layers_joint(l, t->joint, &local)) {
             return NULL;
         }
-        const float *x = c->tracks[i].q[a], *y = c->tracks[i].q[d];
-        float dot = 0, norm = 0;
-        for (int k = 0; k < 4; k++) {
-            dot += x[k] * y[k];
-        }
-        for (int k = 0; k < 4; k++) {
-            float v = x[k] * (1 - (t - a)) + (dot < 0 ? -1 : 1) * y[k] * (t - a);
-            norm += v * v;
-            local.orientation[k] = v;
-        }
-        if (!(norm > .01f)) {
-            return NULL;
-        }
-        for (int k = 0; k < 4; k++) {
-            local.orientation[k] /= sqrtf(norm);
-        }
-        if (!fw_layers_edit(l, j, local, 1)) {
+        const float *a = t->keys[first], *z = t->keys[next];
+        local.position = (fw_vec3_t){a[0] + (z[0] - a[0]) * mix,
+                                    a[1] + (z[1] - a[1]) * mix,
+                                    a[2] + (z[2] - a[2]) * mix};
+        if (!fw_layers_edit(l, t->joint, local, 1)) {
             return NULL;
         }
     }

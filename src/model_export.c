@@ -212,7 +212,11 @@ static unsigned char *append_clip(Glb *g, const Clip *c, const char *name, fw_al
     int view = elements(j, g->views), acc = elements(j, g->accessors);
     unsigned frames = c->frames > 1 ? c->frames : 2;
     unsigned offset = (g->len + 3) & ~3u;
-    unsigned binLen = offset + 4 * frames * (1 + 4 * c->count);
+    unsigned components = 1;
+    for (unsigned k = 0; k < c->count; k++) {
+        components += c->tracks[k].translation ? 3 : 4;
+    }
+    unsigned binLen = offset + 4 * frames * components;
     Patch change[4];
     insert(&change[0], j, g->views, arena);
     insert(&change[1], j, g->accessors, arena);
@@ -233,11 +237,13 @@ static unsigned char *append_clip(Glb *g, const Clip *c, const char *name, fw_al
         ",{\"bufferView\":%d,\"componentType\":5126,\"count\":%u,\"type\":\"SCALAR\",\"min\":[0],\"max\":[%"
         ".9g]}",
         view, frames, c->duration);
+    unsigned trackOffset = offset + 4 * frames;
     for (unsigned k = 0; k < c->count; k++) {
-        add(v, ",{\"buffer\":0,\"byteOffset\":%u,\"byteLength\":%u}", offset + 4 * frames * (1 + 4 * k),
-            16 * frames);
-        add(a, ",{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"VEC4\"}", view + 1 + k,
-            frames);
+        unsigned width = c->tracks[k].translation ? 3 : 4;
+        add(v, ",{\"buffer\":0,\"byteOffset\":%u,\"byteLength\":%u}", trackOffset, 4 * width * frames);
+        add(a, ",{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"VEC%u\"}", view + 1 + k,
+            frames, width);
+        trackOffset += 4 * width * frames;
         add(anim, "%s{\"input\":%d,\"output\":%u,\"interpolation\":\"LINEAR\"}", k ? "," : "", acc,
             acc + 1 + k);
     }
@@ -247,8 +253,8 @@ static unsigned char *append_clip(Glb *g, const Clip *c, const char *name, fw_al
         if (target < 0) {
             return NULL;
         }
-        add(anim, "%s{\"sampler\":%u,\"target\":{\"node\":%d,\"path\":\"rotation\"}}", k ? "," : "", k,
-            target);
+        add(anim, "%s{\"sampler\":%u,\"target\":{\"node\":%d,\"path\":\"%s\"}}", k ? "," : "", k,
+            target, c->tracks[k].translation ? "translation" : "rotation");
     }
     add(anim, "]}%s", g->animations < 0 ? "]" : "");
     size_t len = j->tokens[0].end;
@@ -299,8 +305,9 @@ static unsigned char *append_clip(Glb *g, const Clip *c, const char *name, fw_al
     for (unsigned k = 0; k < c->count; k++) {
         for (unsigned i = 0; i < frames; i++) {
             const float *q = c->tracks[k].q[c->frames == 1 ? 0 : i];
-            float mag = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-            for (int b = 0; b < 4; b++) {
+            bool translation = c->tracks[k].translation;
+            float mag = translation ? 1 : sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+            for (int b = 0; b < (translation ? 3 : 4); b++) {
                 *key++ = q[b] / mag;
             }
         }

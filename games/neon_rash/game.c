@@ -80,7 +80,8 @@ static void step(void *data, LcRound *r) {
         }
     }
 }
-static void bike(LcScene *s, const LcRound *r, unsigned id, V pos, float y, float heading, float thrown) {
+static void bike(LcScene *s, const LcRound *r, unsigned id, V pos, float y, float heading, float thrown,
+                 float charge) {
     uint32_t finishes[] = {id ? 0x20233f : r->metal[1], id ? 0x7f8ca9 : r->metal[0], r->color[id], 0x141624,
                            0xe0faff};
     for (int i = 0; i < 5; i++) {
@@ -88,9 +89,13 @@ static void bike(LcScene *s, const LcRound *r, unsigned id, V pos, float y, floa
         snprintf(name, sizeof name, "bike%d", i);
         lc_prop(s, name, pos.x, y, pos.z, heading, 1, finishes[i]);
     }
-    lc_actor(s, id, pos.x, y - .045f, pos.z, heading, thrown > 0 ? "throw" : "ride",
-             thrown > 0 ? .42f - thrown : r->time);
-    if (thrown > 0) {
+    // Coil while charging, then continue from that pose into release and
+    // recovery.
+    bool throwing = thrown > 0 || charge > 0;
+    float pose = thrown > 0 ? .6f - thrown * (.48f / .36f) : .12f * lc_clamp(charge / .04f, 0, 1);
+    lc_actor(s, id, pos.x, y - .045f, pos.z, heading, throwing ? "throw" : "ride",
+             throwing ? pose : r->time);
+    if (throwing) {
         lc_face(s, id, "focused");
     }
     if (!id) {
@@ -102,7 +107,7 @@ static void bike(LcScene *s, const LcRound *r, unsigned id, V pos, float y, floa
 static void preview(const LcRound *r, LcScene *s) {
     float yaw = s->actor[0].yaw;
     lc_camera(s, -1.43f, 1.6f, 5.1f, 0, -.14f, .72f);
-    bike(s, r, 0, (V){0, 0}, 0, yaw + .95f, false);
+    bike(s, r, 0, (V){0, 0}, 0, yaw + .95f, 0, 0);
 }
 static void draw(const void *data, const LcRound *r, LcScene *s) {
     const Arena *a = data;
@@ -132,7 +137,7 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     for (unsigned i = 0; i < r->count; i++) {
         const Rider *q = a->riders + i;
         if (q->hp < 3) {
-            bike(s, r, i, q->pos, q->height, q->heading, q->thrown);
+            bike(s, r, i, q->pos, q->height, q->heading, q->thrown, q->charge);
             if (q->guard) {
                 for (int j = 0; j < 12; j++) {
                     V u = add(q->pos, mul(forward(j * LC_PI / 6), 1.75f)),

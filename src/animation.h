@@ -6,7 +6,8 @@
 #define SAMPLES 48
 typedef struct {
     char name[64], parent[64];
-    float q[SAMPLES][4];
+    float q[SAMPLES][4]; // XYZW rotation, or XYZ local translation.
+    bool translation;
 } Track;
 typedef struct {
     float duration;
@@ -18,7 +19,8 @@ typedef struct {
 typedef struct {
     const fw_rig_t *rig;
     const fw_motion_t *motion;
-    uint16_t joint[JOINTS];
+    fw_rotation_track_t *tracks;
+    unsigned rotations; // Translation bindings follow the packed rotation bindings.
     const Clip *clip;
 } Binding;
 void *lc_read(const char *, size_t *);

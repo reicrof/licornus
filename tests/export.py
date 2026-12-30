@@ -49,15 +49,17 @@ def verify(base, output, paths):
         assert len(clip['channels']) == len(lines)-1
         for channel, line in zip(clip['channels'], lines[1:]):
             target = channel['target']
-            bone, parent, *xyzw = line.split()
-            assert target['path'] == 'rotation'
+            row = line.split()
+            translation = row[0] == '@translation'
+            bone, parent, *xyzw = row[1:] if translation else row
+            assert target['path'] == ('translation' if translation else 'rotation')
             assert doc['nodes'][target['node']]['name'] == bone
             sampler = clip['samplers'][channel['sampler']]
             times = floats(sampler['input'], 1)
             assert len(times) == max(2, int(frames))
             assert times[0] == 0 and math.isclose(times[-1], float(duration), abs_tol=1e-6)
             assert all(t < u for t, u in zip(times, times[1:]))
-            rotations = floats(sampler['output'], 4)
+            rotations = floats(sampler['output'], 3 if translation else 4)
             expected = list(map(float, xyzw)) * (2 if frames == '1' else 1)
             assert len(rotations) == len(expected)
             assert all(abs(a-b) < .00001 for a, b in zip(expected, rotations))

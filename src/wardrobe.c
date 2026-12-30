@@ -89,8 +89,9 @@ void release(fw_game_t *g) {
         if (v->model) {
             fw_renderer_release_rigged_model(g->renderer, v->model);
         }
-        if (!j) {
-            for (int k = 0; k < v->n; k++) {
+        for (int k = 0; k < v->n; k++) {
+            free(v->clips[k].binding.tracks);
+            if (!j) {
                 free(v->clips[k].clip.tracks);
             }
         }

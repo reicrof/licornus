@@ -117,12 +117,22 @@ The scene gained a trailing expression array. Existing SDK 1 modules still work 
 
 ## Independent animation files
 
-One UTF-8 text file holds one rotation clip. The first line gives seconds and a uniform sample count from 1 to 48. Each following track gives an animated bone's name, its actual direct parent (`-` for a root), then one normalized local XYZW quaternion per sample. Export track metadata from the animation hierarchy. No skeleton version, signature, side table or full bone list is needed.
+One UTF-8 text file holds one local-space animation clip. The first line gives seconds and a uniform sample count from 1 to 48. Each following track gives an animated bone's name, its actual direct parent (`-` for a root), then one normalized local XYZW quaternion per sample. Export track metadata from the animation hierarchy. No skeleton version, signature, side table or full bone list is needed.
 
 ```text
 1 2
 RightIndexProximal RightHand 0 0 0 1 0 0 0 1
 ```
+
+An optional `@translation` row gives the bone name, direct parent and one absolute local XYZ position in metres per sample. A bone may have one rotation and one translation row; duplicates of either channel are rejected. Existing rotation-only files remain valid. Translation clips require a host and checker built with this format extension; rebuild the app and packaged checker together. For example, this adds a gentle hip rise without moving the actor through the game world:
+
+```text
+1 2
+@translation Hips - 0 0.78 0 0 0.81 0
+Hips - 0 0 0 1 0 0 0 1
+```
+
+Author rotation and translation tracks with the same sample count and duration. Cycles repeat their first pose at the end. Non-looping actions should settle into the stance they return to. Static hand poses intentionally use one sample. Model Studio preserves both channel types when merging a GLB. GLB preview uses Fieldwork's 30 Hz bake; independent clips retain their original sample rate.
 
 The host resolves names against the loaded rig and checks each required parent. Track order, joint indices and unrelated additions are immaterial. The same validator runs in the native build tool and on first activation of a newly loaded package. Bundled clips rely on their build validation. Cheap lookup, pose and lifetime checks still apply. In development, incompatible clips are dropped with diagnostics. A required incompatibility blocks release packaging or disables that installed game in a release. Fix the source clip and rebuild or refresh. No shared binary edits or automatic retargeting are involved.
 
