@@ -1,0 +1,11 @@
+LibHand human hand model
+Source: https://github.com/libhand/libhand/tree/master/hand_model
+Project by Marin Saric; maintained by Shasheen Ediriweera and contributors.
+Model license: Creative Commons Attribution 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+
+Modified for GameJam Midas Touch: posed into a pointing gesture using the original rig,
+rotated into a three-quarter upper-left view, normalized for cursor rendering, and
+exported as indexed mesh data. Original skin material replaced by the game's gold shader.
+Binary layout: int32 vertex count, int32 index count, float32 xyz per vertex, int32 indices (little-endian).
+Source model is 35,150 vertices / 70,298 triangles. Rendered once at cursor creation.

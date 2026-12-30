@@ -1,0 +1,40 @@
+// Runtime 1. Append new services only. Do not rearrange existing slots.
+LC_SERVICE(LcCharacter, lc_character_spawn, (LcVec at, unsigned abilities), (at, abilities))
+LC_SERVICE(LcIntent, lc_character_input, (const LcRound *r), (r))
+LC_SERVICE(bool, lc_no_arms, (const LcCharacter *p), (p))
+LC_SERVICE(bool, lc_crawling, (const LcCharacter *p), (p))
+LC_SERVICE(bool, lc_immobilized, (const LcCharacter *p), (p))
+LC_SERVICE(bool, lc_character_can, (const LcCharacter *p, unsigned ability), (p, ability))
+LC_SERVICE(bool, lc_character_trip, (LcCharacter *p, float now), (p, now))
+LC_SERVICE(LcVec, lc_body_point, (const LcCharacter *p, unsigned part), (p, part))
+LC_SERVICE(LcVec, lc_cut_launch, (LcRegion part, float yaw, LcVec kick, float spread), (part, yaw, kick, spread))
+LC_SERVICE(bool, lc_character_cut, (LcCharacter *p, LcRegion part, LcVec at, LcVec from), (p, part, at, from))
+LC_SERVICE(bool, lc_character_control, (LcCharacter *p, LcRound *r, unsigned i, LcIntent *in), (p, r, i, in))
+LC_SERVICE(unsigned, lc_shove_target, (const LcRoster *team, const LcRound *r, unsigned i), (team, r, i))
+LC_VOID(void, lc_characters_move, (LcRoster *team,LcRound *r), (team, r))
+LC_VOID(void, lc_characters_step, (LcRoster *team,LcRound *r), (team, r))
+LC_VOID(void, lc_character_pose, (const LcCharacter *p, unsigned i, const LcRound *r, LcScene *s, const LcPose *override), (p, i, r, s, override))
+LC_VOID(void, lc_character_draw, (const LcCharacter *p, unsigned i, const LcRound *r, LcScene *s), (p, i, r, s))
+LC_VOID(void, lc_character_ability, (const LcCharacter *p, const LcRound *r, LcScene *s), (p, r, s))
+LC_VOID(void, lc_orbit, (LcScene *s, LcVec anchor, float yaw,float pitch,float dist,float fov), (s, anchor, yaw, pitch, dist, fov))
+LC_VOID(void, lc_character_view, (LcScene *s, const LcCharacter *p,unsigned i,const LcRound *r,LcCamera view), (s, p, i, r, view))
+LC_VOID(void, lc_camera_follow, (LcScene *s, const LcCharacter *p, float yaw, float pitch, float dist), (s, p, yaw, pitch, dist))
+LC_VOID(void, lc_floor, (LcScene *s, float size), (s, size))
+LC_VOID(void, lc_grid, (LcScene *s, float size, float spacing, float width, float height, unsigned color, unsigned axis), (s,size,spacing,width,height,color,axis))
+LC_VOID(void, lc_band, (LcScene *s,LcVec center,float radius,float width,float height,unsigned color,unsigned segments,unsigned accentEvery,unsigned accent), (s,center,radius,width,height,color,segments,accentEvery,accent))
+LC_VOID(void, lc_ring, (LcScene *s,float x,float y,float z,float radius,float width,unsigned color,unsigned segments), (s,x,y,z,radius,width,color,segments))
+LC_VOID(void, lc_shuffle, (unsigned *seed,unsigned *order,unsigned count), (seed,order,count))
+LC_SERVICE(unsigned, lc_take, (unsigned *seed,unsigned *last,unsigned count), (seed,last,count))
+LC_SERVICE(bool, lc_crossed, (float age,float at,float dt), (age,at,dt))
+LC_SERVICE(bool, lc_cooldown, (float *next,float now,float delay), (next,now,delay))
+LC_SERVICE(bool, lc_animated_prop,
+           (LcScene *s, const char *name, const LcPartKey *keys, unsigned count, float phase,
+            LcVec origin, float yaw, float scale, unsigned color),
+           (s, name, keys, count, phase, origin, yaw, scale, color))
+LC_SERVICE(LcCameraProfile, lc_camera_profile, (LcLens model), (model))
+LC_VOID(void, lc_character_view_profile,
+        (LcScene *s, const LcCharacter *p, unsigned i, const LcRound *r, const LcCameraProfile *profile),
+        (s, p, i, r, profile))
+LC_SERVICE(LcIntent, lc_player_intent, (LcInput input), (input))
+LC_VOID(void, lc_characters_touch,
+        (LcRoster *team, LcRound *r, unsigned targets, LcTouches *hits), (team, r, targets, hits))

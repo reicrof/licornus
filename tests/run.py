@@ -8,6 +8,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import wave
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
@@ -69,9 +70,9 @@ def extended_rig(rig, target):
 
 def suite(tmp):
     print(run(sys.executable, 'tests/animations.py').strip(), flush=True)
-    for unit in sorted(Path('games').glob('*/tests.c')):
+    for unit in [Path('tests/controller.c'), *sorted(Path('games').glob('*/tests.c'))]:
         binary = tmp / ('rules_' + unit.parent.name + EXT)
-        run('zig', 'cc', '-std=c11', '-Iinclude', unit, '-o', binary, '-lm')
+        run('zig', 'cc', '-std=c11', '-Iinclude', 'src/runtime.c', unit, '-o', binary, '-lm')
         run(binary)
     print('PASS  Game rule tests', flush=True)
     app = tmp / 'app'
@@ -81,7 +82,17 @@ def suite(tmp):
     exe = app / ('licornus'+EXT)
     check = build / ('check'+EXT)
     catalog = run(exe, '--catalog')
-    assert 'Catalog: 2 games' in catalog and catalog.count('available') == 2, catalog
+    bundled_games = sum(json.loads(p.read_text()).get('role') != 'studio' for p in (app/'bundled').glob('*/game.json'))
+    assert bundled_games >= 2 and f'Catalog: {bundled_games} games' in catalog and catalog.count('available') == bundled_games, catalog
+    for spec in [Path('sounds.json'), *Path('games').glob('*/sounds.json')]:
+        audio_spec = json.loads(spec.read_text())
+        names = set(audio_spec['effects'])
+        folder = (app if spec.parent == Path('.') else app/'bundled'/spec.parent.name)/'assets/audio'
+        for name in names:
+            with wave.open(str(folder/(name+'.wav'))) as audio:
+                assert (audio.getframerate(), audio.getnchannels(), audio.getsampwidth()) == (48000, 1, 2)
+                assert any(audio.readframes(audio.getnframes())), name
+    print('PASS  Packaged game effects contain non-silent mono 48 kHz PCM', flush=True)
     profile = str(tmp / 'player.sav')
     run(exe, '--profile', LICORNUS_PROFILE=profile, LC_WRITE_PROFILE='1')
     run(exe, '--profile', LICORNUS_PROFILE=profile)
@@ -108,14 +119,34 @@ def suite(tmp):
     assert 'Installed and removed' in run(exe, '--refresh', LC_TEST_PACKAGE=str(package), LC_TEST_ID=package.name)
     neon = installed / package.name
     package.rename(neon)
+    run(exe, '--controls-test', LC_ONLY='neon_rash', LICORNUS_PROFILE=str(tmp/'bindings.sav'))
+    records = []
+    for duration in [0, 15, 240]:
+        output = tmp/f'replay-{duration}'
+        run(exe, '--test', LC_ONLY='dawnstone_keep', LC_PAUSE=str(duration), LC_RECORD=str(output))
+        records.append(output.read_bytes())
+    assert records[0] == records[1] == records[2]
+    print('PASS  Overlapping actions, saved swaps, pause, focus and identical replay scenes', flush=True)
     for count in ['1', '11']:
         out = run(exe, '--test', LC_BOTS=count)
-        assert out.count('Finished') == 3 and 'replay 0 frames' not in out, out
+        assert out.count('Finished') == bundled_games + 1 and 'replay 0 frames' not in out, out
         print(out.strip(), flush=True)
     export = tmp/'exports'
+    # Same 30-character prefix, identical leaf name and long owner IDs.
+    clones = []
+    for suffix in ['first','second']:
+        clone = installed / ('long_owner_' + 'a'*25 + suffix)
+        shutil.copytree(neon,clone)
+        spec = clone/'game.json'
+        spec.write_text(json.dumps(dict(json.loads(spec.read_text()), id=clone.name)))
+        shutil.copy2(clone/'assets/animations/ride.clip',clone/'assets/animations/ride_with_an_extra_long_name.clip')
+        clones.append(clone)
     studio = run(exe, '--studio-test', LICORNUS_EXPORT_DIR=str(export))
-    assert 'Post-impulse height' in studio, studio
-    print('PASS  Studio clip sampling, settling and repeated physics', flush=True)
+    for clone in clones:
+        shutil.rmtree(clone)
+    assert 'Post-impulse height' in studio and 'Physical separation' in studio, studio
+    assert 'Moving and paused hand separation' in studio, studio
+    print('PASS  Studio clips, settling, collider removal, independent motion and expiry', flush=True)
     if args.render:
         base = (app/'assets/characters/humanoid.glb').read_bytes()
         output = run(exe, '--smoke', LC_STUDIO='1', LICORNUS_EXPORT_DIR=str(export))
@@ -126,10 +157,57 @@ def suite(tmp):
         assert (app/'assets/characters/humanoid.glb').read_bytes() == base
         print('PASS  Studio inputs, GLB save, preview, physics and teardown', flush=True)
         run(exe, '--smoke')
+        floor = run(exe, '--smoke', LC_PLAYGROUND='1', LICORNUS_EXPORT_DIR=str(tmp/'floor'))
+        assert 'Playground smoke passed' in floor, floor
+        print('PASS  Studio colliders, Playground solo, bots, laser, reset and return', flush=True)
+        laser = run(exe, '--smoke', LC_LASER='1', LICORNUS_EXPORT_DIR=str(tmp/'laser'))
+        assert 'Laser smoke passed' in laser, laser
+        print('PASS  Laser, detached part impulses, floor marks, reset and return to Home via Back, F6 and Esc', flush=True)
+        run(exe, '--smoke', LC_CAP='1')
+        run(exe, '--smoke', LC_THEMES='1')
         run(exe, '--smoke', LC_LOOKS='1')
+        flow = run(exe, '--smoke', LC_FLOW='1', LICORNUS_PROFILE=str(tmp/'practice.sav'))
+        assert 'Practice, openings and fall playback passed' in flow, flow
+        moving = run(exe, '--smoke', LC_WIND='1', LICORNUS_PROFILE=str(tmp/'wind.sav'))
+        assert 'Tackle wind and moving release passed' in moving, moving
+        print('PASS  Tackle wind and moving release of body and limb', flush=True)
+        blood = app/'assets/effects/blood.png'
+        sheet = blood.read_bytes()
+        blood.unlink()
+        bare = run(exe, '--smoke', LC_FLOW='1', LC_NO_BLOOD='1', LICORNUS_PROFILE=str(tmp/'bare.sav'))
+        assert 'Practice, openings and fall playback passed' in bare, bare
+        run(exe, '--smoke', LC_LASER='1', LICORNUS_EXPORT_DIR=str(tmp/'bare-laser'))
+        blood.write_bytes(sheet)
+        print('PASS  Ground decals, replay seek, rewind and missing optional blood sheet', flush=True)
+        for spec in Path('games').glob('*/sounds.json'):
+            game = json.loads((spec.parent/'game.json').read_text())
+            sources = [line[1:] for line in run(check, spec.parent/'game.json', '--resolve', game['id']).splitlines()]
+            cues = [id for id in sources if id.startswith('sound.')]
+            assert f"Loaded {len(cues)} cues for {game['title']}" in flow, flow
+        print('PASS  Swatches, Quick Play, live roster, intro skip and recorded falls', flush=True)
+        for fit in ('1', '2'):
+            run(exe, '--smoke', LC_FITTING=fit)
+        print('PASS  Both helmets, all beard and moustache styles on both fits', flush=True)
+        run(exe, '--smoke', LC_MENU_TEST='1', LICORNUS_PROFILE=str(tmp/'refresh.sav'))
+        run(exe, '--smoke', LC_MENU_TEST='1', LC_ACTION_GAME='neon_rash', LICORNUS_PROFILE=str(tmp/'menu.sav'))
+        print('PASS  Pointer capture, Unicode name edit and cancellation, theme, paused settings', flush=True)
         output = run(exe, '--smoke', LC_FACES='1', LICORNUS_EXPORT_DIR=str(tmp/'face-preview'))
         assert 'Previewed 18 expressions on both heads' in output and 'unavailable' not in output, output
         print('PASS  All 36 expression previews rendered in Studio', flush=True)
+        decals = tmp/'decals.cfg'
+        source = app/'assets/characters/decals.cfg'
+        original = source.read_bytes()
+        decals.write_bytes(original)
+        output = run(exe, '--smoke', LC_DECALS='1', LICORNUS_DECALS=str(decals),
+                     LICORNUS_EXPORT_DIR=str(tmp/'decal-preview'))
+        assert 'Decal editor smoke passed' in output, output
+        assert decals.read_bytes() != original and source.read_bytes() == original
+        assert b'face 0 1.499 0.123 0.335056 0.35088 0.21 0 1' in decals.read_bytes().splitlines()
+        assert 'invalid' not in run(exe, '--catalog', LICORNUS_DECALS=str(decals))
+        decals.write_text('licornus-decals 1\nface nan')
+        assert 'Using default decals' in run(exe, '--catalog', LICORNUS_DECALS=str(decals))
+        assert (app/'assets/characters/humanoid.glb').read_bytes() == base
+        print('PASS  Material decal editing, save, relaunch and corrupt-file recovery', flush=True)
     rig = app / 'assets/characters/humanoid.glb'
     extended_rig(rig, tmp/'extra.glb')
     clip = neon / 'assets/animations/ride.clip'
@@ -152,6 +230,12 @@ def suite(tmp):
     prop.write_bytes(original)
     manifest = neon / 'game.json'
     saved = json.loads(manifest.read_text())
+    broken = json.loads(manifest.read_text())
+    broken['requires']['parts'].append('missing_wheel')
+    manifest.write_text(json.dumps(broken))
+    assert 'missing_wheel' in run(exe, '--test', LC_ONLY='neon_rash', error=not args.dev)
+    assert 'Finished quick_tap' in run(exe,'--test',LC_ONLY='quick_tap')
+    manifest.write_text(json.dumps(saved))
     face = app/'assets/characters/faces/focused.png'
     original = face.read_bytes()
     face.unlink()
@@ -172,6 +256,26 @@ def suite(tmp):
                            ({'requires': {'licornusApi': 92}}, 'needs SDK 92')]:
         manifest.write_text(json.dumps(dict(saved, **patch)))
         assert message in run(exe, '--catalog')
+    manifest.write_text(json.dumps(saved))
+    for folder in [neon, app/'bundled/quick_tap']:
+        path = folder/'game.json'
+        original = path.read_bytes()
+        valid = json.loads(original)
+        for patch in [dict(title=''), dict(optionalAssets=['characters.humanoid']),
+                      dict(optionalAssets=['animations.idle']), dict(optionalAssets=['local.idle']),
+                      dict(distribution='other'), dict(role='other'), dict(input={'look':'wrong'}),
+                      dict(input={'look':'drag','secondary':'action'}), dict(input={'primary':'wrong'}),
+                      dict(preview=1), dict(min=13),
+                      dict(requires=dict(valid['requires'], features=['unknown']))]:
+            path.write_text(json.dumps(dict(valid, **patch)))
+            run(check, path, '--manifest', folder.name, error=True)
+            assert f'{folder.name} available' not in run(exe, '--catalog')
+        path.write_text('{"title":"ignored",' + json.dumps(valid)[1:])
+        run(check, path, '--manifest', folder.name, error=True)
+        assert f'{folder.name} available' not in run(exe, '--catalog')
+        path.write_bytes(original)
+        run(check, path, '--manifest', folder.name)
+        assert f'{folder.name} available' in run(exe, '--catalog')
     manifest.write_text('{"bad":')
     assert 'Invalid manifest' in run(exe, '--catalog')
     neon.rename(package)
@@ -181,7 +285,8 @@ def suite(tmp):
     print('PASS  Native refresh, rig permutation and addition, invalid clips, props and manifests', flush=True)
     # Deliberately invalid native files prove the catalog never executes any game code.
     saved['requires']['assets'] = ['characters.humanoid']
-    for number in range(398):
+    saved['requires'].pop('parts',None)
+    for number in range(400 - bundled_games):
         folder = installed / f'example_{number}'
         folder.mkdir()
         (folder/'game.json').write_text(json.dumps(dict(saved, id=folder.name)))
@@ -190,7 +295,7 @@ def suite(tmp):
     assert 'Champion' in run(exe, '--party')
     shutil.rmtree(installed)
     installed.mkdir()
-    assert 'Catalog: 2 games' in run(exe, '--catalog')
+    assert f'Catalog: {bundled_games} games' in run(exe, '--catalog')
     print('PASS  400 manifests, unique selection, refill, failed native activation, removal', flush=True)
 
 

@@ -29,18 +29,63 @@ static StudioModel *model(Studio *s, ModelKind kind, const char *path, const cha
     SET(m->owner, "%s", owner);
     return m;
 }
-static void props(Studio *s, const char *path, const char *owner) {
-    size_t n;
-    void *bytes = lc_read(path, &n);
-    const fw_part_colliders_t *data = NULL;
-    unsigned count = 0;
-    fw_alloc_reset(s->scratch);
-    if (!bytes || fw_part_decode_colliders(bytes, n, s->scratch, &data, &count)) {
-        fprintf(stderr, "Model Studio could not decode %s\n", path);
-        free(bytes);
-        return;
+// Optional browser cache. Never use this for validation or for loading the selected mesh.
+static const fw_part_colliders_t *indexed(Studio *s, const char *path, unsigned *count) {
+    char file[720];
+    SET(file, "%s.parts", path);
+    SDL_PathInfo source, index;
+    if (!SDL_GetPathInfo(file, &index) || !SDL_GetPathInfo(path, &source) ||
+        source.modify_time > index.modify_time || index.size > 4u << 20) {
+        return NULL;
     }
-    free(bytes);
+    FILE *f = fopen(file, "rb");
+    if (!f) {
+        return NULL;
+    }
+    char row[512];
+    unsigned long long bytes;
+    unsigned n;
+    fw_part_colliders_t *entries = NULL;
+    if (!fgets(row, sizeof row, f) || sscanf(row, "lc-parts-1 %llu %u", &bytes, &n) != 2 ||
+        bytes != source.size || n == 0 || n > 16384) {
+        goto done;
+    }
+    entries = fw_alloc_push_struct_array(s->scratch, fw_part_colliders_t, n);
+    if (!entries) {
+        goto done;
+    }
+    for (unsigned k = 0; k < n; k++) {
+        fw_part_colliders_t *p = entries + k;
+        if (!fgets(row, sizeof row, f) ||
+            sscanf(row, "%63[^\t]\t%f %f %f %f %f %f", p->name, &p->min.x, &p->min.y, &p->min.z, &p->max.x,
+                   &p->max.y, &p->max.z) != 7 ||
+            !isfinite(p->max.x - p->min.x) || !isfinite(p->max.y - p->min.y) ||
+            !isfinite(p->max.z - p->min.z) || p->min.x > p->max.x || p->min.y > p->max.y ||
+            p->min.z > p->max.z) {
+            entries = NULL;
+            goto done;
+        }
+    }
+    *count = n;
+done:
+    fclose(f);
+    return entries;
+}
+static void props(Studio *s, const char *path, const char *owner) {
+    fw_alloc_reset(s->scratch);
+    unsigned count = 0;
+    const fw_part_colliders_t *data = indexed(s, path, &count);
+    if (!data) {
+        fw_alloc_reset(s->scratch);
+        size_t n;
+        void *bytes = lc_read(path, &n);
+        if (!bytes || fw_part_decode_colliders(bytes, n, s->scratch, &data, &count)) {
+            fprintf(stderr, "Model Studio could not decode %s\n", path);
+            free(bytes);
+            return;
+        }
+        free(bytes);
+    }
     // A prop may use several GLB nodes for different materials (bike0, bike1, ...).
     int first = s->modelsCount;
     for (unsigned k = 0; k < count; k++) {
@@ -122,6 +167,37 @@ static void library(Studio *s, const char *dir, const char *owner) {
     files(s, sub, owner, "*.glb", ST_BASE);
     files(s, dir, owner, "*.glb", ST_PROP);
 }
+static int by_name(const void *left, const void *right) {
+    const StudioMotion *a = left, *b = right;
+    int n = strcmp(a->name, b->name);
+    return n ? n : strcmp(a->owner, b->owner);
+}
+static int by_target(const void *left, const void *right) {
+    const StudioMotion *a = left, *b = right;
+    int order = strcmp(a->target, b->target);
+    if (order) {
+        return order;
+    }
+    // A literal name has priority over a generated one.
+    int generated = !!strcmp(a->target, a->name) - !!strcmp(b->target, b->name);
+    return generated ? generated : by_name(left, right);
+}
+static void qualify(StudioMotion *c) {
+    if (strlen(c->owner) + strlen(c->name) + 2 < sizeof c->target) {
+        SET(c->target, "%s__%s", c->owner, c->name);
+        return;
+    }
+    // Include the complete owner and clip in the suffix even when the readable prefix is shortened.
+    unsigned h = 2166136261u;
+    for (const char *p = c->owner; *p; ++p) {
+        h = (h ^ (unsigned char)*p) * 16777619u;
+    }
+    h *= 16777619u;
+    for (const char *p = c->name; *p; ++p) {
+        h = (h ^ (unsigned char)*p) * 16777619u;
+    }
+    SET(c->target, "%.21s__%.31s_%08x", c->owner, c->name, h);
+}
 static int priority(const StudioMotion *c) {
     if (strcmp(c->owner, "licornus")) {
         return 3;
@@ -148,14 +224,12 @@ static int compare(const void *a, const void *b) {
 }
 static void accessories(Studio *s) {
     s->partStart = s->modelsCount;
-    const char *hat[] = {"Default", "Knight helm", "Cap", "Full helmet", "No headwear"};
     for (int f = HAT; f >= HAIR; --f) {
         for (int i = 1; i < limits[f]; i++) {
             char label[64];
+            option_label(f, i, label);
             if (f == HAIR) {
                 SET(label, "Hair %02d", i);
-            } else {
-                SET(label, "%s", f == HAT ? hat[i] : facial_names[f == BEARD ? Beards[i] : Mustaches[i]]);
             }
             StudioModel *m = model(s, ST_OUTFIT, humanoid, label, "licornus");
             if (m) {
@@ -220,8 +294,11 @@ bool studio_discover(App *a) {
         }
     }
     library(s, "assets", "licornus");
-    for (int i = 0; i < a->total; i++) {
-        const Item *game = &a->items[i];
+    for (int i = 0; i <= a->total; i++) {
+        const Item *game = &a->items[i == a->total ? STUDIO_SLOT : i];
+        if (!*game->id) {
+            continue;
+        }
         char dir[640];
         SET(dir, "%s/assets", game->dir);
         library(s, dir, game->id);
@@ -234,7 +311,7 @@ bool studio_discover(App *a) {
             if (!id(list[i], 44)) {
                 continue;
             }
-            bool duplicate = false;
+            bool duplicate = !strcmp(list[i], a->items[STUDIO_SLOT].id);
             for (int j = 0; j < a->total; j++) {
                 if (!strcmp(list[i], a->items[j].id)) {
                     duplicate = true;
@@ -250,19 +327,33 @@ bool studio_discover(App *a) {
         SDL_free(list);
     }
     if (s->localCount > 1) {
-        qsort(s->clips, s->localCount, sizeof(*s->clips), compare);
-    }
-    for (int i = 0; i < s->localCount; i++) {
-        StudioMotion *c = s->clips + i;
-        if (!strcmp(c->owner, "licornus")) {
-            continue;
+        qsort(s->clips, s->localCount, sizeof *s->clips, by_name);
+        for (int start = 0; start < s->localCount;) {
+            int end = start + 1;
+            while (end < s->localCount && !strcmp(s->clips[start].name, s->clips[end].name)) {
+                ++end;
+            }
+            if (end > start + 1) {
+                for (int i = start; i < end; i++) {
+                    StudioMotion *c = s->clips + i;
+                    if (strcmp(c->owner, "licornus")) {
+                        qualify(c);
+                    }
+                }
+            }
+            start = end;
         }
-        for (int k = 0; k < s->localCount; k++) {
-            if (k != i && !strcmp(c->name, s->clips[k].name)) {
-                SET(c->target, "%.30s__%.31s", c->owner, c->name);
-                break;
+        // Handle an existing literal such as owner__clip and even coincident suffixes.
+        // This reserved format is longer than a loose clip and cannot start with a game ID.
+        qsort(s->clips, s->localCount, sizeof *s->clips, by_target);
+        for (int i = s->localCount - 1; i > 0; --i) {
+            StudioMotion *c = s->clips + i;
+            if (!strcmp(c->target, c[-1].target)) {
+                SET(c->target, "--%08x_%-39.39s_%.12s", (unsigned)i,
+                    "licornus_duplicate_animation_export_clip", c->name);
             }
         }
+        qsort(s->clips, s->localCount, sizeof(*s->clips), compare);
     }
     accessories(s);
     expressions(s);

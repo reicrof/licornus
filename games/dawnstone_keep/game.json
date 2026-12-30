@@ -3,8 +3,8 @@
   "id": "dawnstone_keep",
   "version": "1.0.0",
   "title": "Dawnstone Keep",
-  "instructions": "Race to the gate. Stop before the red signal or return to your last checkpoint.",
-  "controls": "Hold Action to run. Release to stop",
+  "instructions": "Cross the checkered line. Freeze when the guard watches.",
+  "controls": "{boost}{left}{guard}{right} or arrows to move    {action} jump or rise    {sprint} tackle    Mouse aim    {primary} use item or push",
   "min": 2,
   "max": 12,
   "distribution": "bundled",
@@ -12,16 +12,59 @@
     "licornusApi": 1,
     "features": [
       "humanoid.hands",
-      "race_movement"
+      "race_movement",
+      "character.controller"
     ],
+    "parts": ["courtyard"],
     "assets": [
-      "characters.humanoid",
-      "animations.idle",
-      "animations.run"
+      "props.keep"
     ]
   },
   "optionalAssets": [
-    "faces.hurt",
-    "sound.tap"
-  ]
+    "sound.red",
+    "sound.green",
+    "sound.start",
+    "sound.pound",
+    "sound.beep",
+    "sound.blast",
+    "sound.charge",
+    "sound.off",
+    "sound.armed",
+    "sound.feint",
+    "sound.trip",
+    "sound.red2",
+    "sound.red3",
+    "sound.green2",
+    "sound.green3",
+    "sound.feint_right",
+    "sound.impact",
+    "sound.intro",
+    "sound.reaction",
+    "sound.streak",
+    "sound.taunt",
+    "sound.barrier",
+    "sound.flip",
+    "sound.finale",
+    "sound.defeat",
+    "sound.laugh",
+    "sound.pickup",
+    "sound.banana",
+    "sound.slip",
+    "sound.shell",
+    "sound.bounce",
+    "sound.break",
+    "sound.woofer",
+    "sound.blue",
+    "sound.warning",
+    "sound.dive",
+    "sound.boom"
+  ],
+  "input": {
+    "look": "free",
+    "primary": "throw",
+    "shift": "sprint",
+    "secondary": "recall",
+    "middle": "guard",
+    "block": "guard"
+  }
 }

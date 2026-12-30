@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 1,
+  "id": "playground",
+  "version": "1.0.0",
+  "title": "Playground",
+  "instructions": "Try your character on an open floor.",
+  "controls": "{boost}{left}{guard}{right} move    {action} jump or rise    {sprint} tackle    {throw} shove    {recall} ragdoll",
+  "min": 1,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 1,
+    "features": [
+      "humanoid.hands",
+      "character.controller",
+      "skin.hits"
+    ],
+    "assets": []
+  },
+  "role": "studio",
+  "studioTools": ["firstPerson", "fall", "laser"],
+  "input": {
+    "look": "drag",
+    "primary": "throw",
+    "shift": "sprint"
+  }
+}

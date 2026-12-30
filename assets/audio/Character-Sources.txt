@@ -1,0 +1,7 @@
+Shared character sounds, converted to mono PCM from GameJam2026 ToadLight.
+See sounds.json for recording names and gains.
+
+Footsteps, landing and collision effects by Kenney (CC0).
+https://kenney.nl/assets/impact-sounds
+https://kenney.nl/assets/rpg-audio
+Fall, tackle wind and laser use the GameJam project recordings.

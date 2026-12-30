@@ -3,21 +3,8 @@
 // on the host's fixed tick. Human and bot inputs share the same simulation.
 #define RAMPS 4
 #define SEGMENTS 1536
-typedef struct {
-    float x, z;
-} V;
-static V add(V a, V b) { return (V){a.x + b.x, a.z + b.z}; }
-static V sub(V a, V b) { return (V){a.x - b.x, a.z - b.z}; }
-static V mul(V a, float s) { return (V){a.x * s, a.z * s}; }
-static float dot(V a, V b) { return a.x * b.x + a.z * b.z; }
-static float cross(V a, V b) { return a.x * b.z - a.z * b.x; }
-static float length(V a) { return sqrtf(dot(a, a)); }
-static float dist(V a, V b) { return length(sub(a, b)); }
-static V direction(V a) { return mul(a, 1 / fmaxf(.0001f, length(a))); }
-static V forward(float a) { return (V){sinf(a), cosf(a)}; }
-static float bearing(V a) { return atan2f(a.x, a.z); }
-static V reflect(V a, V normal) { return sub(a, mul(normal, 2 * dot(a, normal))); }
-static V ramp(int i) { return mul(forward(i * LC_PI / 2), 40); }
+typedef LcXZ V;
+static V ramp(int i) { return lc_mul(lc_forward(i * LC_PI / 2), 40); }
 static float ramp_angle(int i) { return (i + 1) * LC_PI / 2; }
 typedef struct {
     V a, b;
@@ -46,10 +33,7 @@ typedef struct {
     float blast;
     V center;
 } Arena;
-typedef struct {
-    unsigned held, pressed;
-    float yaw, pitch;
-} Input;
+typedef LcInput Input;
 static void hit(Rider *p, LcRound *r, unsigned id, int points) {
     if (p->hp >= 3 || (points == 1 && r->time - p->lastHit < .1f)) {
         return;
@@ -68,12 +52,12 @@ static bool crossed(V x, V to, float y, const Wall *w) {
     if (y > w->y + 1.35f || y < w->y - .8f) {
         return false;
     }
-    V d = sub(to, x), e = sub(w->b, w->a), u = sub(w->a, x);
-    float det = cross(d, e);
+    V d = lc_sub(to, x), e = lc_sub(w->b, w->a), u = lc_sub(w->a, x);
+    float det = lc_cross(d, e);
     if (fabsf(det) < 1e-6f) {
         return false;
     }
-    float t = cross(u, e) / det, z = cross(u, d) / det;
+    float t = lc_cross(u, e) / det, z = lc_cross(u, d) / det;
     return t > 0 && t <= 1 && z >= 0 && z <= 1;
 }
 static Wall *wallhit(Arena *a, LcRound *r, int owner, V x, V to, float y) {
@@ -94,24 +78,24 @@ static Wall *wallhit(Arena *a, LcRound *r, int owner, V x, V to, float y) {
 static Input bot(Arena *a, LcRound *r, unsigned id) {
     Rider *p = &a->riders[id];
     float angle = p->heading;
-    V f = forward(angle), pred = add(p->pos, mul(f, 11));
+    V f = lc_forward(angle), pred = lc_add(p->pos, lc_mul(f, 11));
     float gap = 300;
     V target = {0};
     for (unsigned j = 0; j < r->count; j++) {
         if (j != id && a->riders[j].hp < 3) {
-            float d = dist(a->riders[j].pos, p->pos);
+            float d = lc_dist(a->riders[j].pos, p->pos);
             if (d < gap) {
                 gap = d;
                 target = a->riders[j].pos;
             }
         }
     }
-    float want = bearing(sub(target, p->pos)) - angle;
+    float want = lc_bearing(lc_sub(target, p->pos)) - angle;
     float delta = atan2f(sinf(want), cosf(want));
     unsigned buttons = 0, pressed = 0;
-    bool danger = length(pred) > 88 || wallhit(a, r, id, p->pos, pred, p->height);
+    bool danger = lc_length(pred) > 88 || wallhit(a, r, id, p->pos, pred, p->height);
     if (danger) {
-        buttons |= cross(f, p->pos) > 0 ? RIGHT : LEFT;
+        buttons |= lc_cross(f, p->pos) > 0 ? RIGHT : LEFT;
         if (p->energy > .3f && p->height < .15f) {
             pressed = ACTION;
         }
@@ -128,11 +112,11 @@ static Input bot(Arena *a, LcRound *r, unsigned id) {
         buttons |= RECALL;
     }
     for (unsigned j = 0; j < r->count; j++) {
-        if (j != id && a->riders[j].disc.active && dist(a->riders[j].disc.pos, p->pos) < 10) {
+        if (j != id && a->riders[j].disc.active && lc_dist(a->riders[j].disc.pos, p->pos) < 10) {
             buttons |= GUARD;
         }
     }
-    return (Input){buttons, pressed, lc_clamp(delta - p->aim, -.04f, .04f), 0};
+    return (Input){.held = buttons, .pressed = pressed, .yaw = lc_clamp(delta - p->aim, -.04f, .04f)};
 }
 static void move(Arena *a, Rider *p, unsigned id, LcRound *r, Input input) {
     float dt = r->dt;
@@ -162,35 +146,35 @@ static void move(Arena *a, Rider *p, unsigned id, LcRound *r, Input input) {
     if (boost) {
         p->speed *= 1.3f;
     }
-    V f = forward(p->heading), old = p->pos, to = add(old, mul(f, dt * p->speed));
+    V f = lc_forward(p->heading), old = p->pos, to = lc_add(old, lc_mul(f, dt * p->speed));
     p->vertical -= 19 * dt;
     p->height = fmaxf(0, p->height + p->vertical * dt);
     if (p->height <= 0) {
         p->vertical = 0;
     }
-    if (length(to) > 95.58f) {
-        V normal = direction(to);
-        to = mul(normal, 95.52f);
+    if (lc_length(to) > 95.58f) {
+        V normal = lc_direction(to);
+        to = lc_mul(normal, 95.52f);
         // Carry speed along the rim, preserving the steering side during contact.
         V tangent = {normal.z, -normal.x};
         if (p->slide == 0) {
-            p->slide = (held & RIGHT) ? 1 : (held & LEFT) ? -1 : dot(f, tangent) > 0 ? 1 : -1;
-            if (dot(f, normal) > .7071f) {
+            p->slide = (held & RIGHT) ? 1 : (held & LEFT) ? -1 : lc_dot(f, tangent) > 0 ? 1 : -1;
+            if (lc_dot(f, normal) > .7071f) {
                 hit(p, r, id, 1);
             }
         }
-        tangent = mul(tangent, p->slide);
-        to = mul(direction(add(old, mul(tangent, p->speed * dt))), 95.57f);
-        float turn = bearing(tangent) - p->heading;
+        tangent = lc_mul(tangent, p->slide);
+        to = lc_mul(lc_direction(lc_add(old, lc_mul(tangent, p->speed * dt))), 95.57f);
+        float turn = lc_bearing(tangent) - p->heading;
         p->heading += lc_clamp(atan2f(sinf(turn), cosf(turn)), -dt * 8, dt * 8);
     } else {
         p->slide = 0;
     }
     int on = -1;
     for (int j = 0; j < RAMPS; j++) {
-        V u = forward(ramp_angle(j)), d = sub(to, ramp(j));
-        float along = dot(d, u);
-        if (along < 0 || along > 7 || fabsf(cross(d, u)) > 2.4f) {
+        V u = lc_forward(ramp_angle(j)), d = lc_sub(to, ramp(j));
+        float along = lc_dot(d, u);
+        if (along < 0 || along > 7 || fabsf(lc_cross(d, u)) > 2.4f) {
             continue;
         }
         float surface = .48f * along;
@@ -201,12 +185,12 @@ static void move(Arena *a, Rider *p, unsigned id, LcRound *r, Input input) {
                 p->height = surface + .04f;
                 break;
             }
-            V tangent = dot(sub(old, ramp(j)), u) > 7 ? (V){u.z, -u.x} : u;
-            if (dot(tangent, f) < 0) {
-                tangent = mul(tangent, -1);
+            V tangent = lc_dot(lc_sub(old, ramp(j)), u) > 7 ? (V){u.z, -u.x} : u;
+            if (lc_dot(tangent, f) < 0) {
+                tangent = lc_mul(tangent, -1);
             }
-            p->heading = bearing(tangent);
-            to = add(old, mul(tangent, p->speed * dt));
+            p->heading = lc_bearing(tangent);
+            to = lc_add(old, lc_mul(tangent, p->speed * dt));
             break;
         }
         if (surface >= p->height - .04f) {
@@ -223,7 +207,7 @@ static void move(Arena *a, Rider *p, unsigned id, LcRound *r, Input input) {
         hit(p, r, id, 1);
     }
     p->pos = to;
-    if (dist(to, p->lastPos) > 2.8f || ((r->tick % 6) == 0 && dist(to, p->lastPos) > .05f)) {
+    if (lc_dist(to, p->lastPos) > 2.8f || ((r->tick % 6) == 0 && lc_dist(to, p->lastPos) > .05f)) {
         p->wall[p->head++ % SEGMENTS] = (Wall){p->lastPos, to, p->lastY, r->time};
         p->lastPos = to;
         p->lastY = p->height;
@@ -265,15 +249,16 @@ static void equipment(Rider *p, Input in, LcRound *r) {
         return;
     }
     if (p->charge > 0) {
-        V axis = forward(p->heading + p->aim);
+        V axis = lc_forward(p->heading + p->aim);
         float speed = 18 + 45 * p->charge;
-        p->disc = (Disc){true,
-                         add(p->pos, mul(axis, 1.7f)),
-                         add(mul(axis, speed * cosf(p->pitch)), mul(forward(p->heading), p->speed)),
-                         p->height + 1.1f,
-                         speed * sinf(p->pitch),
-                         4,
-                         -1};
+        p->disc =
+            (Disc){true,
+                   lc_add(p->pos, lc_mul(axis, 1.7f)),
+                   lc_add(lc_mul(axis, speed * cosf(p->pitch)), lc_mul(lc_forward(p->heading), p->speed)),
+                   p->height + 1.1f,
+                   speed * sinf(p->pitch),
+                   4,
+                   -1};
         p->wasRecall = (held & RECALL) != 0;
         p->guard = false;
         p->raise = 0;
@@ -296,41 +281,41 @@ static void projectile(Arena *a, LcRound *r, unsigned owner) {
         return;
     }
     d->life -= r->dt;
-    bool recall = (p->recall && d->life < 3.78f && dist(d->pos, p->pos) < 96) || d->life <= 0;
+    bool recall = (p->recall && d->life < 3.78f && lc_dist(d->pos, p->pos) < 96) || d->life <= 0;
     if (recall) {
-        V dir = sub(p->pos, d->pos);
-        if (length(dir) < 1.65f || d->life < -5) {
+        V dir = lc_sub(p->pos, d->pos);
+        if (lc_length(dir) < 1.65f || d->life < -5) {
             d->active = false;
             p->thrown = .19f;
             lc_sound(r, "catch");
             return;
         }
-        d->v = mul(direction(dir), p->speed + 52);
+        d->v = lc_mul(lc_direction(dir), p->speed + 52);
         d->vy = (p->height + 1 - d->height) * 6;
     }
     if (!recall) {
-        d->v = mul(d->v, 1 - .08f * r->dt);
+        d->v = lc_mul(d->v, 1 - .08f * r->dt);
     }
-    V to = add(d->pos, mul(d->v, r->dt));
+    V to = lc_add(d->pos, lc_mul(d->v, r->dt));
     d->height += d->vy * r->dt;
     if (d->height < .1f) {
         d->height = .11f;
         d->vy = fabsf(d->vy);
     }
-    if (length(to) > 96) {
-        d->v = reflect(d->v, direction(to));
-        to = mul(direction(to), 95.95f);
+    if (lc_length(to) > 96) {
+        d->v = lc_reflect(d->v, lc_direction(to));
+        to = lc_mul(lc_direction(to), 95.95f);
     }
     Wall *w = recall ? NULL : wallhit(a, r, -1, d->pos, to, d->height);
     if (w) {
-        V tangent = direction(sub(w->b, w->a));
-        d->v = reflect(d->v, (V){-tangent.z, tangent.x});
+        V tangent = lc_direction(lc_sub(w->b, w->a));
+        d->v = lc_reflect(d->v, (V){-tangent.z, tangent.x});
         to = d->pos;
     }
     for (int i = 0; i < RAMPS; i++) {
-        V axis = forward(ramp_angle(i)), offset = sub(to, ramp(i));
-        float u = dot(axis, offset);
-        if (u > 0 && u < 7 && fabsf(cross(axis, offset)) < 2.4f && d->height < .48f * u) {
+        V axis = lc_forward(ramp_angle(i)), offset = lc_sub(to, ramp(i));
+        float u = lc_dot(axis, offset);
+        if (u > 0 && u < 7 && fabsf(lc_cross(axis, offset)) < 2.4f && d->height < .48f * u) {
             d->height = .48f * u + .11f;
             d->vy = fabsf(d->vy) + 6;
         }
@@ -341,12 +326,12 @@ static void projectile(Arena *a, LcRound *r, unsigned owner) {
             continue;
         }
         // Relative swept motion avoids tunneling at opposing launch speeds.
-        V start = sub(d->pos, other->pos), travel = sub(sub(to, d->pos), mul(other->v, r->dt));
-        float t = lc_clamp(-dot(start, travel) / fmaxf(.00001f, dot(travel, travel)), 0, 1);
-        if (length(add(start, mul(travel, t))) > .65f || fabsf(other->height - d->height) > .7f) {
+        V start = lc_sub(d->pos, other->pos), travel = lc_sub(lc_sub(to, d->pos), lc_mul(other->v, r->dt));
+        float t;
+        if (lc_sweep(start, travel, &t) > .65f || fabsf(other->height - d->height) > .7f) {
             continue;
         }
-        to = add(d->pos, mul(sub(to, d->pos), t));
+        to = lc_add(d->pos, lc_mul(lc_sub(to, d->pos), t));
         p->respawn = a->riders[j].respawn = 5;
         p->release = a->riders[j].release = true;
         d->active = other->active = false;
@@ -355,9 +340,9 @@ static void projectile(Arena *a, LcRound *r, unsigned owner) {
         lc_highlight(r, owner, "Disc clash", 99);
         for (unsigned k = 0; k < r->count; k++) {
             Rider *q = a->riders + k;
-            V rel = sub(to, q->pos), axis = forward(q->heading);
+            V rel = lc_sub(to, q->pos), axis = lc_forward(q->heading);
             float y = d->height - q->height;
-            if (hypotf(length(sub(rel, mul(axis, lc_clamp(dot(rel, axis), -.825f, .825f)))),
+            if (hypotf(lc_length(lc_sub(rel, lc_mul(axis, lc_clamp(lc_dot(rel, axis), -.825f, .825f)))),
                        y - lc_clamp(y, .42f, 1.47f)) < 3.42f) {
                 hit(q, r, k, 2);
             }
@@ -369,8 +354,8 @@ static void projectile(Arena *a, LcRound *r, unsigned owner) {
         if (q->hp >= 3 || (j == owner && (d->life > 3.78f || recall))) {
             continue;
         }
-        V m = sub(to, q->pos);
-        float distance = length(m);
+        V m = lc_sub(to, q->pos);
+        float distance = lc_length(m);
         if (distance > 2) {
             if (d->ignore == (int)j) {
                 d->ignore = -1;
@@ -380,14 +365,14 @@ static void projectile(Arena *a, LcRound *r, unsigned owner) {
         if (d->ignore == (int)j || fabsf(d->height - q->height - 1) > .98f) {
             continue;
         }
-        V shield = direction(m);
-        if (q->guard && d->height - q->height >= .42f && dot(d->v, shield) < 0) {
-            d->v = reflect(d->v, shield);
+        V shield = lc_direction(m);
+        if (q->guard && d->height - q->height >= .42f && lc_dot(d->v, shield) < 0) {
+            d->v = lc_reflect(d->v, shield);
             d->ignore = j;
             lc_highlight(r, j, "Deflected", 80);
             break;
         }
-        if (distance < 1.14f && length(d->v) >= 8) {
+        if (distance < 1.14f && lc_length(d->v) >= 8) {
             hit(q, r, j, 2);
             d->active = false;
             lc_highlight(r, owner, "Disc strike", 86);

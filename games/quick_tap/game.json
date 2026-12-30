@@ -3,8 +3,8 @@
   "id": "quick_tap",
   "version": "1.0.0",
   "title": "Quick Tap",
-  "instructions": "Land the last tap on the shared counter. Save a charge for the finish!",
-  "controls": "Tap Action to press the button",
+  "instructions": "Land the final press. Five charges refill one at a time.",
+  "controls": "Press {action} or click the button",
   "min": 2,
   "max": 12,
   "distribution": "bundled",
@@ -13,14 +13,31 @@
     "features": [
       "humanoid.hands"
     ],
+    "parts": ["base", "cap"],
     "assets": [
       "characters.humanoid",
       "animations.idle",
-      "local.button_press"
+      "local.button_press",
+      "props.stage"
     ]
   },
   "optionalAssets": [
     "faces.focused",
-    "sound.tap"
+    "sound.press",
+    "sound.cheer",
+    "sound.door",
+    "sound.flame",
+    "sound.cry0",
+    "sound.cry1",
+    "sound.cry2",
+    "sound.cry3",
+    "sound.cry4",
+    "sound.cry5",
+    "sound.cry6",
+    "sound.cry7",
+    "sound.cry8",
+    "sound.cry9",
+    "sound.cry10",
+    "sound.cry11"
   ]
 }

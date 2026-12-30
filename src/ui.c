@@ -1,4 +1,5 @@
 #include "host.h"
+#include <fieldwork/player_name.h>
 #include "studio.h"
 #include "catalog_names.h"
 #include <stdarg.h>
@@ -28,7 +29,7 @@ enum {
     NAME,
     FIELD,
     SHIFT,
-    TURN,
+    SWATCH,
     MODEL,
     BOTS,
     TARGET,
@@ -43,33 +44,40 @@ enum {
 const char *themes[] = {"Classic",  "Forest", "Legacy Gold", "Midas' Touch",
                         "Midnight", "Ocean",  "Outrun",      "Rose"};
 typedef struct {
-    unsigned top, bottom, panel, accent, second, ink;
+    unsigned top, bottom, panel, accent, second, caption, button, hover, active, text, muted, danger, focus,
+        opacity;
 } Theme;
-static const Theme themeset[] = {{0x19173c, 0x3d2769, 0x292451, 0xffd76d, 0x66ebe0, 0x231c42},
-                                 {0x062928, 0x366644, 0x163b32, 0xe0ec87, 0x78e0b1, 0x0c3024},
-                                 {0x2f1d18, 0x59362a, 0x412620, 0xe9bc62, 0xffeac1, 0x361c0d},
-                                 {0x120e09, 0x49331a, 0x372512, 0xffcb56, 0xf9e6a2, 0x241503},
-                                 {0x060c26, 0x1c2c59, 0x13204b, 0xa6b8ff, 0x95e7ff, 0x131c43},
-                                 {0x052546, 0x036d88, 0x073d5b, 0x75f6df, 0xffda84, 0x083852},
-                                 {0x1e0748, 0x701860, 0x301355, 0xf78cde, 0x56eeff, 0x2c083d},
-                                 {0x3a172c, 0x7c345a, 0x542341, 0xffbdcf, 0xffdda4, 0x4a1a36}};
+#include "theme_data.inc"
 static const char *labels[] = {"Body",      "Outfit",        "Hair",      "Beard",      "Moustache",
                                "Headwear",  "Skin",          "Eyes",      "Hair color", "Player color",
                                "Metal I",   "Metal II",      "Leather I", "Leather II", "Fabric I",
                                "Fabric II", "Miscellaneous", "Logo",      "Logo size",  "Logo color"};
-static const char *actions[] = {"Action", "Left",     "Right",     "Boost",  "Shield",  "Throw",
-                                "Recall", "Aim left", "Aim right", "Aim up", "Aim down"};
 static const char *modes[] = {"Random / no repeats", "Vote / no repeats", "Vote / repeats"};
 #define T themeset[a->profile.theme]
-#define WHITE 0xfffafa
-#define MUTED 0xc2c3dd
+#define WHITE T.text
+#define MUTED T.muted
 #define rgba(c, alpha) (((uint32_t)(c) << 8) | (alpha))
 static unsigned blend(unsigned from, unsigned to, float t) {
-    unsigned out = 0;
-    for (int i = 0; i < 24; i += 8) {
-        out |= (unsigned)(((from >> i) & 255) * (1 - t) + ((to >> i) & 255) * t) << i;
+    return fw_ui_mix(rgba(from, 255), rgba(to, 255), t) >> 8;
+}
+unsigned menu_color(const App *a) { return blend(T.panel, T.bottom, .36f); }
+static void theme_roles(App *a) {
+    fw_ui_theme_t *t = &a->ui.theme;
+    t->accent = rgba(T.accent, 255);
+    t->on_accent = rgba(T.top, 255);
+    t->text = rgba(WHITE, 255);
+    t->muted = rgba(MUTED, 255);
+    t->panel = rgba(T.panel, 255);
+    t->control = rgba(T.button, 255);
+    t->border = rgba(T.second, 255);
+    t->field = rgba(T.top, 255);
+    t->hover = rgba(T.hover, 255);
+    t->track = t->panel;
+    t->thumb = rgba(T.second, 255);
+    t->radius = a->profile.theme == 2 || a->profile.theme == 3 ? 3 : 7;
+    if (a->profile.reducedMotion) {
+        t->motion = (fw_ui_motion_t){0};
     }
-    return out;
 }
 static void rect(App *a, float x, float y, float w, float h, float rad, unsigned c, int opacity) {
     fw_ui_rounded_rect(&a->ui, (fw_ui_rect_t){x, y, w, h}, rad, rgba(c, opacity));
@@ -77,35 +85,67 @@ static void rect(App *a, float x, float y, float w, float h, float rad, unsigned
 static void line(App *a, float x, float y, float x2, float y2, float w, unsigned c, int alpha) {
     fw_ui_line(&a->ui, x, y, x2, y2, w, rgba(c, alpha));
 }
+static bool type_line(App *a, const char *text, int font, float x, float cy, float width, float size,
+                      unsigned ink, bool center, bool raised) {
+    if (!a->menuArt || !*text) {
+        return false;
+    }
+    float length = 0;
+    for (const unsigned char *p = (const unsigned char *)text; *p; p++) {
+        if (*p < 32 || *p > 126) {
+            return false;
+        }
+        length += typeAdvance[font][*p - 32];
+    }
+    float scale = fminf(size / 48, width / fmaxf(1, length));
+    if (center) {
+        x += (width - length * scale) * .5f;
+    }
+    for (const char *p = text; *p; p++) {
+        int index = *p - 32;
+        fw_ui_rect_t src = {index % 38 * 84, 1830 + font * 216 + index / 38 * 72, 84, 72};
+        fw_ui_rect_t dst = {x - 8 * scale, cy - 36 * scale, 84 * scale, 72 * scale};
+        if (index) {
+            if (raised) {
+                fw_ui_rect_t shadow = dst;
+                shadow.x += 1.33f;
+                shadow.y += 2.f;
+                fw_ui_image(&a->ui, shadow, src, 0x492b04ff, FW_UI_FLAT_IMAGE);
+            }
+            fw_ui_image(&a->ui, dst, src, rgba(ink, 255), raised ? FW_UI_EMBOSSED : FW_UI_FLAT_IMAGE);
+        }
+        x += typeAdvance[font][index] * scale;
+    }
+    return true;
+}
+
 static void label(App *a, float x, float y, float width, float size, unsigned c, const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
     char buf[320];
     vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
+    // Scoreboard and menu labels can include a Unicode player name.
+    for (const unsigned char *p = (const unsigned char *)buf; *p; ++p) {
+        if (*p < 128) {
+            continue;
+        }
+        if (fw_ui_name(&a->ui, (fw_ui_rect_t){x, y, width, size * 1.3f}, size, 0, rgba(c, 255), buf)) {
+            return;
+        }
+        break;
+    }
     int f = size > 21 ? FW_UI_HEADING : FW_UI_BODY;
     float w = fw_ui_text_width(f, size, 0, buf);
     if (w > width) {
         size *= width / w;
     }
-    if (a->profile.theme == 3 && size > 21 && c != T.ink) {
-        float light = lc_clamp(1 - fabsf(a->mouseX - (x + w / 2)) / 340, 0, 1);
-        fw_ui_text(&a->ui, x + 1, y + 2, f, size, 0, 0x87521bff, buf);
-        // Move a specular band over individual letters as the pointer moves.
-        if (strspn(buf, " .!-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz/") ==
-            strlen(buf)) {
-            float at = x;
-            for (char *ch = buf; *ch; ch++) {
-                char letter[2] = {*ch, 0};
-                float d = fabsf(at - a->mouseX + .18f * (a->mouseY - y));
-                float glint = .25f * light + .75f * lc_clamp(1 - d / 90, 0, 1);
-                fw_ui_text(&a->ui, at, y - 1, f, size, 0, rgba(blend(0xe69e30, 0xffffee, glint), 255),
-                           letter);
-                at += fw_ui_text_width(f, size, 0, letter);
-            }
+    if (a->profile.theme == 3 && (c == WHITE || c == T.accent || c == T.second || c == MUTED)) {
+        bool raised = size > 21;
+        if (type_line(a, buf, raised ? 0 : 2, x, y + size * .6f, width, size, raised ? 0xffcc54 : c, false,
+                      raised)) {
             return;
         }
-        c = blend(c, 0xfff8db, light);
     }
     fw_ui_text(&a->ui, x, y, f, size, 0, rgba(c, 255), buf);
 }
@@ -113,91 +153,278 @@ static void sparkle(App *a, float x, float y, float r, unsigned c, int alpha) {
     line(a, x - r, y, x + r, y, r * .22f, c, alpha);
     line(a, x, y - r * 1.3f, x, y + r * 1.3f, r * .22f, c, alpha);
 }
+static void frame_panel(App *a, float x, float y, float w, float h) {
+    bool gold = a->profile.theme == 3;
+    float r = 14;
+    if (gold) {
+        rect(a, x, y, w, h, 14, T.panel, T.opacity);
+        // Narrow molded rails follow the menu's rounded border.
+        for (int i = 0; i < 2; i++) {
+            fw_ui_plate(&a->ui, (fw_ui_rect_t){x + 11, y + i * (h - 4), w - 22, 4}, 1.6f, 0xa97a31ff);
+            fw_ui_plate(&a->ui, (fw_ui_rect_t){x + i * (w - 4), y + 11, 4, h - 22}, 1.6f, 0xb18a3fff);
+            for (int j = 0; j < 2; j++) {
+                float sx = i ? 1 : -1, sy = j ? 1 : -1, cx = x + (i ? w - 13 : 13),
+                      cy = y + (j ? h - 13 : 13);
+                for (int k = 0; k < 8; k++) {
+                    float t = k * LC_PI / 16, u = (k + 1) * LC_PI / 16;
+                    line(a, cx + sx * 11 * cosf(t), cy + sy * 11 * sinf(t), cx + sx * 11 * cosf(u),
+                         cy + sy * 11 * sinf(u), 4.2f, 0xb38a3e, 255);
+                }
+            }
+        }
+    } else {
+        // Borders are strips so the Unity panel alpha still reveals the background.
+        rect(a, x, y, w, h, r, T.panel, T.opacity);
+        for (int i = 0; i < 2; i++) {
+            rect(a, x + 7, y + i * (h - 3), w - 14, 3, 1, T.second, 255);
+            rect(a, x + i * (w - 3), y + 7, 3, h - 14, 1, T.second, 255);
+            for (int j = 0; j < 2; j++) {
+                float dx = i ? -1 : 1, dy = j ? -1 : 1, cx = i ? x + w - 11 : x + 11,
+                      cy = j ? y + h - 11 : y + 11;
+                for (int n = 0; n < 6; n++) {
+                    float t = n * LC_PI / 12, t1 = (n + 1) * LC_PI / 12;
+                    line(a, cx - dx * 9.5f * cosf(t), cy - dy * 9.5f * sinf(t), cx - dx * 9.5f * cosf(t1),
+                         cy - dy * 9.5f * sinf(t1), 3, T.second, 255);
+                }
+            }
+        }
+    }
+}
+
 static void backdrop(App *a) {
-    float t = a->profile.reducedMotion ? 0 : a->clock / 60.f;
-    for (int i = 0; i < 90; i++) {
-        rect(a, 0, i * 8, 1280, 8.2f, 0, blend(T.top, T.bottom, i / 90.f), 255);
-    }
     int theme = a->profile.theme;
-    if (theme == 6 || theme == 0 || theme == 4 || theme == 2 || theme == 3) {
-        for (int j = 0; j < 8; j++) {
-            rect(a, 480 + j * 28, 54 + j * 28, 720 - j * 56, 720 - j * 56, 360 - j * 28, T.second, 5);
-        }
-        for (int i = 0; i < 110; i++) {
-            float x = (i * 983) % 1275, y = (i * i * 247) % 710;
-            float pulse = 1.7f + sinf(i + t);
-            if (i % 8 == 0) {
-                sparkle(a, x, y, 2 + pulse, T.accent, 140);
-            } else {
-                rect(a, x, y, pulse, pulse, 1, T.second, 170);
-            }
-        }
+    if (a->menuArt) {
+        fw_ui_rect_t src = {theme == 3 ? 1614 : 4, theme == 6 ? 914 : 4, 1600, 900};
+        float factor = a->scale / a->ui.scale;
+        float w = a->ui.width / factor, h = a->ui.height / factor;
+        fw_ui_image(&a->ui, (fw_ui_rect_t){640 - w * .5f, 360 - h * .5f, w, h}, src, 0xffffffff,
+                    FW_UI_FLAT_IMAGE);
+    } else {
+        rect(a, 0, 0, 1280, 720, 0, T.top, 255);
     }
-    if (theme == 1 || theme == 5 || theme == 7) {
-        for (int j = 0; j < 8; j++) {
-            for (int x = 0; x < 1280; x += 16) {
-                float y = 355 + j * 50 + sin(x * .008 + j + t * .45) * 36;
-                rect(a, x, y, 17, 375, 0, blend(T.top, T.second, j * .04), 95);
-            }
-        }
-        for (int k = 0; k < 45; k++) {
-            float x = (k * 379) % 1300 + 23 * sinf(k + t * .8f), y = fmodf(k * 139 + t * 30, 760);
-            if (theme == 5) {
-                y = 740 - y;
-            }
-            line(a, x, y, x + 7 * cosf(k + t), y + 6, theme == 7 ? 7 : 4, T.accent, 112);
-        }
+    if (a->screen != HOME) {
+        frame_panel(a, 22, 14, 1236, 692);
     }
-    if (theme == 6) {
-        for (int i = 0; i < 54; i++) {
-            float span = sqrtf(162 * 162 - powf(i * 6 - 162, 2));
-            if (i < 27 || i % 3) {
-                rect(a, 870 - span, 100 + i * 6, span * 2, 6, 0, blend(0xffda58, 0xff298e, i / 54.f), 245);
-            }
+}
+static float cycle(float value) { return value - floorf(value); }
+
+static void glitter(App *a, float x, float y, float w, float h, float strength) {
+    float t = a->clock / (float)RATE;
+    for (int j = 0; j < 48; j++) {
+        float age = cycle(t * (.55f + .035f * (j % 5)) + cycle(sinf((j + 9) * 12.9898f) * 43758.5453f));
+        float d = cycle(sinf((j + 71) * 12.9898f) * 43758.5453f + t * .008f) * 2 * (w + h);
+        float gap = 1 + 11 * age;
+        float px = d < w ? d : d < w + h ? w + gap : d < 2 * w + h ? 2 * w + h - d : -gap;
+        float py = d < w ? -gap : d < w + h ? d - w : d < 2 * w + h ? h + gap : 2 * (w + h) - d;
+        px += x + 2 * sinf(t * 1.1f + j * 2.3f);
+        py += y - 6 * age;
+        float pulse = sinf(LC_PI * age);
+        float alpha = pulse * pulse * strength;
+        if (alpha < .04f) {
+            continue;
         }
-        for (int x = -1280; x <= 2560; x += 90) {
-            line(a, 700 + (x - 700) * .15, 424, x, 720, 1.4, T.second, 118);
-        }
-        for (int i = 0; i < 16; i++) {
-            float y = 424 + powf(fmodf(i + t, 16) / 16, 2) * 300;
-            line(a, 0, y, 1280, y, 1.3, T.second, 135);
+        float r = .35f + 1.05f * cycle(sinf((j + 137) * 12.9898f) * 43758.5453f);
+        rect(a, px - r * 4.5f, py - r * 4.5f, 9 * r, 9 * r, 4.5f * r, 0xffad20, alpha * 17);
+        rect(a, px - r, py - r, 2 * r, 2 * r, r, 0xffde67, alpha * 210);
+        if (j % 8 == 0) {
+            sparkle(a, px, py, 2.8f * r, 0xfffaca, alpha * 255);
         }
     }
 }
-static bool hover(App *a, float x, float y, float w, float h) {
-    return a->mouseX >= x && a->mouseX < x + w && a->mouseY >= y && a->mouseY < y + h;
-}
-static void hit(App *a, float x, float y, float w, float h, int code, int arg) {
-    if (a->hitCount < (int)ARRAY(a->hits)) {
-        a->hits[a->hitCount++] = (Hit){x, y, w, h, code, arg};
+
+static float gold_button(App *a, uint64_t id, fw_ui_rect_t box, bool hover, bool down, bool selected) {
+    unsigned slot = (unsigned)((id >> 32) * 17 + id) % ARRAY(a->goldButton);
+    for (unsigned k = 0; k < ARRAY(a->goldButton); k++) {
+        if (a->goldButton[slot].id == id || a->goldButton[slot].tick < a->clock - 2 ||
+            !a->goldButton[slot].id) {
+            break;
+        }
+        slot = (slot + 1) % ARRAY(a->goldButton);
     }
+    if (a->goldButton[slot].id != id) {
+        a->goldButton[slot].glow = a->goldButton[slot].press = 0;
+        a->goldButton[slot].tick = a->clock - 1;
+        a->goldButton[slot].id = id;
+    }
+    float dt = lc_clamp((a->clock - a->goldButton[slot].tick) / (float)RATE, 0, .2f);
+    a->goldButton[slot].tick = a->clock;
+    float press = lc_clamp(a->goldButton[slot].press + (down ? 12 : -12) * dt, 0, 1);
+    float glow = lc_clamp(a->goldButton[slot].glow + (hover ? 5 : -3) * dt, 0, 1);
+    a->goldButton[slot].press = press;
+    a->goldButton[slot].glow = glow;
+    if (a->profile.reducedMotion) {
+        press = glow = 0;
+    }
+    float dy = press * .025f * box.h;
+    box.x += press * .0125f * box.w;
+    box.y += dy * 1.5f;
+    box.w *= 1 - press * .025f;
+    box.h -= dy;
+    float aspect = box.w / box.h;
+    int n = aspect > 6.6f ? 3 : aspect > 5.3f ? 0 : aspect > 4.f ? 4 : aspect > 1.95f ? 1 : 2;
+    int widths[] = {912, 512, 160, 1200, 777};
+    fw_ui_rect_t source = {1940, 920 + n * 180, widths[n], 160};
+    unsigned tint = down ? 0xda8211ff : selected ? 0xffb11fff : 0xff9e1aff;
+    if (!a->menuArt || !fw_ui_image(&a->ui, box, source, tint, FW_UI_RELIEF)) {
+        fw_ui_plate(&a->ui, box, box.h * .15f, 0xedb74eff);
+    }
+    if (glow > 0) {
+        glitter(a, box.x, box.y, box.w, box.h, glow);
+    }
+    return dy;
 }
+
 static void button(App *a, float x, float y, float w, float h, int code, int arg, bool hot,
                    const char *name) {
-    bool over = hover(a, x, y, w, h);
-    unsigned fill = hot ? T.accent : over ? blend(T.panel, T.second, .25) : T.panel;
-    float r = a->profile.theme == 2 || a->profile.theme == 3 ? 4 : 12;
-    rect(a, x, y + 4, w, h, r, 0x080822, 140);
-    rect(a, x, y, w, h, r, over ? T.second : hot ? T.accent : blend(fill, WHITE, .20), 255);
-    rect(a, x + 1.5, y + 1.5, w - 3, h - 3, r - 1, fill, 255);
-    if (a->profile.theme == 3 || a->profile.theme == 2) {
-        float p = lc_clamp(a->mouseX, x + 6, x + w - 6);
-        line(a, x + 4, y + 4, x + w - 4, y + 4, 1.4, T.accent, 130);
-        line(a, x + 4, y + h - 4, x + w - 4, y + h - 4, 1.3, 0x241203, 215);
-        if (a->profile.theme == 3) {
-            line(a, p - 4, y + 3, p + 4, y + h - 4, 7, 0xffedbd, over ? 104 : 20);
+    unsigned flags = hot ? FW_UI_SELECTED : 0;
+    fw_ui_rect_t box = {x, y, w, h};
+    uint64_t id = ((uint64_t)code << 32) | (uint32_t)arg;
+    int icon = -1;
+    switch (code) {
+    case BACK:
+        icon = hot ? FW_UI_ICON_CHECK : FW_UI_ICON_BACK;
+        break;
+    case PREV:
+        icon = FW_UI_ICON_BACK;
+        break;
+    case NEXT:
+        icon = FW_UI_ICON_RIGHT;
+        break;
+    case QUICK:
+    case PLAY:
+    case START:
+    case RESUME:
+        icon = FW_UI_ICON_PLAY;
+        break;
+    case PARTY:
+        icon = FW_UI_ICON_LAYERS;
+        break;
+    case PAUSE:
+        icon = FW_UI_ICON_PAUSE;
+        break;
+    case WARDROBE:
+        icon = FW_UI_ICON_PERSON;
+        break;
+    case ACHIEVEMENTS:
+        icon = FW_UI_ICON_CHECK;
+        break;
+    case SETTINGS:
+        icon = FW_UI_ICON_SETTINGS;
+        break;
+    case QUIT:
+    case EXIT_HOME:
+        icon = FW_UI_ICON_EXIT;
+        break;
+    case OPEN_STUDIO:
+        icon = FW_UI_ICON_CUBE;
+        break;
+    case REPLAY:
+        icon = FW_UI_ICON_RELOAD;
+        break;
+    case SHIFT:
+        name = "";
+        break;
+    case MUSIC:
+    case SFX:
+    case BOTS:
+    case MODE:
+    case TARGET:
+    case REMATCH:
+        icon = arg < 0 ? FW_UI_ICON_MINUS : FW_UI_ICON_PLUS;
+        name = "";
+        break;
+    }
+    bool hover = fw_ui_region(&a->widgets, id, box, flags);
+    bool down = hover && a->widgets.pressed == id;
+    bool home = a->screen == HOME;
+    int theme = a->profile.theme;
+    bool midas = theme == 3, metal = theme == 2;
+    bool composite = code == SELECT || code == NAME || code == FIELD;
+    bool gold = !composite && (midas || metal);
+    float r = fminf(h * .26f, 14);
+    unsigned edge = hover || hot ? T.focus : T.second;
+    unsigned ink = gold ? (midas ? 0x231707 : 0x100c08) : T.caption;
+    float cy = y + h * .5f;
+    if (gold && midas) {
+        cy += gold_button(a, id, box, hover, down, hot);
+    } else if (gold && a->menuArt) {
+        rect(a, x, y, w, h, 3, edge, 255);
+        fw_ui_image(&a->ui, (fw_ui_rect_t){x + 2, y + 2, w - 4, h - 4},
+                    (fw_ui_rect_t){1614.5f, 914.5f, 63, 255},
+                    down    ? 0xd2b779ff
+                    : hover ? 0xfff9daff
+                            : 0xffffffff,
+                    FW_UI_FLAT_IMAGE);
+        line(a, x + 2, y + h - 1, x + w - 2, y + h - 1, 2, 0x724a0f, 220);
+    } else {
+        unsigned fill = down ? T.active : hover ? T.hover : code == QUIT ? T.danger : T.button;
+        if (composite && hot) {
+            fill = T.accent;
+        }
+        if (theme == 6 && hover) {
+            rect(a, x - 3, y - 3, w + 6, h + 6, r + 3, T.accent, 130);
+        }
+        rect(a, x, y, w, h, r, edge, 255);
+        float b = h > 40 ? 2.6f : 2;
+        rect(a, x + b, y + b, w - 2 * b, h - 2 * b, r - b, fill, 255);
+    }
+    if ((home || a->screen == PAUSED) && *name) {
+        icon = -1;
+    }
+    if (icon >= 0) {
+        fw_ui_icon(&a->ui, icon, *name ? x + 14 : x + w * .5f - 9, cy - 9, 18, rgba(ink, 255));
+    }
+    float left = x + (icon < 0 ? 8 : 38), space = w - (left - x) - 8;
+    if (*name) {
+        float size = home && h >= 45 ? (midas ? 20 : 22) : h >= 55 ? 22 : h > 38 ? 18 : 16;
+        if (!gold || !type_line(a, name, midas ? 0 : 1, left, cy, space, size, ink, true, false)) {
+            int f = size >= 21 ? FW_UI_HEADING : FW_UI_BODY;
+            float width = fw_ui_text_width(f, size, 0, name);
+            size *= fminf(1, space / fmaxf(1, width));
+            float at = left + (space - fw_ui_text_width(f, size, 0, name)) * .5f;
+            if (!gold) {
+                fw_ui_text(&a->ui, at + 1, cy - size * .58f + 1.5f, f, size, 0, 0x000000b0, name);
+            }
+            fw_ui_text(&a->ui, at, cy - size * .58f, f, size, 0, rgba(ink, 255), name);
         }
     }
-    float size = h >= 55 ? 25 : 18;
-    label(a, x + (w <= 46 ? 12 : 18), y + h / 2 - size * .67, w - (w <= 46 ? 18 : 32), size,
-          hot ? T.ink : WHITE, "%s", name);
-    hit(a, x, y, w, h, code, arg);
+    if (code == SHIFT) {
+        float mid = x + w * .5f, dir = arg > 0 ? 1 : -1;
+        line(a, mid - 8 * dir, cy, mid + 8 * dir, cy, 2, ink, 210);
+        for (int n = -1; n <= 1; n += 2) {
+            line(a, mid + 2 * dir, cy + 6 * n, mid + 8 * dir, cy, 2, ink, 210);
+        }
+    }
 }
 static void tag(App *a, int x, int y, const char *name) { label(a, x, y, 520, 16, T.second, "%s", name); }
 static void heading(App *a, const char *title) {
-    button(a, 48, 38, 110, 42, BACK, 0, false, "<  Back");
+    button(a, 48, 38, 110, 42, BACK, 0, false, "Back");
     label(a, 189, 23, 920, 42, WHITE, "%s", title);
     line(a, 50, 105, 1230, 105, 1, WHITE, 45);
+}
+static void refresh_icon(App *a) {
+    bool hot = ui_region(a, REFRESH, 0, 1186, 36, 46, 46);
+    bool down = hot && a->widgets.pressed == ((uint64_t)REFRESH << 32);
+    if (hot) {
+        rect(a, 1186, 36, 46, 46, 23, down ? T.active : T.hover, 240);
+    }
+    unsigned ink = hot ? T.caption : WHITE;
+    float cy = down ? 60 : 59;
+    // Two opposed arcs with open arrowheads, in the header's foreground color.
+    for (int sign = -1; sign <= 1; sign += 2) {
+        float x = 0, y = 0;
+        for (int j = 0; j <= 16; j++) {
+            float t = -2.89f + j * .155f;
+            float nx = 1209 + sign * 11 * cosf(t), ny = cy + sign * 11 * sinf(t);
+            if (j) {
+                line(a, x, y, nx, ny, 2.4f, ink, 255);
+            }
+            x = nx;
+            y = ny;
+        }
+        line(a, x - sign * 6, y - sign, x, y, 2.4f, ink, 255);
+        line(a, x + sign, y - sign * 6, x, y, 2.4f, ink, 255);
+    }
 }
 static void pages(App *a, int count, int pageSize, int y) {
     int end = (count - 1) / pageSize;
@@ -207,9 +434,9 @@ static void pages(App *a, int count, int pageSize, int y) {
     if (a->page > end) {
         a->page = end;
     }
-    button(a, 52, y, 52, 42, PREV, end, false, "<");
+    button(a, 52, y, 52, 42, PREV, end, false, "");
     label(a, 122, y + 8, 130, 18, WHITE, "%d / %d", a->page + 1, end + 1);
-    button(a, 218, y, 52, 42, NEXT, end, false, ">");
+    button(a, 218, y, 52, 42, NEXT, end, false, "");
 }
 static const char *player(App *a, int id) {
     static const char *bots[] = {"Mochi", "Pico", "Ziggy", "Atlas", "Sunny", "Echo",
@@ -217,64 +444,79 @@ static const char *player(App *a, int id) {
     return id < 0 ? "Draw" : id == 0 ? a->profile.name : id < LC_PLAYERS ? bots[id - 1] : "?";
 }
 static void home(App *a) {
-    tag(a, 68, 43, "L I C O R N U S     /     PARTY ARCADE");
-    button(a, 945, 35, 275, 45, WARDROBE, 0, false, a->profile.name);
-    label(a, 65, 111, 670, 78, T.accent, "LICORNUS");
-    label(a, 70, 222, 570, 21, WHITE, "One player   /   Up to 11 bot rivals");
-    const char *nav[] = {"Quick Play", "Party Mode", "Customize", "Achievements", "Settings", "Quit"};
-    int code[] = {QUICK, PARTY, WARDROBE, ACHIEVEMENTS, SETTINGS, QUIT};
-    for (int i = 0; i < 6; i++) {
-        int x = 70 + (i > 1 ? (i % 2) * 253 : 0), y = i < 2 ? 296 + i * 82 : 470 + (i - 2) / 2 * 63;
-        button(a, x, y, i < 2 ? 491 : 238, i < 2 ? 68 : 49, code[i], 0, i == 0, nav[i]);
-        if (i < 2) {
-            fw_ui_icon(&a->ui, FW_UI_ICON_RIGHT, x + 433, y + 19, 28, rgba(i == 0 ? T.ink : T.accent, 255));
+    bool gold = a->profile.theme == 3;
+    float height = (gold ? 568 : 604) + (a->notice_count ? 44 : 0);
+    float top = (720 - height) * .5f;
+    float width = gold ? 573.33f : 590;
+    frame_panel(a, 640 - width * .5f, top, width, height);
+    if (!gold || !type_line(a, "MAIN MENU", 0, 365, top + 57.33f, 550, 48, 0xffda85, true, true)) {
+        const char *title = "MAIN MENU";
+        float w = fw_ui_text_width(FW_UI_HEADING, 49, 0, title);
+        label(a, 640 - w / 2, top + 34, 540, 49, T.accent, "%s", title);
+    }
+    if (gold) {
+        fw_ui_plate(&a->ui, (fw_ui_rect_t){376, top + 100.33f, 528, 2.67f}, 1, 0xb18a3fff);
+    } else {
+        line(a, 372, top + 112, 908, top + 112, 2, T.accent, 255);
+    }
+    const char *nav[] = {"Quick Play",   "Party Mode",   "Customize", "Settings",
+                         "Achievements", "Model Studio", "Quit"};
+    int code[] = {QUICK, PARTY, WARDROBE, SETTINGS, ACHIEVEMENTS, OPEN_STUDIO, QUIT};
+    for (unsigned i = 0; i < ARRAY(nav); i++) {
+        if (gold) {
+            button(a, 526.67f, top + 122.33f + i * 60, 226.67f, 46.67f, code[i], 0, false, nav[i]);
+        } else {
+            button(a, 500, top + 134 + i * 63, 280, 49, code[i], 0, false, nav[i]);
         }
     }
-    // Hand-drawn carnival medallion, shooting star and striped horn.
-    float fly = a->profile.reducedMotion ? 0 : 6 * sinf(a->clock * .026f);
-    for (int i = 0; i < 3; i++) {
-        rect(a, 734 + i * 9, 148 + i * 9 + fly, 420 - 18 * i, 420 - 18 * i, 210 - i * 9,
-             i == 0   ? T.second
-             : i == 1 ? T.top
-                      : T.panel,
-             255);
+    if (a->notice_count) {
+        label(a, 377, top + height - 42, 530, 15, T.accent, "%s", a->notice);
     }
-    for (int i = 0; i < 22; i++) {
-        float q = i * LC_PI / 11;
-        rect(a, 941 + 184 * cosf(q), 355 + fly + 184 * sinf(q), 6, 6, 3, T.accent, 230);
+}
+static const char *check_name(const App *a, fw_player_name_t *name) {
+    if (a->text.failed) {
+        return "Could not edit this name";
     }
-    for (int i = 0; i < 3; i++) {
-        line(a, 754, 489 + fly + i * 20, 954, 313 + fly + i * 20, 14, i == 1 ? T.accent : T.second, 210);
+    if (a->text.composition && *a->text.composition) {
+        return "Finish typing before saving";
     }
-    for (int i = 0; i < 110; i++) {
-        line(a, 893 + i * .91, 404 + fly - i * 1.91, 976 + i * .17, 420 + fly - i * 2.05, 3.5,
-             (i / 18) % 2 ? T.second : T.accent, 255);
+    *name = fw_player_name_validate(a->text.text ? a->text.text : "", a->text.bytes);
+    if (name->error != FW_NAME_OK) {
+        return fw_player_name_error(name->error);
     }
-    sparkle(a, 994, 205 + fly, 20, WHITE, 255);
-    sparkle(a, 1055, 322 + fly, 28, T.accent, 255);
-    sparkle(a, 858, 305 + fly, 13, T.second, 250);
-    line(a, 865, 428 + fly, 1018, 458 + fly, 23, WHITE, 255);
-    label(a, 812, 600, 330, 20, T.second, "%d GAMES     /     %s", a->total, themes[a->profile.theme]);
-    button(a, 69, 634, 186, 42, REFRESH, 0, false, "Refresh games");
-    button(a, 269, 634, 231, 42, OPEN_STUDIO, 0, false, "Model Studio    /    F6");
-    label(a, 519, 641, 697, 17, a->notice_count ? T.accent : MUTED, "%s", a->notice);
+    if (strlen(name->text) >= sizeof a->profile.name) {
+        return "Choose a shorter name";
+    }
+    return NULL;
 }
 static void closet(App *a) {
     rect(a, 0, 0, 589, 720, 0, T.top, 250);
-    button(a, 35, 26, 132, 44, BACK, 0, true, "Save");
-    label(a, 198, 23, 365, 29, WHITE, "My character");
-    button(a, 35, 93, 508, 46, NAME, 0, a->editing, a->editing ? "" : "");
-    char draft[80];
+    label(a, 35, 22, 335, 32, WHITE, "Customize");
+    button(a, 415, 24, 128, 44, BACK, 0, true, "Save");
+    button(a, 35, 93, 508, 46, NAME, 0, a->editing, "");
+    if (a->editing) {
+        fw_player_name_t name;
+        const char *error = check_name(a, &name);
+        if (error) {
+            label(a, 37, 139, 489, 13, T.second, "%s", error);
+        }
+    }
+    char draft[160];
     fw_text_edit_preview(&a->text, draft, sizeof draft);
     const char *n = a->editing ? draft : a->profile.name;
-    if (!fw_ui_name(&a->ui, (fw_ui_rect_t){55, 95, 404, 42}, 21, 0, rgba(a->editing ? T.ink : WHITE, 255),
+    if (!fw_ui_name(&a->ui, (fw_ui_rect_t){55, 95, 404, 42}, 21, 0, rgba(a->editing ? T.top : WHITE, 255),
                     n)) {
-        label(a, 55, 99, 399, 21, a->editing ? T.ink : WHITE, "%s", n);
+        label(a, 55, 99, 399, 21, a->editing ? T.top : WHITE, "%s", n);
     }
-    fw_ui_icon(&a->ui, FW_UI_ICON_PENCIL, 499, 103, 22, rgba(a->editing ? T.ink : T.second, 255));
+    fw_ui_icon(&a->ui, FW_UI_ICON_PENCIL, 499, 103, 22, rgba(a->editing ? T.top : T.second, 255));
+    line(a, 35, 204, 543, 204, 1, WHITE, 46);
     for (int i = 0; i < 3; i++) {
-        button(a, 35 + 172 * i, 160, 162, 41, FIELD, i, a->wardrobe == i,
-               ((const char *[]){"Style", "Colors", "Materials"})[i]);
+        float x = 35 + 170 * i;
+        bool selected = a->wardrobe == i;
+        button(a, x, 157, 168, 45, FIELD, i, false, ((const char *[]){"Style", "Colors", "Materials"})[i]);
+        if (selected) {
+            rect(a, x, 202, 168, 3, 0, T.accent, 255);
+        }
     }
     int fields[][8] = {{BODY, OUTFIT, HAIR, BEARD, MOUSTACHE, HAT, LOGO, LOGO_SIZE},
                        {PLAYER_COLOR, SKIN, EYES, HAIR_COLOR, LOGO_COLOR, -1},
@@ -284,37 +526,34 @@ static void closet(App *a) {
         if (f < 0) {
             break;
         }
-        int v = a->profile.value[f], y = 222 + j * 59;
+        int v = a->profile.value[f], y = 217 + j * 59;
         char val[64];
-        if (f == BODY) {
-            SET(val, "%s", v ? "Female" : "Male");
-        } else if (f == OUTFIT) {
-            SET(val, "%s", styles[v]);
-        } else if (f == BEARD || f == MOUSTACHE) {
-            SET(val, "%s", facial_names[f == BEARD ? Beards[v] : Mustaches[v]]);
-        } else if (f == LOGO) {
-            SET(val, "%s", logo_names[v]);
-        } else if (f == HAT) {
-            SET(val, "%s",
-                ((const char *[]){"Outfit default", "Knight helm", "Cap", "Full helmet", "None"})[v]);
-        } else if (!v && (f == HAIR || f == BEARD || f == MOUSTACHE || f == LOGO)) {
-            SET(val, "None");
-        } else if (f == LOGO_SIZE) {
-            SET(val, "%d%%", 50 + 25 * v);
+        option_label(f, v, val);
+        if (j) {
+            line(a, 35, y - 9, 543, y - 9, 1, WHITE, 28);
+        }
+        label(a, 37, y + 9, 161, 18, MUTED, "%s", labels[f]);
+        if (a->wardrobe) {
+            int count = limits[f];
+            float step = 336.f / 16;
+            for (int k = 0; k < count; k++) {
+                float x = 211 + k * step;
+                bool hover = ui_region(a, SWATCH, f * 16 + k, x - 2, y, step, 42);
+                if (k == v || hover) {
+                    rect(a, x - 2, y + 8, 21, 26, 5, k == v ? WHITE : T.second, 255);
+                }
+                rect(a, x, y + 10, 17, 22, 3, f == SKIN ? skin[k] : palette[k], 255);
+            }
         } else {
-            SET(val, "%02d", v + ((f >= SKIN && f <= MISC) || f == LOGO_COLOR));
+            button(a, 196, y, 42, 42, SHIFT, -1 - f, false, "");
+            button(a, 501, y, 42, 42, SHIFT, f + 1, false, "");
+            float width = fw_ui_text_width(FW_UI_BODY, 18, 0, val);
+            label(a, 245 + fmaxf(0, (248 - width) / 2), y + 9, 248, 18, WHITE, "%s", val);
         }
-        label(a, 37, y + 10, 150, 18, MUTED, "%s", labels[f]);
-        button(a, 194, y, 42, 42, SHIFT, -1 - f, false, "-");
-        button(a, 501, y, 42, 42, SHIFT, f + 1, false, "+");
-        if (a->wardrobe && f != SKIN) {
-            rect(a, 254, y + 5, 35, 33, 6, palette[v], 255);
-        }
-        label(a, a->wardrobe ? 306 : 251, y + 9, 238, 18, WHITE, "%s", val);
     }
-    button(a, 664, 619, 116, 48, TURN, -1, false, "< Turn");
-    button(a, 797, 619, 268, 48, MODEL, 0, false, a->preview < 0 ? "Character preview" : current(a)->title);
-    button(a, 1081, 619, 119, 48, TURN, 1, false, "Turn >");
+    const char *hint = "Left orbit     Right pan     Wheel zoom";
+    float width = fw_ui_text_width(FW_UI_BODY, 14, 0, hint);
+    label(a, 1255 - width, 680, width + 1, 14, WHITE, "%s", hint);
 }
 static void settings(App *a) {
     heading(a, "Settings");
@@ -331,19 +570,16 @@ static void settings(App *a) {
         label(a, 63, y + 6, 160, 20, WHITE, "%s", j ? "Effects" : "Music");
         button(a, 223, y, 43, 40, j ? SFX : MUSIC, -1, false, "-");
         button(a, 497, y, 43, 40, j ? SFX : MUSIC, 1, false, "+");
-        rect(a, 280, y + 16, 200, 8, 4, T.panel, 255);
-        if (v) {
-            rect(a, 280, y + 16, v * 20, 8, 4, T.second, 255);
-        }
+        fw_ui_slider(&a->ui, (fw_ui_rect_t){280, y + 16, 200, 8}, v * .1f);
     }
     button(a, 63, 599, 477, 38, MOTION, 0, false,
            a->profile.reducedMotion ? "Menu animation     /     Reduced" : "Menu animation     /     Full");
     tag(a, 657, 134, "CONTROLS    /    SELECT TO REBIND");
     for (int j = 0; j < 11; j++) {
         int y = 170 + j * 46;
-        label(a, 657, y + 6, 234, 18, WHITE, "%s", actions[j]);
+        label(a, 657, y + 6, 234, 18, WHITE, "%s", controls[j].label);
         button(a, 920, y, 268, 36, BIND, j, a->rebind == j,
-               a->rebind == j ? "Press a key" : fw_binding_key_name(a->profile.keys[j]));
+               a->rebind == j ? "Press a key" : fw_bindings_hint(a->bindings, j));
     }
 }
 static void roster(App *a, int x, int y, bool score) {
@@ -375,6 +611,76 @@ static void thumbnails(App *a) {
         free(pixels);
     }
 }
+static void play_labels(App *a, const fw_view_t *v, float factor) {
+    const LcScene *s = &a->scene;
+    if (s->nameplates) {
+        fw_ui_rect_t drawn[LC_PLAYERS];
+        int count = 0;
+        for (unsigned p = 0; p < LC_PLAYERS; p++) {
+            const LcActor *actor = &s->actor[p];
+            fw_vec3_t at;
+            if ((s->hiddenActors & (1u << p)) || actor->scale <= 0 || actor->at.y < -.3f ||
+                !fw_view_project(v, fw_vec3(actor->at.x, actor->at.y + 1.96f * actor->scale, actor->at.z),
+                                 &at)) {
+                continue;
+            }
+            float x = (at.x / a->ui.scale - a->xoff) / factor;
+            float y = (at.y / a->ui.scale - a->yoff) / factor - 22;
+            const char *name = player(a, p);
+            float w = lc_clamp(24 + fw_ui_text_width(FW_UI_BODY, 15, 0, name), 49, 139);
+            x -= w * .5f;
+            if (x < 0 || x + w > 1280 || y < 0 || y > 690 || (a->screen == HOW && y > 579)) {
+                continue;
+            }
+            bool overlap = false;
+            for (int j = 0; j < count; j++) {
+                fw_ui_rect_t d = drawn[j];
+                if (x < d.x + d.w + 3 && x + w + 3 > d.x && fabsf(y - d.y) < 26) {
+                    overlap = true;
+                }
+            }
+            if (overlap) {
+                continue;
+            }
+            drawn[count++] = (fw_ui_rect_t){x, y, w, 24};
+            rect(a, x, y, w, 24, 5, T.top, 217);
+            rect(a, x + 6, y + 8, 8, 8, 4, a->colors[p], 255);
+            label(a, x + 18, y + 2, w - 23, 15, WHITE, "%s", name);
+        }
+    }
+    if (*s->abilityLabel) {
+        float cx = 741, cy = 393;
+        unsigned ink = s->abilityKey == ACTION ? T.accent : 0x5de593;
+        rect(a, cx - 29, cy - 29, 58, 58, 29, T.top, 214);
+        for (int j = 0; j < 48; j++) {
+            float x = 2 * LC_PI * j / 48, next = 2 * LC_PI * (j + 1) / 48;
+            line(a, cx + 24 * sinf(x), cy - 24 * cosf(x), cx + 24 * sinf(next), cy - 24 * cosf(next), 4,
+                 j < 48 * s->ability ? ink : WHITE, j < 48 * s->ability ? 255 : 46);
+        }
+        const char *hint = action_hint(a, s->abilityKey);
+        float w = fminf(39, fw_ui_text_width(FW_UI_BODY, 14, 0, hint));
+        label(a, cx - w / 2, cy - 10, w + 1, 14, WHITE, "%s", hint);
+        w = fw_ui_text_width(FW_UI_BODY, 14, 0, s->abilityLabel);
+        rect(a, cx - w / 2 - 7, cy + 32, w + 14, 23, 4, T.top, 222);
+        label(a, cx - w / 2, cy + 34, w + 1, 14, ink, "%s", s->abilityLabel);
+    }
+    if (s->capacity && a->screen == LIVE) {
+        unsigned n = s->capacity < 12 ? s->capacity : 12;
+        float x = 640 - 19 * n;
+        rect(a, x - 18, 642, n * 38 + 32, 60, 9, T.top, 232);
+        for (unsigned j = 0; j < n; j++) {
+            float width = j < s->charges ? 1 : j == s->charges ? s->refill : 0;
+            rect(a, x + j * 38, 658, 32, 10, 3, T.panel, 255);
+            if (width > 0) {
+                rect(a, x + j * 38, 658, width * 32, 10, 3, j < s->charges ? T.second : WHITE, 255);
+            }
+        }
+        rect(a, x, 682, n * 38 - 6, 5, 2, T.panel, 255);
+        if (s->meter > 0) {
+            rect(a, x, 682, (n * 38 - 6) * s->meter, 5, 2, T.accent, 255);
+        }
+    }
+}
 static void screens(App *a) {
     Item *i = current(a);
     int n = a->profile.unlocked;
@@ -392,17 +698,18 @@ static void screens(App *a) {
         break;
     case BROWSE:
         heading(a, a->party ? "Choose the party pool" : "Quick Play");
+        refresh_icon(a);
         pages(a, a->total, 6, 631);
         thumbnails(a);
         for (int j = 0; j < 6 && a->page * 6 + j < a->total; j++) {
             int k = a->page * 6 + j, x = 50 + j % 2 * 602, y = 130 + j / 2 * 155;
             Item *b = &a->items[k];
             button(a, x, y, 572, 133, SELECT, k, a->party && b->pool && !b->error[0], "");
-            unsigned fg = a->party && b->pool && !b->error[0] ? T.ink : WHITE;
+            unsigned fg = a->party && b->pool && !b->error[0] ? T.top : WHITE;
             if (a->thumbs[j]) {
                 rect(a, x + 13, y + 17, 174, 98, 7, 0x121129, 255);
                 fw_ui_stamp(&a->ui, (fw_ui_rect_t){x + 13, y + 17, 174, 98},
-                            (fw_ui_rect_t){0, j * 108, 192, 108}, rgba(T.second, 255));
+                            (fw_ui_rect_t){0, j * 108, 192, 108}, rgba(0xffffff, 255));
             }
             int dx = a->thumbs[j] ? 180 : 0;
             label(a, x + 23 + dx, y + 14, 422 - dx, 27, fg, "%s", b->title);
@@ -427,15 +734,15 @@ static void screens(App *a) {
                                : "Bundled");
         }
         if (a->party) {
-            button(a, 945, 621, 276, 54, PLAY, 0, true, "Party setup   >");
+            button(a, 945, 621, 276, 54, PLAY, 0, true, "Party setup");
         }
-        if (a->notice_count || !a->total) {
+        if (a->notice_count || !a->total || a->clock < a->refreshUntil) {
             label(a, 303, 637, 627, 17, T.accent, "%s", a->notice);
         }
         break;
     case SETUP:
-        heading(a, a->party ? "Party setup" : i ? i->title : "Setup");
-        for (int j = 0; j < (a->party ? 4 : 1); j++) {
+        heading(a, "Party setup");
+        for (int j = 0; j < 4; j++) {
             int codes[] = {BOTS, TARGET, MODE, REMATCH};
             const char *names[] = {"Bot rivals", "Wins needed", "Game selection", "Rematches"};
             int y = 169 + j * 82;
@@ -451,46 +758,87 @@ static void screens(App *a) {
                                    : "Off");
             }
         }
-        button(a, 532, 531, 507, 65, PLAY, 1, true, "How to play   >");
+        button(a, 532, 531, 507, 65, PLAY, 1, true, "How to play");
         if (a->notice_count) {
             label(a, 290, 637, 849, 18, T.accent, "%s", a->notice);
         }
         break;
     case HOW:
-        rect(a, 0, 0, 1280, 116, 0, T.top, 245);
-        heading(a, i->title);
-        rect(a, 40, 135, 323, 477, 16, T.top, 224);
-        tag(a, 65, 160, "PRACTICE   /   ROSTER");
-        roster(a, 65, 197, false);
+        rect(a, 25, 23, 406, 64, 8, T.top, 234);
+        button(a, 34, 34, 96, 42, BACK, 0, false, "Back");
+        label(a, 149, 37, 266, 25, WHITE, "%s", i->title);
+        if (!a->party) {
+            rect(a, 25, 98, 260, 52, 7, T.top, 231);
+            label(a, 43, 111, 102, 18, WHITE, "Bot rivals");
+            button(a, 141, 104, 40, 40, BOTS, -1, false, "");
+            label(a, a->bots < 10 ? 201 : 195, 111, 34, 19, T.accent, "%d", a->bots);
+            button(a, 234, 104, 40, 40, BOTS, 1, false, "");
+        }
         rect(a, 0, 604, 1280, 116, 0, T.top, 249);
-        rect(a, 728, 143, 499, 65, 10, T.top, 230);
-        label(a, 750, 146, 454, 22, WHITE, "%s", a->scene.hud);
-        label(a, 750, 176, 454, 16, T.second, "%s", a->scene.detail);
+        rect(a, 811, 23, 444, 68, 8, T.top, 230);
+        label(a, 831, 27, 405, 22, WHITE, "%s", a->scene.hud);
+        label(a, 831, 56, 405, 16, T.second, "%s", a->scene.detail);
         label(a, 49, 613, 802, 22, WHITE, "%s", i->instructions);
-        label(a, 49, 651, 813, 19, T.accent, "%s   /   Action = %s", i->controls,
-              fw_binding_key_name(a->profile.keys[0]));
-        button(a, 915, 628, 317, 60, START, 0, true, "Start round   >");
+        char prompt[320];
+        bool hints = control_prompt(a, i->controls, prompt, sizeof prompt);
+        if (hints) {
+            label(a, 49, 651, 813, 19, T.accent, "%s", prompt);
+        } else {
+            label(a, 49, 651, 813, 19, T.accent, "%s   /   Action = %s", i->controls,
+                  fw_bindings_hint(a->bindings, 0));
+        }
+        button(a, 915, 628, 317, 60, START, 0, true, "Start round");
         // Keep the displayed keys in sync with the profile after a rebind.
-        for (int k = 0; k < (i->game->mouse_aim ? 7 : 1); k++) {
+        for (int k = 0; i->input.look != LOOK_OFF && !hints && k < 7; k++) {
             int x = 384 + 115 * k;
             rect(a, x, 561, 109, 38, 6, T.top, 217);
-            label(a, x + 7, 565, 57, 15, T.second, "%s", actions[k]);
-            label(a, x + 72, 565, 32, 16, WHITE, "%s", fw_binding_key_name(a->profile.keys[k]));
+            label(a, x + 7, 565, 57, 15, T.second, "%s", controls[k].label);
+            label(a, x + 72, 565, 32, 16, WHITE, "%s", fw_bindings_hint(a->bindings, k));
         }
         break;
     case LIVE:
     case COUNTDOWN:
-        rect(a, 363, 22, 554, 113, 18, T.top, 228);
-        label(a, 392, 28, 495, 34, WHITE, "%s", a->scene.hud);
-        label(a, 394, 78, 490, 17, T.second, "%s", a->scene.detail);
-        rect(a, 396, 111, 478, 7, 3, T.panel, 255);
-        if (a->scene.meter > 0) {
-            rect(a, 396, 111, a->scene.meter * 478, 7, 3, T.accent, 255);
+        if (a->screen == COUNTDOWN && a->intro) {
+            button(a, 1086, 630, 138, 48, SKIP, 0, false, "Skip");
+            break;
+        }
+        if (!a->scene.minimalHud || a->showStatus) {
+            rect(a, 25, 23, 444, 78, 8, T.top, 226);
+            label(a, 43, 28, 408, 23, WHITE, "%s", a->scene.hud);
+            label(a, 44, 59, 402, 16, T.second, "%s", a->scene.detail);
+            rect(a, 44, 88, 405, 4, 2, T.panel, 255);
+            if (a->scene.meter > 0) {
+                rect(a, 44, 88, a->scene.meter * 405, 4, 2, T.accent, 255);
+            }
+        }
+        if (*a->scene.vitalityLabel) {
+            float fraction = lc_clamp(a->scene.vitality, 0, 1);
+            rect(a, 36, 623, 226, 62, 8, T.top, 226);
+            label(a, 52, 631, 196, 18, WHITE, "%s    %.0f%%", a->scene.vitalityLabel,
+                  ceilf(100 * fraction));
+            rect(a, 52, 662, 194, 7, 3, WHITE, 52);
+            if (fraction > 0) {
+                rect(a, 52, 662, 194 * fraction, 7, 3, 0xff545c, 255);
+            }
+        }
+        if (*a->scene.itemLabel) {
+            rect(a, 948, 609, 296, 77, 8, T.top, 235);
+            label(a, 966, 613, 255, 23, WHITE, "%s", a->scene.itemLabel);
+            if (!a->scene.itemUnavailable) {
+                const char *hint = action_hint(a, a->scene.itemAction);
+                if (*hint) {
+                    label(a, 966, 646, 255, 16, T.accent, "%s to use", hint);
+                } else if (!a->scene.itemAction) {
+                    label(a, 966, 646, 255, 16, T.accent, "Click to use");
+                }
+            }
         }
         if (a->scene.reticle) {
+            float x = a->scene.customReticle ? a->scene.reticleX * 1280 : 640;
+            float y = a->scene.customReticle ? a->scene.reticleY * 720 : 232;
             for (int sign = -1; sign <= 1; sign += 2) {
-                line(a, 640 + sign * 5, 232, 640 + sign * 15, 232, 2, WHITE, 240);
-                line(a, 640, 232 + sign * 5, 640, 232 + sign * 15, 2, WHITE, 240);
+                line(a, x + sign * 5, y, x + sign * 15, y, 2, WHITE, 240);
+                line(a, x, y + sign * 5, x, y + sign * 15, 2, WHITE, 240);
             }
         }
         button(a, 1125, 35, 112, 43, PAUSE, 0, false, "Pause");
@@ -499,18 +847,27 @@ static void screens(App *a) {
             label(a, 611, 266, 114, 104, T.accent, "%d", (a->timer + 59) / 60);
         }
         break;
-    case PAUSED:
-        label(a, 460, 137, 452, 49, WHITE, "Paused");
-        button(a, 460, 270, 367, 65, RESUME, 0, true, "Resume");
-        button(a, 460, 358, 367, 62, SETTINGS, 0, false, "Settings");
-        button(a, 460, 445, 367, 62, EXIT_HOME, 0, false, "Leave match");
+    case PAUSED: {
+        const float width = 368, x = 640 - width * .5f;
+        if (a->profile.theme != 3 || !type_line(a, "Paused", 0, x, 195, width, 48, 0xffda85, true, true)) {
+            float w = fw_ui_text_width(FW_UI_HEADING, 48, 0, "Paused");
+            label(a, 640 - w * .5f, 166, width, 48, WHITE, "Paused");
+        }
+        button(a, x, 270, width, 64, RESUME, 0, true, "Resume");
+        button(a, x, 358, width, 64, SETTINGS, 0, false, "Settings");
+        button(a, x, 446, width, 64, EXIT_HOME, 0, false, "Leave match");
         break;
+    }
     case PLAYBACK: {
         Highlight *h = a->play < 0 ? &a->best : a->reel + a->play;
         rect(a, 0, 572, 1280, 150, 0, T.top, 230);
         tag(a, 68, 595, a->play < 0 ? "PLAY OF THE GAME" : "PARTY HIGHLIGHTS");
-        label(a, 68, 630, 940, 33, WHITE, "%s", h->label);
-        button(a, 1041, 622, 178, 53, SKIP, 0, true, "Skip   >");
+        if (h->hero >= 0 && h->hero <= a->bots) {
+            label(a, 68, 630, 940, 30, WHITE, "%s   /   %s", player(a, h->hero), h->label);
+        } else {
+            label(a, 68, 630, 940, 33, WHITE, "%s", h->label);
+        }
+        button(a, 1041, 622, 178, 53, SKIP, 0, true, "Skip");
         break;
     }
     case RESULT:
@@ -537,7 +894,7 @@ static void screens(App *a) {
         roster(a, 829, 148, true);
         if (!final) {
             button(a, 78, 601, 310, 62, a->party ? CONTINUE : REPLAY, 0, true,
-                   a->party ? "Continue   >" : "Play again");
+                   a->party ? "Continue" : "Play again");
         }
         if (final && a->reel[0].frames) {
             button(a, 78, 601, 310, 62, REEL, 0, true, "Party highlights");
@@ -574,58 +931,70 @@ static void screens(App *a) {
         break;
     }
 }
-static void logo(App *a, float x, float y, float size) {
-    int id = a->profile.value[LOGO];
-    if (!id) {
-        return;
-    }
-    bool tintable = id == 1 || id == 2 || id == 7 || id == 8 || id == 10;
-    unsigned rgb = palette[a->profile.value[LOGO_COLOR]];
-    float d = size / 32;
-    for (int i = 0; i < 1024; i++) {
-        uint8_t *p = a->logos[id - 1] + 4 * i;
-        if (p[3] < 20) {
-            continue;
+static void menu_pointer(fw_game_t *g) {
+    App *a = g->state;
+    bool show = a->menuArt && a->profile.theme == 3 && a->pointerActive && a->screen != STUDIO &&
+                !in_playground(a) && a->screen != LIVE && a->screen != PLAYBACK;
+    // Never touch the system cursor for captures, or while gameplay owns the mouse.
+    if (!a->testing) {
+        show =
+            show && fw_window_focused(g->window) && SDL_GetMouseFocus() && !fw_window_captured(g->window);
+        if (show != a->handCursor) {
+            if (show) {
+                a->handCursor = SDL_CursorVisible() && SDL_HideCursor();
+            } else if (SDL_ShowCursor()) {
+                a->handCursor = false;
+            }
         }
-        unsigned c = tintable ? rgb : (unsigned)(p[0] << 16 | p[1] << 8 | p[2]);
-        rect(a, x + d * (i % 32 - 16), y + d * (i / 32 - 16), d + .35f, d + .35f, 0, c, p[3]);
+        show = show && a->handCursor;
+    }
+    if (show) {
+        float x = a->mouseX, y = a->mouseY;
+        for (int k = 9; k > 0; k--) {
+            float r = k * 1.7f;
+            rect(a, x - r, y - r, 2 * r, 2 * r, r, 0xffb326, 7);
+        }
+        fw_ui_image(&a->ui, (fw_ui_rect_t){x - 3.764f, y - 21.065f, 48, 72},
+                    (fw_ui_rect_t){1712, 914, 192, 288}, 0xffffffff, FW_UI_FLAT_IMAGE);
+        sparkle(a, x, y, 4, 0xfffac0, 255);
     }
 }
+
 void overlay(fw_game_t *g, const fw_view_t *v, const fw_scene_draw_t *s, fw_frame_overlay_t *out) {
     (void)v;
     (void)s;
     App *a = g->state;
     fw_ui_canvas_t *u = &a->ui;
     fw_game_ui_begin_workspace(g, u);
-    a->hitCount = 0;
+    fw_renderer_ui_light(
+        g->renderer,
+        a->profile.reducedMotion ? u->width * .45f : (a->mouseX * a->scale + a->xoff) / u->scale,
+        a->profile.reducedMotion ? u->height * .28f : (a->mouseY * a->scale + a->yoff) / u->scale);
+    theme_roles(a);
+    fw_ui_widgets_begin(&a->widgets, u);
     float factor = fminf(u->width / 1280, u->height / 720);
     a->scale = u->scale * factor;
+    a->widgets.scale = a->scale;
     a->xoff = (u->width - 1280 * factor) * .5f;
     a->yoff = (u->height - 720 * factor) * .5f;
     if (a->screen != HOW && a->screen != CLOSET && a->screen != COUNTDOWN && a->screen != LIVE &&
         a->screen != PLAYBACK && a->screen != STUDIO) {
         backdrop(a);
     }
-    if (a->screen == STUDIO) {
+    if (a->scripted && getenv("LC_COVER") && a->screen == LIVE) {
+        // Clean offscreen game frame for the library card.
+    } else if (in_playground(a)) {
+        playground_overlay(a, v, factor);
+    } else if (a->screen == STUDIO) {
         studio_overlay(a, v, factor);
     } else {
+        if (a->screen == LIVE || a->screen == HOW) {
+            play_labels(a, v, factor);
+        }
         screens(a);
     }
-    if (a->screen == CLOSET || a->screen == LIVE || a->screen == HOW || a->screen == PLAYBACK) {
-        LcActor p = a->scene.actor[0];
-        fw_vec3_t pixel;
-        float ca = cosf(p.yaw), sa = sinf(p.yaw);
-        LcVec anchor = a->scene.logoSize
-                           ? a->scene.logoAt
-                           : (LcVec){p.at.x + .17f * sa, p.at.y + 1.115f * p.scale, p.at.z + .17f * ca};
-        if ((a->scene.logoSize || (p.scale && cosf(p.yaw - v->camera.yaw) > .4f)) &&
-            fw_view_project(v, fw_vec3(anchor.x, anchor.y, anchor.z), &pixel)) {
-            float size =
-                (a->scene.logoSize ? a->scene.logoSize : .16f) * (.5f + .25f * a->profile.value[LOGO_SIZE]);
-            logo(a, (pixel.x / u->scale - a->xoff) / factor, (pixel.y / u->scale - a->yoff) / factor,
-                 size / fw_view_units_per_pixel(v, pixel.z) / a->scale);
-        }
-    }
+    fw_ui_widgets_end(&a->widgets);
+    menu_pointer(g);
     for (unsigned j = 0; j < u->count; j++) {
         fw_ui_quad_t *q = u->quads + j;
         q->rect.x = q->rect.x * factor + a->xoff;
@@ -642,25 +1011,27 @@ void overlay(fw_game_t *g, const fw_view_t *v, const fw_scene_draw_t *s, fw_fram
     }
 }
 
-static void end_name(fw_game_t *g, bool accept) {
+static bool end_name(fw_game_t *g, bool accept) {
     App *a = g->state;
     if (!a->editing) {
-        return;
+        return true;
     }
-    if (accept && a->text.bytes > 0 && a->text.bytes < sizeof a->profile.name) {
-        SET(a->profile.name, "%s", a->text.text);
+    if (accept) {
+        fw_player_name_t name;
+        if (check_name(a, &name)) {
+            return false;
+        }
+        memcpy(a->profile.name, name.text, strlen(name.text) + 1);
     }
-    fw_game_text_input(g, NULL);
+    name_input(g, NULL);
     a->editing = false;
+    return true;
 }
 static void act(fw_game_t *g, int code, int arg) {
     App *a = g->state;
     Profile *p = &a->profile;
-    if (code != NAME) {
-        end_name(g, true);
-    }
-    if (a->tap && a->audio) {
-        fw_audio_play(a->audio, 1, a->tap, .37f, false);
+    if (code != NAME && !end_name(g, true)) {
+        return;
     }
     switch (code) {
     case OPEN_STUDIO:
@@ -674,6 +1045,11 @@ static void act(fw_game_t *g, int code, int arg) {
         } else if (a->screen == CLOSET) {
             save(a);
             leave(g);
+        } else if (a->screen == HOW && !a->party) {
+            int page = a->page;
+            leave(g);
+            a->page = page;
+            a->screen = BROWSE;
         } else if (a->screen == SETUP) {
             a->screen = BROWSE;
         } else if (a->screen == PLAYBACK) {
@@ -696,16 +1072,19 @@ static void act(fw_game_t *g, int code, int arg) {
         a->page = 0;
         break;
     case REFRESH:
-        scan(a);
+        release(g);
+        scan(g);
+        a->refreshUntil = a->clock + RATE * 2;
         break;
     case QUIT:
+        fprintf(stderr, "Licornus: Quit selected on Home.\n");
         fw_game_exit(g, 0);
         break;
     case WARDROBE:
         a->screen = CLOSET;
         a->preview = -1;
         a->current = -1;
-        a->turn = 0;
+        a->previewView = (Orbit){.zoom = 1};
         preview(g);
         break;
     case ACHIEVEMENTS:
@@ -729,8 +1108,8 @@ static void act(fw_game_t *g, int code, int arg) {
             a->items[arg].pool = !a->items[arg].pool;
         } else {
             a->current = arg;
-            a->screen = SETUP;
             a->bots = lc_clamp(a->bots, a->items[arg].min - 1, a->items[arg].max - 1);
+            series(g);
         }
         break;
     case PREV:
@@ -745,7 +1124,15 @@ static void act(fw_game_t *g, int code, int arg) {
         }
         break;
     case BOTS:
-        a->bots = lc_clamp(a->bots + arg, 1, LC_PLAYERS - 1);
+        if (a->screen == HOW && !a->party && current(a)) {
+            int count = lc_clamp(a->bots + arg, current(a)->min - 1, current(a)->max - 1);
+            if (count != a->bots) {
+                a->bots = count;
+                start(g, a->current);
+            }
+        } else {
+            a->bots = lc_clamp(a->bots + arg, 1, LC_PLAYERS - 1);
+        }
         break;
     case TARGET:
         a->target = lc_clamp(a->target + arg, 1, 25);
@@ -760,11 +1147,10 @@ static void act(fw_game_t *g, int code, int arg) {
         countdown(a);
         break;
     case PAUSE:
-        a->screen = PAUSED;
-        a->round.held = a->round.pressed = 0;
+        pause_game(g, true);
         break;
     case RESUME:
-        a->screen = a->timer > 0 ? COUNTDOWN : LIVE;
+        pause_game(g, false);
         break;
     case REPLAY:
         series(g);
@@ -787,7 +1173,11 @@ static void act(fw_game_t *g, int code, int arg) {
         }
         break;
     case SKIP:
-        skip(a);
+        if (a->screen == COUNTDOWN && a->intro) {
+            a->timer = 3 * RATE;
+        } else {
+            skip(a);
+        }
         break;
     case EXIT_HOME:
         leave(g);
@@ -813,9 +1203,12 @@ static void act(fw_game_t *g, int code, int arg) {
         if (a->editing) {
             end_name(g, true);
         } else {
-            fw_text_edit_set(&a->text, p->name);
-            a->editing = fw_game_text_input(g, &a->text);
+            a->editing = name_input(g, p->name);
         }
+        break;
+    case SWATCH:
+        p->value[arg / 16] = arg % 16;
+        preview(g);
         break;
     case FIELD:
         a->wardrobe = arg;
@@ -826,9 +1219,6 @@ static void act(fw_game_t *g, int code, int arg) {
         preview(g);
         break;
     }
-    case TURN:
-        a->turn += arg * .52f;
-        break;
     case MODEL: {
         int k = a->preview + 1;
         a->preview = -1;
@@ -844,16 +1234,129 @@ static void act(fw_game_t *g, int code, int arg) {
         break;
     }
     }
-    a->hitCount = 0;
+    a->widgets.count = 0;
+    a->widgets.pressed = 0;
+}
+static void menu_sound(App *a, const fw_game_event_t *event, uint64_t click) {
+    if (!a->audio) {
+        return;
+    }
+    const fw_ui_item_t *item = fw_ui_widgets_hit(&a->widgets);
+    uint64_t id = item && !(item->flags & FW_UI_DISABLED) ? item->id : 0;
+    if (a->screen == STUDIO) {
+        int tool = (int)(id >> 32);
+        if (tool == ST_ORBIT || tool == ST_SEEK || tool == ST_DRAG || tool == ST_SCROLL_MODEL ||
+            tool == ST_SCROLL_CLIP) {
+            id = 0;
+        }
+    }
+    if (event->type == FW_GAME_FOCUS_LOST) {
+        a->hoverControl = 0;
+    }
+    if (!click && event->type != FW_GAME_POINTER_MOVE) {
+        return;
+    }
+    bool changed = a->hoverControl != id;
+    a->hoverControl = id;
+    if (!click && (!id || !changed)) {
+        return;
+    }
+    int gold = a->profile.theme == 3;
+    if (gold) {
+        if (!click && a->clock < a->nextHover) {
+            return;
+        }
+        if (a->hoverVoice) {
+            fw_audio_stop(a->audio, a->hoverVoice);
+        }
+        a->nextHover = a->clock + (click ? 9 : 6);
+    }
+    const fw_audio_clip_t *clip = click ? a->uiClick[gold] : a->uiHover[gold];
+    if (!clip) {
+        if (click && a->tap) {
+            fw_audio_play(a->audio, 1, a->tap, .37f, false);
+        }
+        return;
+    }
+    fw_audio_playback_t voice = fw_audio_play(a->audio, 1, clip, gold ? (click ? .8f : .42f) : 1, false);
+    if (!click) {
+        a->hoverVoice = voice;
+    }
+}
+
+static void shortcut(fw_game_t *g, const fw_game_event_t *e, int code, int arg) {
+    menu_sound(g->state, e, 1);
+    act(g, code, arg);
 }
 void input(fw_game_t *g, const fw_game_event_t *e) {
     App *a = g->state;
     if (e->type == FW_GAME_CLOSE) {
+        fprintf(stderr, "Licornus: received a window close request%s.\n",
+                a->screen == STUDIO ? " in Model Studio" : "");
         fw_game_exit(g, 0);
         return;
     }
+    fw_game_event_t local = *e;
+    local.x -= a->xoff;
+    local.y -= a->yoff;
+    bool captured = a->widgets.pressed != 0;
+    uint64_t click = fw_ui_widgets_event(&a->widgets, &local);
+    menu_sound(a, e, click);
+    if (e->type == FW_GAME_FOCUS_LOST) {
+        a->pointerActive = false;
+        a->orbitDrag = false;
+        a->round.fallRequested = false;
+        a->round.hit.valid = a->round.laser.hit = false;
+        if (current(a) && current(a)->input.look == LOOK_DELTA) {
+            a->round.aimX = a->round.aimY = 0;
+        }
+    } else if (e->type == FW_GAME_POINTER_MOVE || e->type == FW_GAME_POINTER_DOWN) {
+        a->pointerActive = true;
+    }
+    if (e->type == FW_GAME_POINTER_DOWN || e->type == FW_GAME_POINTER_MOVE ||
+        e->type == FW_GAME_POINTER_UP || e->type == FW_GAME_POINTER_WHEEL) {
+        a->mouseX = local.x / fmaxf(.01f, a->scale);
+        a->mouseY = local.y / fmaxf(.01f, a->scale);
+    }
+    if (in_playground(a)) {
+        playground_input(g, e, click);
+        return;
+    }
     if (a->screen == STUDIO) {
-        studio_input(g, e);
+        studio_input(g, e, click);
+        return;
+    }
+    if (a->screen == CLOSET) {
+        Orbit *v = &a->previewView;
+        bool viewport = a->mouseX >= 589 && a->mouseX < 1280 && a->mouseY >= 0 && a->mouseY < 720 &&
+                        !fw_ui_widgets_hit(&a->widgets);
+        if (e->type == FW_GAME_FOCUS_LOST || e->type == FW_GAME_POINTER_UP) {
+            v->button = 0;
+        }
+        if (viewport && e->type == FW_GAME_POINTER_DOWN && (e->button == 1 || e->button == 3)) {
+            orbit_begin(v, e->button, a->mouseX, a->mouseY);
+            return;
+        }
+        if (e->type == FW_GAME_POINTER_MOVE && v->button) {
+            orbit_move(v, a->mouseX, a->mouseY, true);
+        }
+        if (viewport && e->type == FW_GAME_POINTER_WHEEL) {
+            orbit_zoom(v, e->dy);
+        }
+        if (!a->editing && e->type == FW_GAME_KEY_DOWN && !e->repeat && e->key == FW_KEY_P) {
+            shortcut(g, e, MODEL, 0);
+            return;
+        }
+        if (!a->editing && e->type == FW_GAME_KEY_DOWN && e->key == FW_KEY_F) {
+            *v = (Orbit){.zoom = 1};
+        }
+    }
+    if (click) {
+        act(g, (int)(click >> 32), (int32_t)click);
+        return;
+    }
+    if (e->button == 1 && ((e->type == FW_GAME_POINTER_DOWN && a->widgets.pressed) ||
+                           (e->type == FW_GAME_POINTER_UP && captured))) {
         return;
     }
     if (a->screen == HOME && e->type == FW_GAME_KEY_DOWN && e->key == FW_KEY_F6 && !e->repeat) {
@@ -861,29 +1364,24 @@ void input(fw_game_t *g, const fw_game_event_t *e) {
         return;
     }
     if (e->type == FW_GAME_FOCUS_LOST) {
-        a->round.held = a->round.pressed = 0;
-        if (a->screen == LIVE) {
-            a->screen = PAUSED;
-        }
+        a->round.held = a->round.pressed = a->round.released = 0;
+        pause_game(g, true);
         return;
     }
     if (e->repeat) {
         return;
     }
-    if (e->type == FW_GAME_POINTER_MOVE || e->type == FW_GAME_POINTER_DOWN) {
-        a->mouseX = (e->x - a->xoff) / fmaxf(.01f, a->scale);
-        a->mouseY = (e->y - a->yoff) / fmaxf(.01f, a->scale);
-        if (e->type == FW_GAME_POINTER_DOWN && e->button == 1) {
-            for (int j = a->hitCount - 1; j >= 0; j--) {
-                Hit h = a->hits[j];
-                if (hover(a, h.x, h.y, h.w, h.h)) {
-                    act(g, h.code, h.arg);
-                    return;
-                }
+    if (e->type == FW_GAME_KEY_DOWN) {
+        if (a->screen == LIVE && a->scene.minimalHud && e->key == FW_KEY_P) {
+            bool bound = false;
+            for (int j = 0; j < LC_KEYS; j++) {
+                bound |= a->profile.keys[j] == FW_KEY_P;
+            }
+            if (!bound) {
+                a->showStatus = !a->showStatus;
+                return;
             }
         }
-    }
-    if (e->type == FW_GAME_KEY_DOWN) {
         if (a->editing) {
             if (e->key == FW_KEY_ESCAPE || e->key == FW_KEY_RETURN || e->key == FW_KEY_TAB) {
                 end_name(g, e->key != FW_KEY_ESCAPE);
@@ -892,29 +1390,36 @@ void input(fw_game_t *g, const fw_game_event_t *e) {
         }
         if (a->rebind >= 0) {
             if (e->key != FW_KEY_ESCAPE && e->key != FW_KEY_RETURN && e->key != FW_KEY_NONE) {
-                for (int k = 0; k < 11; k++) {
-                    if (a->profile.keys[k] == (int)e->key) {
-                        a->profile.keys[k] = a->profile.keys[a->rebind];
+                int keys[LC_KEYS];
+                memcpy(keys, a->profile.keys, sizeof keys);
+                for (int k = 0; k < LC_KEYS; k++) {
+                    if (keys[k] == e->key) {
+                        keys[k] = keys[a->rebind];
                     }
                 }
-                a->profile.keys[a->rebind] = e->key;
+                keys[a->rebind] = e->key;
+                if (apply_keys(a, keys)) {
+                    memcpy(a->profile.keys, keys, sizeof keys);
+                } else {
+                    report(a, NULL, "Reserved or unsupported key");
+                }
             }
             a->rebind = -1;
             return;
         }
         if (e->key == FW_KEY_ESCAPE) {
-            act(g, BACK, 0);
+            shortcut(g, e, BACK, 0);
             return;
         }
         if (e->key == FW_KEY_RETURN) {
             if (a->screen == HOW) {
-                act(g, START, 0);
-            } else if (a->screen == PLAYBACK) {
-                act(g, SKIP, 0);
+                shortcut(g, e, START, 0);
+            } else if (a->screen == PLAYBACK || (a->screen == COUNTDOWN && a->intro)) {
+                shortcut(g, e, SKIP, 0);
             } else if (a->screen == RESULT) {
-                act(g, a->party ? CONTINUE : REPLAY, 0);
+                shortcut(g, e, a->party ? CONTINUE : REPLAY, 0);
             } else if (a->screen == HOME) {
-                act(g, QUICK, 0);
+                shortcut(g, e, QUICK, 0);
             }
             return;
         }
@@ -922,39 +1427,5 @@ void input(fw_game_t *g, const fw_game_event_t *e) {
     if (a->screen != HOW && a->screen != LIVE) {
         return;
     }
-    bool aim = current(a) && current(a)->game && current(a)->game->mouse_aim;
-    if (aim && e->type == FW_GAME_POINTER_MOVE) {
-        a->round.aimX += e->dx * .005f;
-        a->round.aimY -= e->dy * .005f;
-    }
-    unsigned bit = 0;
-    if (e->type == FW_GAME_POINTER_DOWN || e->type == FW_GAME_POINTER_UP) {
-        bit = aim              ? (e->button == 1   ? THROW
-                                  : e->button == 3 ? RECALL
-                                                   : GUARD)
-              : e->button == 1 ? ACTION
-                               : 0;
-    }
-    if (aim && (e->type == FW_GAME_KEY_DOWN || e->type == FW_GAME_KEY_UP)) {
-        if ((int)e->key == 225) {
-            bit = BOOST;
-        }
-        if ((int)e->key == 224 || e->key == FW_KEY_C) {
-            bit = GUARD;
-        }
-    }
-    if (e->type == FW_GAME_KEY_DOWN || e->type == FW_GAME_KEY_UP) {
-        for (int k = 0; k < 11; k++) {
-            if ((int)e->key == a->profile.keys[k]) {
-                bit = 1u << k;
-            }
-        }
-    }
-    if (e->type == FW_GAME_KEY_DOWN || e->type == FW_GAME_POINTER_DOWN) {
-        a->round.pressed |= bit;
-        a->round.held |= bit;
-    } else {
-        a->round.released |= bit;
-        a->round.held &= ~bit;
-    }
+    gameplay_input(g, e);
 }

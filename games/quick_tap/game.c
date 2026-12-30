@@ -1,21 +1,71 @@
 #include <licornus/game.h>
 typedef struct {
     int charges, taps;
-    float next, press, think;
+    float next, press, think, trail[5];
 } Player;
 typedef struct {
     int target, hits, last;
-    float interval;
+    float interval, endTime;
+    bool locked;
+    unsigned screams[12];
     Player player[LC_PLAYERS];
 } Counter;
+static float door_at(unsigned order, unsigned count) { return (order - 1) * 3.f / fmaxf(1, count - 2); }
+static void lock(Counter *c, LcRound *r) {
+    c->locked = true;
+    c->endTime = r->time;
+    // Keep the shuffle independent of bot decisions.
+    unsigned seed = r->seed;
+    lc_shuffle(&seed, c->screams, 12);
+    lc_sound(r, "door");
+}
+static void ending(const Counter *c, LcRound *r) {
+    float age = r->time - c->endTime;
+    for (unsigned j = 1; j < r->count; j++) {
+        float t = age - door_at(j, r->count);
+        if (j > 1 && lc_crossed(t, 0, r->dt)) {
+            lc_sound(r, "door");
+        }
+        if (lc_crossed(t, .12f, r->dt)) {
+            char cue[12];
+            snprintf(cue, sizeof cue, "cry%u", c->screams[j - 1]);
+            lc_sound(r, cue);
+        }
+        if (lc_crossed(t, .79f, r->dt)) {
+            lc_sound(r, "flame");
+        }
+    }
+    if (lc_crossed(age, 5, r->dt)) {
+        lc_sound(r, "cheer");
+    }
+}
+static LcInput bot(const Player *p, float now) {
+    return (LcInput){.pressed = now >= p->think ? ACTION : 0};
+}
 static void step(void *data, LcRound *r) {
     Counter *c = data;
+    if (c->locked) {
+        ending(c, r);
+        if (r->time - c->endTime >= 10) {
+            lc_win(r, c->last);
+        }
+        return;
+    }
     if (!r->tick) {
         c->target = 5 * r->count + lc_rand(r, 10 * r->count + 1);
         c->interval = 15 / fmaxf(1, ceilf((float)c->target / r->count) - 3);
         for (unsigned i = 0; i < r->count; i++) {
-            c->player[i] = (Player){5, 0, 0, -1, .55f + .001f * lc_rand(r, 1200)};
+            c->player[i] = (Player){.charges = 5, .press = -1, .think = .55f + .001f * lc_rand(r, 1200)};
         }
+    }
+    if (r->time >= 60) {
+        if (!c->hits) {
+            lc_win(r, -2);
+            return;
+        }
+        lock(c, r);
+        lc_highlight(r, c->last, "Last press at the buzzer", 72);
+        return;
     }
     unsigned start = lc_rand(r, r->count);
     for (unsigned j = 0; j < r->count; j++) {
@@ -25,8 +75,8 @@ static void step(void *data, LcRound *r) {
             p->charges++;
             p->next += c->interval;
         }
-        bool tap = i ? r->time >= p->think : (r->pressed & ACTION) != 0;
-        if (!tap) {
+        LcInput input = i ? bot(p, r->time) : lc_input(r);
+        if (!(input.pressed & ACTION)) {
             continue;
         }
         p->think = r->time + .22f + lc_rand(r, 1100) * .001f;
@@ -37,60 +87,23 @@ static void step(void *data, LcRound *r) {
             p->next = r->time + c->interval;
         }
         p->press = r->time;
+        p->trail[p->taps % 5] = r->time;
         p->taps++;
         c->last = (int)i;
-        lc_sound(r, "tap");
+        lc_sound(r, "press");
         if (++c->hits == c->target) {
             if (p->taps == 1) {
                 lc_badge(r, i);
             }
             lc_highlight(r, i, p->taps == 1 ? "One-tap wonder" : "The winning tap",
                          p->taps == 1 ? 100 : 65);
-            lc_win(r, i);
+            lock(c, r);
             return;
         }
     }
-    if (r->time >= 45) {
-        lc_win(r, c->hits ? c->last : -2);
-    }
 }
-static void draw(const void *data, const LcRound *r, LcScene *s) {
-    const Counter *c = data;
-    float radius = fmaxf(1.1f, r->count * .21f);
-    lc_camera(s, 0, 2.65f + radius, 3.9f + radius, 0, -.49f, .85f);
-    lc_box(s, 0, -.22f, 0, 22, .4f, 20, 0x253159);
-    // Concentric light strips mark the edge of the stage.
-    for (int k = 0; k < 48; k++) {
-        float a = LC_PI * k / 24, b = LC_PI * (k + 1) / 24;
-        float edge = radius + 1.15f;
-        lc_beam(s, edge * sinf(a), edge * cosf(a), edge * sinf(b), edge * cosf(b), .008f, .055f, .032f,
-                k % 4 ? 0x5084bb : 0x60d3cb);
-        if (k % 2) {
-            continue;
-        }
-        float h = 1.1f + .52f * cosf(a * 4 + r->time * 1.2f);
-        lc_box(s, 6 * sinf(a), h / 2, 6 * cosf(a), .24f, h, .24f, 0x554787);
-        lc_box(s, 6 * sinf(a), h, 6 * cosf(a), .3f, .085f, .3f, k % 4 ? 0xffbc5c : 0x61ffe0);
-    }
-    float size = fmaxf(1.15f, 1.39f * (radius - .30f));
-    lc_box(s, 0, .43f, 0, size, .85f, size, 0x17243e);
-    lc_box(s, 0, .88f, 0, size + .03f, .07f, size + .03f, 0xffcc5c);
-    float age = 1;
-    for (unsigned i = 0; i < r->count; i++) {
-        float a = 2 * LC_PI * i / r->count - 1.57f, x = radius * sinf(a), z = radius * cosf(a),
-              dt = r->time - c->player[i].press;
-        age = fminf(dt, age);
-        lc_actor(s, i, x, 0, z, a + LC_PI, dt < .4f ? "button_press" : "idle",
-                 dt < .4f ? dt : r->time);
-        if (dt < .4f) {
-            lc_face(s, i, "focused");
-        }
-        lc_box(s, x, .01f, z, .68f, .04f, .68f, r->color[i]);
-    }
-    lc_box(s, 0, age < .13f ? .91f : 1.01f, 0, size - .22f, .19f, size - .22f, 0xf24a54);
-    lc_heading(s, "%d   /   %d", c->hits, c->target);
-    lc_detail(s, "Your charges   %d / 5      +1 every %.1fs", c->player[0].charges, c->interval);
-    lc_meter(s, c->player[0].charges * .2f);
-}
+
+#include "stage.h"
+
 LC_GAME(.id = "quick_tap", .state_size = sizeof(Counter), .step = step, .draw = draw,
         .badge = "One-Tap Wonder", .description = "Win with your only accepted tap.")

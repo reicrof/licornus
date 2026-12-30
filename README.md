@@ -2,33 +2,49 @@
 
 A local party game and small C11 SDK for Fieldwork. One player can practice or compete with 1–11 bots. Choose **Customize** to name the player, equip a look and preview it in 3D. **Save** keeps the same appearance for future games and relaunches.
 
+In **Customize** and **Model Studio**, left-drag to orbit, right-drag to pan, scroll to zoom and press **F** to reset the view. Customize keeps the character centered horizontally while panning. Both cameras stay above the floor. Click a swatch to select a color or material. Press **P** in Customize to cycle optional game previews.
+
+[Customize](docs/customize.png) · [Color swatches](docs/colors.png)
+
+Under **Customize → Materials**, **Metal I** and **Metal II** control the two metal dyes. New profiles start with two shades of gold. Armor keeps its polished finish when you change the colors.
+
 ![All six outfits on both bodies](docs/outfits.png)
+
+[Compare the arena helmet, knight helm and facial hair on both head shapes](docs/headwear.png). The [Cap](docs/cap.png) uses Player color for the crown and Fabric I for the brim and star.
 
 ## Play
 
 In a release directory, start `app/licornus` on Linux or `app/licornus.exe` on Windows. Keep the adjacent assets, shaders, bundled games and licenses together. With the ZIP downloads, extract the application archive first. A Vulkan driver is required.
 
-* **Quick Play** lets you pick one game and the bot count. You can practice in How to Play, press Enter to start the countdown, then use Esc to pause. Use the pointer for menus. Enter or Skip advances through the replay.
+* **Quick Play** opens interactive practice when you pick a game. Change **Bot rivals** there to restart practice with the new roster. Press Enter or **Start round** to play. The first visit to each bundled game includes a skippable opening before countdown. Esc pauses the match. Enter or **Skip** advances through an opening or replay.
 * **Party Mode** starts with the selected pool and a random first game. Set a target from 1 to 25 wins and choose random without repeats, voting without repeats, or voting with repeats. Rematches are optional. The host draws one vote uniformly from the player and bot votes. It counts only played rounds when refilling the pool. Each winner gets one point. Draws leave the scores alone.
-* **Settings** contains eight animated themes, a reduced motion preference, two volume controls and eleven key bindings. **Achievements** retains the local player's first unlock per game. The score screen can show the same badge again for any player.
+* **Settings** contains eight GameJam themes, a reduced motion preference, two volume controls and eleven key bindings. **Achievements** retains the local player's first unlock per game. The score screen can show the same badge again for any player.
 * A session records a Play of the Game when a game nominates a moment. Party champions can replay the top three in-memory clips from that series. Returning Home clears the reel.
 
 | Game | Controls and objective |
 | --- | --- |
-| Quick Tap | Tap Space or click. Time your five replenishing charges to land the final press on the shared counter. |
-| Dawnstone Keep | Hold Space or the left mouse button to run. Release before red to keep your progress toward the gate. |
+| Quick Tap | Press Space or click the button. Your five charges refill one at a time. The last press at the target or the 60-second deadline wins. |
+| Dawnstone Keep | Use WASD or arrows to run and the mouse to turn. Space jumps or gets you back up. Click to push or use a held item. Right click or R also uses items. Pick up gold cubes to restock. P toggles the race status panel unless rebound. Left Shift starts a 1.5-second tackle with a 15-second cooldown. Freeze when watched or stay hidden behind tall cover. Jump golden waves and leave bomb circles. Reach the checkered line in 90 seconds. |
 | Ultimatron – Neon Rash | Automatic acceleration. A/D steer, W or left Shift boosts and Space lifts. Aim with the mouse or arrows, charge and release with LMB or F, recall with RMB or R, guard with S, C or middle mouse. After a wreck, Space cycles surviving riders. |
+
+The menus use GameJam’s menu artwork and hover and click recordings. Midas’ Touch has its own cursor, typefaces, metallic lighting and sound set. Reduced motion holds the lighting still and turns off decorative sparkles.
+
+In **Dawnstone Keep** practice you start with a green shell. Turn the camera to aim. Click to throw in that direction. The shell can bounce off walls. Blue shells track the leading eligible rival, bananas land behind you and the subwoofer sends out a shockwave.
+
+[Tackle wind](docs/tackle-wind.png) streams off the shoulders. Runners keep their momentum when they fall or lose a limb. The guard can hit any exposed arm, leg, head or torso. Cover matters even when only one arm sticks out. A headshot sends you back to the start. Other wounds bleed over time. Press Space to recover from a fall. Losing a leg forces a crawl and losing both arms prevents item use and shoves. Bombs can take several limbs in one blast. Detached limbs leave a [trail and landing pool](docs/dawnstone-blood.png) on the courtyard. A respawn restores the whole character.
+
+Dawnstone Keep uses the original GameJam guard recordings. Listen for three takes each of red and green light, feints, taunts and runner reactions. The **Effects** setting controls both voices and effects. During speech, the other game effects dip so you can hear the call.
 
 ### Install Neon Rash
 
-The app ships with the first two games. Extract the matching `neon_rash-<platform>.zip` into `app/installed`. The manifest must be at `app/installed/neon_rash/game.json`. A source build also leaves the ready-to-copy folder in `packages/neon_rash`.
+The app ships with the first two games and the [Studio Playground](#try-playground). Extract the matching `neon_rash-<platform>.zip` into `app/installed`. The manifest must be at `app/installed/neon_rash/game.json`. A source build also leaves the ready-to-copy folder in `packages/neon_rash`.
 
 ```sh
 cd build/linux-x64-release
 cp -a packages/neon_rash app/installed/
 ```
 
-Click **Refresh games** at Home. The arena appears in Quick Play and Party Mode, and its bike becomes a character preview. Return Home before removing or replacing the folder, then refresh again. Use only trusted packages. They execute native code inside the host process.
+Open **Quick Play** or **Party Mode** and click the two circular arrows in the upper right of the [game selector](docs/game-selector.png). Refresh keeps your current page and Party exclusions when those games are still available. The arena appears in Quick Play and Party Mode, and you can press **P** in Customize to see your rider on the bike. Return Home before removing or replacing the folder, then refresh again. Use only trusted packages. They execute native code inside the host process.
 
 ![The optional bike preview](docs/bike.png)
 
@@ -38,7 +54,7 @@ The host writes `profile.sav` through SDL's per-user preference directory for `l
 
 ## Model Studio
 
-At Home, select **Model Studio** or press **F6**. You can also start directly with `build/linux-x64-release/app/licornus --studio` or `licornus.exe --studio`. Press **Esc** or **F6** to return Home.
+At Home, select **Model Studio** or press **F6**. You can also start directly with `build/linux-x64-release/app/licornus --studio` or `licornus.exe --studio`. Click the top-left back arrow or press **F6** to return Home. **Esc** leaves the active tool first. Closing the window exits Licornus.
 
 ![Inspecting the knight's walk and timeline in Model Studio](docs/model-studio.png)
 
@@ -46,12 +62,40 @@ At Home, select **Model Studio** or press **F6**. You can also start directly wi
 
 | Action | Control |
 | --- | --- |
-| Orbit, pan vertically, zoom | Drag in the viewport, Shift + drag, scroll |
+| Orbit, pan, zoom | Left drag, right drag, scroll |
+| Choose a model or animation | Up and Down select a row. Left and Right focus the library and clip list. Tab switches lists. Home, End and Page Up/Down move through a long list. |
+| Front, side or top view | Click **Z**, **X** or **Y** on the viewport compass. |
 | Frame the model, toggle grid, show bones | F, G, B |
-| Play or pause, step through keys, toggle looping | Space, left or right arrow, L |
-| Inspect an exact pose | Drag on the timeline. Click the speed control to cycle between 0.25×, 0.5×, 1× and 2×. |
-| Drop the pose or reset it | R or **Ragdoll**. Scrubbing also returns to animation. |
-| Apply an impulse | I or **Impulse**. Repeat to push the live ragdoll again. |
+| Inspect physics | Toggle [**Colliders**](docs/colliders.png) beside **Bones**. Teal outlines track the attached body while you scrub or play. [Detached limbs](docs/colliders-loose.png) appear in amber. |
+| Play or pause, step through keys, toggle looping | Space, Shift + left or right arrow, L |
+| Inspect an exact pose | Click a diamond to select a key or drag the ruler to scrub freely. Click the speed control to cycle between 0.25×, 0.5×, 1× and 2×. |
+| Start a fall | Scrub to a pose, then press **R** or **Ragdoll**. Physics starts immediately at that pose. A playing animation carries its joint velocities into the fall. A paused or scrubbed pose starts at rest. Space pauses and resumes at the selected speed. |
+| Aim an impulse | Press **I** or **Impulse** to aim. Hover to identify a limb. Click the body to start physics at the displayed pose and push that point. A miss leaves playback unchanged. The amber marker follows the point of impact. Click again for another push. Esc exits targeting. |
+| Sever a limb | Open the dropdown beside **Impulse** and select **Laser**. Click an arm, leg or the head. A hand selects its arm and a foot selects its leg. You can cut again during the fall. The torso stays intact. |
+| Reset physics | **Reset pose** or **R** restores the release pose and clears any cuts and stains. Scrubbing or stepping returns to animation at the chosen time. |
+
+The blue marker shows the release pose. The amber track and elapsed time show the simulation. Physics can continue past the end of a short animation.
+
+[See the impulse marker on the knight’s arm](docs/impulse.png), [preview Laser](docs/laser.png) or [see an impulse on a detached part](docs/loose-impulse.png).
+
+Both tools work on the default Humanoid, equipped looks and saved models. Choosing a tool arms it. Physics starts on a hit. Press Esc to stop targeting. Studio, Playground and Dawnstone share the same physics. A cut removes the region’s colliders from the character. Arms and legs retain their own joints, and the head rolls freely. Choose **Impulse** and click a detached part to move it independently. A part leaves a pool where it contacts the floor. Resetting the pose or seeking clears the physics preview. The saved GLB stays intact.
+
+### Try Playground
+
+Choose **Playground** in the top toolbar. This opens a practice floor with your saved character. The first visit is solo. Use **Bots − / +** to set 0–11 moving targets. Changing the count restarts practice. **Reset** restores everyone, clears the floor and keeps the current count. There is no timer, scoring or party rotation.
+
+| Default control | Action |
+| --- | --- |
+| WASD or arrows | Run relative to the camera. Right-drag to orbit. |
+| **First person** | Right-drag to look. Strafe or backpedal while facing the aim direction. A fall temporarily switches to chase view. |
+| Left Shift | Tackle. The status bar shows when the next tackle is ready. |
+| F or left click | Shove a nearby character in front of you. |
+| R or **Ragdoll** | Drop into physics with your current momentum. |
+| Space | Jump, or stand up after a fall. |
+| **Laser**, then left click | Sever a limb or head on your character or a bot. Toggle Laser off to shove again. |
+| Esc or Back | Return to the selected model and timeline position in Studio. |
+
+[See the solo floor](docs/playground.png) · [Tackle a bot](docs/playground-tackle.png) · [Read the SDK guide](docs/authoring.md#shared-character-controller)
 
 ### Preview GameJam faces
 
@@ -61,9 +105,22 @@ Open **Faces** for a close-up of the 18 expressions on either body. Select a row
 
 Quick Tap and Neon Rash use **Focused** during a press or throw. A false move in Dawnstone Keep triggers **Hurt**. See [game integration](docs/authoring.md#facial-expressions) and [how to refresh the textures](docs/assets.md#gamejam2026-faces).
 
+### Place face and logo decals
+
+Press **D** to switch between **Animations** and **Decals**, or click the tabs in the right panel. From a raw model, this opens **My character**. Select **Face** or **Logo**. The arrows preview the 18 expressions or 12 player logos without changing your profile. The artwork follows the current clip, timeline, ragdoll and impulses.
+
+![Model Studio with the face decal inspector open](docs/decal-editor.png)
+
+- Hold Shift and right-click or right-drag on the posed head or outfit to place the decal. Studio follows the visible surface back to the original mesh and updates X, Y and depth position. Missing the surface leaves the position unchanged. Left-drag still orbits.
+- Drag a numeric value horizontally, use its **−** and **+** buttons or scroll over its row. Hold Shift when dragging a value for fine control. Adjust center, width, height, projection depth, rotation and opacity. A shallow volume keeps a logo off the back of a shirt.
+- **Reset** restores the selected layer's factory placement. **Save both** applies both placements to all outfits and games. Leaving Studio discards unsaved edits. Change the equipped logo, its size and dye in **Customize**.
+- Normal source builds update [assets/characters/decals.cfg](assets/characters/decals.cfg) in the repository. Review and commit that small text file, then rebuild to distribute it. Standalone apps update the copy under the app's assets. Set `LICORNUS_DECALS` to an absolute writable file path to work on a private copy.
+
+The config holds one shared face placement and one shared chest placement. A game can provide a separate local anchor for a prop, as Neon Rash does on its bike. See [player logos](docs/authoring.md#player-logos).
+
 ### Save a model with selected animations
 
-1. Choose an animation in the right panel. Its subtitle identifies a shared clip, game or embedded animation. Scroll the panel to browse more clips.
+1. Choose a clip under **Animations**. The **Source** column shows which game supplied it or whether it’s shared or embedded. Use the wheel or drag the scrollbar to browse more clips.
 2. Click **+** on a clip, or **Merge & save** for the selected one. Each successful save adds one animation to the same final GLB. A check mark identifies clips already embedded.
 3. Select **View final** to reopen the saved file and play its embedded clips. **View source** restores the independent clip list.
 
@@ -71,11 +128,13 @@ From a standard source build, the first save creates `exports/humanoid.glb` in t
 
 The host checks each clip against the actual rig and decodes the new GLB before replacing the export. If the file has changed since you opened it, reopen Studio to inspect it. To start a new collection, move the previous export aside first. Local exports stay out of application archives.
 
-Studio reads `assets/characters/*.glb`, `assets/animations/*.clip` and rigid part libraries in `assets/*.glb` from the host and available games. Source builds can also preview assets in sibling `packages` without installing a game. Reopen Studio after refreshing the catalog. With Neon Rash present the current set has 10 model entries, 73 wardrobe options and 17 clips.
+Studio reads `assets/characters/*.glb`, `assets/animations/*.clip` and rigid part libraries in `assets/*.glb` from the host and available games. Source builds can also preview assets in sibling `packages` without installing a game. Reopen Studio after refreshing the catalog. With Neon Rash present the current set has 19 model entries, 73 wardrobe options and 20 clips.
 
 ## Build from source
 
-Use Python 3.10+, Zig 0.16 and the current exported Fieldwork SDK. Runtime assets are included. The build discovers `games/*/game.json` in stable order and uses `zig cc`. The default SDK path is `../Fieldwork/zig-out/engine`. If it is ready, run the following from this repository.
+Games can choose [character abilities, movement and view](docs/authoring.md#shared-character-controller) independently. [Runtime 1](docs/authoring.md#native-runtime-compatibility) supplies shared behavior to installed games. A compatible host update reaches those games without recompiling their packages. Legacy SDK 1 modules keep their original compiled behavior until rebuilt with the new SDK.
+
+Use Python 3.10+, Zig 0.16 and the integrated Fieldwork SDK (engine plugin ABI 79, Licornus SDK 1). The host requires keyboard list navigation, skinned overlays, Unicode names, dynamic UI artwork, independent rotation tracks and picking on decoded models. Both libraries and shaders must come from the same SDK. Use `--sdk` or `FIELDWORK_SDK` for native builds. Cross-builds use `--sdk` or `FIELDWORK_WINDOWS_SDK` for the target and `--host-sdk` for validation. By default the builder uses `build/fw-integrated-linux/engine` and `build/fw-integrated-windows/engine`. Source discovery still uses `games/*/game.json`.
 
 ```sh
 python3 build.py
@@ -83,30 +142,33 @@ python3 build.py --release
 python3 tools/archives.py build/linux-x64-release
 ```
 
-For fresh offline SDKs, keep outputs and caches separate from the engine checkout. These commands assume sibling `Fieldwork` and `licornus` directories. The commands below export existing engine code and do not change the engine source.
+For fresh offline SDKs, set `FIELDWORK_TREE` to the absolute path of the separate `feature/licornus-integration` Fieldwork worktree (`../Fieldwork-licornus` locally). Run from the Licornus checkout.
 
 ```sh
+export FW_OUTPUT="$PWD/build"
 export ZIG_LOCAL_CACHE_DIR="$PWD/build/zig-local"
 export ZIG_GLOBAL_CACHE_DIR="$PWD/build/zig-global"
 mkdir -p build
-(cd ../Fieldwork && zig build -j4 -Dsample=false -Dnetwork=false -p ../licornus/build/fw-linux)
-(cd ../Fieldwork && zig build -j4 -Dsample=false -Dnetwork=false -Dtarget=x86_64-windows-gnu -p ../licornus/build/fw-windows)
-python3 build.py --release --sdk build/fw-linux/engine
-python3 build.py --release --windows --sdk build/fw-windows/engine --host-sdk build/fw-linux/engine
+(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -p "$FW_OUTPUT/fw-integrated-linux")
+(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dtarget=x86_64-windows-gnu -p "$FW_OUTPUT/fw-integrated-windows")
+python3 build.py --release --sdk build/fw-integrated-linux/engine
+python3 build.py --release --windows --sdk build/fw-integrated-windows/engine --host-sdk build/fw-integrated-linux/engine
 python3 tools/archives.py build/linux-x64-release
 python3 tools/archives.py build/windows-x64-release
 ```
 
 On native Windows use `py build.py --release --sdk PATH_TO_NATIVE_ENGINE`. Each build produces `app`, `sdk` and `packages` under `build/<platform>[-release]`. Archives include only the application, the SDK or one standalone game. The app ZIP always has an empty installed directory. A local rebuild preserves existing runtime installations. Custom `--out` paths are reserved for generated files.
 
+[Fieldwork integration and measurements](docs/fieldwork-integration.md) covers the engine snapshot, service boundaries and regression checks.
+
 ## Where things live
 
 | Layer | Owns |
 | --- | --- |
-| Fieldwork | Window, rendering, skin poses, audio, fixed ticks, worker physics and recording tracks |
-| Licornus | Discovery, guarded asset loading, wardrobe assembly, independent animation binding, input, themes, menus, profiles, practice, scorekeeping, achievements, ballots and highlight selection |
+| Fieldwork | Window, actions, UI interaction, rendering, skin poses, independent rotation sampling, surface picking, audio, fixed ticks, worker physics and recording tracks |
+| Licornus | Discovery, guarded asset loading, wardrobe assembly, character controls, limb physics, animation compatibility, action mapping, themes, menus, profiles, practice, scorekeeping, achievements, ballots and highlight selection |
 | Game | Manifest, rules, bot decisions, scene description, optional preview, local clips, effects and geometry |
 
 [Author a game](docs/authoring.md) · [Public header](include/licornus/game.h) · [Verification and limitations](docs/verification.md) · [Asset sources](docs/assets.md)
 
-See [Quick Tap](docs/quick-tap.png), [interactive practice](docs/practice.png), [Midas’ Touch results](docs/midas.png) and [all eight themes](docs/themes.png) in the offscreen captures.
+See [Home](docs/home.png), [Dawnstone Keep](docs/dawnstone-keep.png), [Quick Tap](docs/quick-tap.png), [the winner reveal](docs/winner.png), [interactive practice](docs/practice.png), [Midas’ Touch menu](docs/midas-home.png), [Midas’ Touch results](docs/midas.png), [shell targeting](docs/dawnstone-aim.png), [a guard hit](docs/dawnstone-impact.png) and [all eight themes](docs/themes.png) in the offscreen captures.

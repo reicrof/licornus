@@ -9,11 +9,12 @@ import subprocess
 import sys
 import tempfile
 
-from tools.package import FEATURES, assets, compile_game, copy_assets, read_manifest, validate
+from tools.package import assets, compile_game, copy_assets, read_manifest, validate
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_SDK = Path('../Fieldwork/zig-out/engine')
 NATIVE_WINDOWS = sys.platform == 'win32'
+LOCAL_SDK = ROOT/'build'/('fw-integrated-windows' if NATIVE_WINDOWS else 'fw-integrated-linux')/'engine'
+DEFAULT_SDK = Path(os.environ.get('FIELDWORK_SDK', LOCAL_SDK))
 COMMON = ['zig', 'cc', '-std=c11', '-Iinclude', '-Wall', '-Wextra', '-Wno-nullability-completeness']
 
 
@@ -31,7 +32,7 @@ def libs(sdk, windows):
 
 
 def compile_checker(compiler, sdk, windows, destination):
-    run(*compiler, '-I'+str(sdk/'include'), 'src/animation.c', 'src/face.c', 'tools/check.c',
+    run(*compiler, '-I'+str(sdk/'include'), 'src/animation.c', 'src/manifest.c', 'src/face.c', 'src/palette.c', 'src/decals.c', 'tools/check.c',
         *libs(sdk, windows), '-o', destination)
 
 
@@ -39,7 +40,7 @@ def shared_assets(app, check, strict):
     shared = Path('assets')
     rig = shared/'characters/humanoid.glb'
     shutil.copytree(shared, app/'assets', dirs_exist_ok=True)
-    for name in ['body0_0.part', 'body0_1.part', 'head0.part', 'head1.part', 'humanoid.glb']:
+    for name in ['body0_0.part', 'body0_1.part', 'head0.part', 'head1.part', 'humanoid.glb', 'logos.png', 'decals.cfg']:
         validate('licornus', rig.parent/name, check, rig, strict=strict)
     faces = rig.parent/'faces'
     for path in sorted(set(faces.glob('*.png')) | {faces/'normal.png', faces/'_stubble.png'}):
@@ -54,19 +55,20 @@ def shared_assets(app, check, strict):
 def games(tmp, args, compiler, check, windows):
     objects, declarations, entries = [], [], []
     ids = set()
+    studio = None
     for manifest in sorted(Path('games').glob('*/game.json')):
         folder = manifest.parent
-        m = read_manifest(folder)
+        m = read_manifest(folder, check)
         key = m['id']
         if key in ids:
             sys.exit(f'Duplicate game {key}')
         ids.add(key)
-        req = m['requires']
-        if m['manifestVersion'] != 1 or req['licornusApi'] != 1 or set(req['features']) - FEATURES:
-            if args.release:
-                sys.exit(f'Incompatible game {key}')
-            print(f'warning: incompatible game {key}', file=sys.stderr)
         dynamic = m['distribution'] == 'package' or key in args.external
+        is_studio = not dynamic and m.get('role') == 'studio'
+        if is_studio:
+            if studio is not None:
+                sys.exit(f'Only one Model Studio game can be bundled: {studio}, {key}')
+            studio = key
         dest = tmp / ('packages' if dynamic else 'app/bundled') / key
         dest.mkdir(parents=True)
         copy_assets(folder, dest, assets(folder, m, Path('assets'), check, args.release))
@@ -78,9 +80,9 @@ def games(tmp, args, compiler, check, windows):
         run(*compiler, '-DLC_ENTRY='+symbol, '-c', folder/'game.c', '-o', obj)
         objects.append(obj)
         declarations.append(f'extern const LcGame *{symbol}(const LcHost*);')
-        entries.append('{"'+key+'",'+symbol+'},')
-        (dest/'game.json').write_text(json.dumps(m, indent=2))
-    rows = declarations + ['static const Built built[]={'] + entries + ['{NULL,NULL}};']
+        entries.append('{"'+key+'",'+symbol+','+str(is_studio).lower()+'},')
+        (dest/'game.json').write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding='utf-8')
+    rows = declarations + ['static const Built built[]={'] + entries + ['{NULL,NULL,false}};']
     (tmp/'catalog.inc').write_text('\n'.join(rows))
     return objects
 
@@ -88,13 +90,20 @@ def games(tmp, args, compiler, check, windows):
 def main():
     os.chdir(ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--sdk', type=Path, default=DEFAULT_SDK)
+    parser.add_argument('--sdk', type=Path)
     parser.add_argument('--host-sdk', type=Path, help='Native SDK for cross-build validation')
     parser.add_argument('--release', action='store_true')
     parser.add_argument('--windows', action='store_true')
     parser.add_argument('--external', action='append', default=[], help='Package a bundled game separately')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
+    if args.sdk is None:
+        if args.windows and not NATIVE_WINDOWS:
+            args.sdk = Path(os.environ.get('FIELDWORK_WINDOWS_SDK', ROOT/'build/fw-integrated-windows/engine'))
+        else:
+            args.sdk = DEFAULT_SDK
+    if not (args.sdk/'include/fieldwork/overlays.h').is_file():
+        sys.exit('Use the integrated Fieldwork SDK with overlays and Unicode text (see README).')
     windows = args.windows or NATIVE_WINDOWS
     cross = windows and not NATIVE_WINDOWS
     host = args.host_sdk or (DEFAULT_SDK if cross else args.sdk)

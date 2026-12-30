@@ -1,12 +1,57 @@
 #include "../src/animation.h"
+#include "../src/manifest.h"
 #include "../src/face.h"
+#include "../src/decals.h"
 #include <fieldwork/parts.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "--contract")) {
+        printf("{\"runtime\":%u,\"runtimeBytes\":%zu,\"roundBytes\":%zu,\"sceneBytes\":%zu}\n",
+               (unsigned)LC_RUNTIME_VERSION, sizeof(LcRuntime), sizeof(LcRound), sizeof(LcScene));
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--runtime-version")) {
+        printf("%u\n", (unsigned)LC_RUNTIME_VERSION);
+        return 0;
+    }
     if (argc < 4) {
         return 2;
+    }
+    if (!strcmp(argv[2], "--audio")) {
+        return valid_audio(argv[1]) ? 0 : 1;
+    }
+    bool resolve = !strcmp(argv[2], "--resolve");
+    bool files = argc == 5 && !strcmp(argv[2], "--files");
+    if (files || resolve || !strcmp(argv[2], "--manifest")) {
+        Manifest m;
+        char error[240];
+        if (manifest_read(&m, argv[1], argv[3], !files && argc > 4 ? argv[4] : NULL, error, sizeof error)) {
+            if (files) {
+                for (unsigned k = 0; k < m.assets; k++) {
+                    Asset a = resolve_asset(m.ids[k], argv[4], k < m.required);
+                    printf("%c%s\t%c\t%s\n", a.required ? '+' : '?', m.ids[k], a.local ? 'L' : 'S', a.file);
+                }
+            } else if (resolve) {
+                for (unsigned k = 0; k < m.assets; k++) {
+                    printf("%c%s\n", k < m.required ? '+' : '?', m.ids[k]);
+                }
+            }
+            return 0;
+        }
+        fprintf(stderr, "%s: %s\n", argv[1], error);
+        return 1;
+    }
+    if (!strcmp(argv[2], "--decals")) {
+        Decals d;
+        return decals_read(&d, argv[1]) ? 0 : 1;
+    }
+    if (!strcmp(argv[2], "--logos") || !strcmp(argv[2], "--blood")) {
+        SDL_Surface *png = SDL_LoadPNG(argv[1]);
+        bool valid = png && png->w == 512 && png->h == (!strcmp(argv[2], "--blood") ? 512 : 384);
+        SDL_DestroySurface(png);
+        return valid ? 0 : 1;
     }
     if (!strcmp(argv[2], "--face")) {
         return face_valid(argv[1]) ? 0 : 1;
@@ -19,13 +64,23 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Missing or empty file %s\n", argv[1]);
         return 1;
     }
-    if (!strcmp(argv[2], "--props")) {
+    if (!strcmp(argv[2], "--props") || !strcmp(argv[2], "--parts")) {
         const fw_part_colliders_t *parts = NULL;
         unsigned count = 0;
         const char *error = fw_part_decode_colliders(bytes, n, scratch, &parts, &count);
         if (error || !count) {
             fprintf(stderr, "%s: invalid prop library %s (%s)\n", argv[3], argv[1],
                     error ? error : "empty");
+        }
+        if (!error && count && !strcmp(argv[2], "--parts")) {
+            for (unsigned i = 0; i < count; i++) {
+                const fw_part_colliders_t *p = parts + i;
+                if (strpbrk(p->name, "\n\t\r")) {
+                    return 1;
+                }
+                printf("%s\t%.9g %.9g %.9g %.9g %.9g %.9g\n", p->name, p->min.x, p->min.y, p->min.z,
+                       p->max.x, p->max.y, p->max.z);
+            }
         }
         free(bytes);
         fw_alloc_release(scratch);

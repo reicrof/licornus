@@ -1,0 +1,26 @@
+{
+  "manifestVersion": 1,
+  "id": "tag",
+  "version": "1.0.0",
+  "title": "Tag",
+  "instructions": "Spend the least time as It. The red ring marks the chaser. Shove or tackle another player to pass it on.",
+  "controls": "{boost}{left}{guard}{right} move    Mouse look    {primary} tag    {sprint} tackle",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 1,
+    "features": [
+      "humanoid.hands",
+      "character.move",
+      "character.shove",
+      "character.tackle"
+    ],
+    "assets": []
+  },
+  "input": {
+    "look": "free",
+    "primary": "throw",
+    "shift": "sprint"
+  }
+}

@@ -11,7 +11,9 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument('--sdk', type=Path, default=root.parent/'Fieldwork/zig-out/engine')
+sys.path.insert(0, str(root))
+from build import DEFAULT_SDK
+parser.add_argument('--sdk', type=Path, default=DEFAULT_SDK)
 sdk = parser.parse_args().sdk.resolve()
 env = dict(os.environ, FW_TEST_OFFSCREEN='1', SDL_AUDIO_DRIVER='dummy', PYTHONDONTWRITEBYTECODE='1')
 suffix = '.exe' if sys.platform == 'win32' else ''
@@ -37,8 +39,43 @@ with tempfile.TemporaryDirectory() as d:
     exe = app/('licornus'+suffix)
     tap = games/'quick_tap'
     shutil.copytree(root/'games/quick_tap', tap)
+    studio = games/'playground'
+    shutil.copytree(root/'games/playground', studio)
     run(*make, '--release')
     assert 'Catalog: 1 games' in run(exe, '--catalog')
+    assert (app/'bundled/playground/game.json').is_file()
+    assert not (app/'bundled/playground/assets').exists()
+    # Package the Studio role both ways, then exercise install and removal without restarting.
+    run(sys.executable,'product/sdk/package.py',studio,'--out','tools_out')
+    run(*make,'--release','--external','playground')
+    external = work/'product/packages/playground'
+    for folder in [external,work/'tools_out/playground']:
+        assert json.loads((folder/'game.json').read_text())['role']=='studio'
+        assert 'Installed and removed playground' in run(exe,'--refresh', LC_TEST_ID='playground',
+            LC_TEST_PACKAGE=str(folder), LC_TEST_STUDIO='1')
+        assert 'Catalog: 1 games' in run(exe,'--catalog')
+    place = app/'installed/playground'
+    external.rename(place)
+    assert 'Loaded studio playground' in run(exe,'--conformance')
+    assert 'Playground smoke passed' in run(exe,'--smoke', LC_PLAYGROUND='1',
+                                           LICORNUS_EXPORT_DIR=str(work/'studio_export'))
+    installed = place/'game.json'
+    original = installed.read_text()
+    fixed = json.loads(original)
+    fixed.update(studioTools=[],input=dict(look='off',primary='none'))
+    installed.write_text(json.dumps(fixed))
+    assert 'Fixed Studio tool passed' in run(exe,'--smoke',LC_PLAYGROUND='1',LC_FIXED_TOOL='1',
+                                              LICORNUS_EXPORT_DIR=str(work/'studio_export'))
+    installed.write_text(original)
+    duplicate=app/'installed/extra_tool'
+    shutil.copytree(place,duplicate)
+    meta=json.loads((place/'game.json').read_text())
+    (duplicate/'game.json').write_text(json.dumps(dict(meta,id='extra_tool')))
+    report=run(exe,'--catalog')
+    assert 'Catalog: 1 games' in report and 'Studio slot occupied' in report, report
+    shutil.rmtree(duplicate)
+    place.rename(external)
+    studio.rename(work/'uninstalled')
     profile = str(work/'player')
     run(exe, '--profile', LICORNUS_PROFILE=profile, LC_WRITE_PROFILE='1')
     baseline = run(exe, '--test', LICORNUS_PROFILE=profile)
@@ -48,6 +85,8 @@ with tempfile.TemporaryDirectory() as d:
     export.write_bytes(b'unpublished model')
     run(*make, '--release', '--external', 'quick_tap')
     assert export.read_bytes() == b'unpublished model'
+    assert not (app/'bundled/playground').exists()
+    print('PASS  Studio game installs separately from the catalog and removes with its folder', flush=True)
     assert 'Catalog: 0 games' in run(exe, '--catalog')
     package = work/'product/packages/quick_tap'
     run(exe, '--refresh', LC_TEST_ID='quick_tap', LC_TEST_PACKAGE=str(package))
@@ -55,6 +94,43 @@ with tempfile.TemporaryDirectory() as d:
     assert run(exe, '--test', LICORNUS_PROFILE=profile) == baseline
     (app/'installed/quick_tap').rename(package)
     print('PASS  Identical Quick Tap result as the only bundled and only installed game', flush=True)
+    walker = games/'walker'
+    walker.mkdir()
+    shutil.copy2(root/'tests/walker.c',walker/'game.c')
+    info=dict(id='walker',title='Walker',instructions='Walk',controls='{primary} pick',version='1',
+              manifestVersion=1,min=2,max=2,distribution='bundled',input=dict(primary='none'),
+              requires=dict(licornusApi=1,features=['character.controller','skin.hits'],assets=[]))
+    (walker/'game.json').write_text(json.dumps(info))
+    run(*make,'--release')
+    assert 'Practice skin hit passed' in run(exe,'--smoke',LC_SKIN_TEST='walker')
+    base=run(exe,'--test',LC_ONLY='walker')
+    run(*make,'--release','--external','walker')
+    target=app/'installed/walker'
+    (work/'product/packages/walker').rename(target)
+    assert run(exe,'--test',LC_ONLY='walker')==base
+    assert 'Practice skin hit passed' in run(exe,'--smoke',LC_SKIN_TEST='walker')
+    shutil.rmtree(walker)
+    shutil.rmtree(target)
+    print('PASS  Minimal walking game and single-tick picking, bundled and installed',flush=True)
+    for name in ('logos.png', 'decals.cfg'):
+        path = work/'assets/characters'/name
+        original = path.read_bytes()
+        path.write_bytes(b'invalid')
+        assert name in run(*make, '--release', reject=True)
+        assert 'warning:' in run(*make)
+        assert 'Finished quick_tap' in run(exe, '--test')
+        path.write_bytes(original)
+    print('PASS  Strict and tolerant decal asset validation', flush=True)
+    manifest = tap/'game.json'
+    original = manifest.read_text()
+    bad = json.loads(original)
+    bad['requires']['parts'].append('missing_cap')
+    manifest.write_text(json.dumps(bad))
+    assert 'missing required prop part missing_cap' in run(*make,'--release',reject=True)
+    assert 'warning:' in run(*make)
+    assert 'Finished quick_tap' in run(exe,'--test')
+    manifest.write_text(original)
+    print('PASS  Missing required prop node in a valid library, strict and tolerant builds',flush=True)
     clip = tap/'assets/animations/button_press.clip'
     clip.write_text(clip.read_text().replace('RightIndexProximal RightHand', 'RightIndexProximal LeftHand'))
     assert 'requires parent LeftHand' in run(*make, '--release', reject=True)
@@ -72,7 +148,7 @@ with tempfile.TemporaryDirectory() as d:
     print('PASS  Invalid and deleted clips, strict release, tolerant development, Dawnstone alone', flush=True)
     # Add an independent game using only its own folder, then compile it with only the exported SDK.
     other = games/'sample_game'
-    other.mkdir()
+    shutil.copytree(games/'dawnstone_keep', other)
     data = json.loads((games/'dawnstone_keep/game.json').read_text())
     data.update(id=other.name, title='Example')
     (other/'game.json').write_text(json.dumps(data))

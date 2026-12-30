@@ -1,5 +1,5 @@
 #pragma once
-// licornus game ABI. All values cross by pointer or as fixed-size C scalars.
+// Licornus game ABI. The runtime contract fixes the layouts of all shared value types.
 // A game owns only its zero-initialized state, never host resources.
 #include <stdint.h>
 #include <stdbool.h>
@@ -22,7 +22,8 @@ enum {
     AIM_LEFT = 128,
     AIM_RIGHT = 256,
     AIM_UP = 512,
-    AIM_DOWN = 1024
+    AIM_DOWN = 1024,
+    SPRINT = 2048
 };
 typedef struct {
     float x, y, z;
@@ -43,6 +44,55 @@ typedef struct {
     float yaw, scale, time;
     char clip[32];
 } LcActor;
+typedef enum { LC_SPARK, LC_FIRE, LC_SMOKE, LC_BLAST, LC_DUST, LC_BLOOD } LcEffect;
+typedef struct {
+    LcVec at;
+    unsigned kind, color, seed;
+} LcBurst;
+// Timed one-shots. Dialogue shares one voice, independent of simultaneous effects.
+typedef enum { LC_EFFECT, LC_VOICE, LC_ANNOUNCEMENT } LcCueKind;
+enum { LC_CUES = 6 };
+typedef struct {
+    char id[48];
+    unsigned kind;
+    float delay;
+} LcCue;
+typedef struct {
+    unsigned count;
+    LcCue cues[LC_CUES];
+} LcCues;
+// Semantic regions of the shared humanoid. The host resolves joints and wardrobe pieces.
+typedef enum { LC_LEFT_ARM, LC_RIGHT_ARM, LC_LEFT_LEG, LC_RIGHT_LEG, LC_HEAD, LC_REGION_COUNT } LcRegion;
+enum { LC_FRAGMENTS = 20 };
+typedef struct {
+    LcVec at;
+    float yaw, pitch;
+    unsigned player, region;
+} LcFragment;
+typedef struct {
+    unsigned regions;
+    LcVec velocity[LC_REGION_COUNT];
+} LcSeparation;
+// Ordered world stamps. Keep the ring in round state, then publish it with
+// the ground prop. A replay can begin after the original hit.
+enum { LC_MARKS = 128 };
+typedef enum { LC_BLOOD_POOL = 1, LC_BLOOD_SPRAY, LC_BLOOD_DROPS } LcMarkKind;
+typedef struct {
+    LcVec at;
+    float radius, rotation;
+    unsigned tick, kind;
+} LcMark;
+typedef struct {
+    unsigned sequence;
+    LcMark ring[LC_MARKS];
+} LcMarks;
+typedef enum { LC_ABILITY_NONE, LC_ABILITY_READY, LC_ABILITY_ACTIVE, LC_ABILITY_COOLDOWN } LcAbilityState;
+typedef struct {
+    bool valid;
+    unsigned player;
+    LcRegion region; // LC_REGION_COUNT for the torso
+    LcVec at, from, direction;
+} LcHit;
 // A copy of this presentation is all a replay needs. No asset pointers.
 typedef struct {
     LcVec eye;
@@ -59,6 +109,48 @@ typedef struct {
     float logoSize;
     // Tail extension preserves the original SDK 1 offsets used by existing packages.
     char face[LC_PLAYERS][32];
+    unsigned logoFirst, logoCount;
+    LcVec logoLocal;
+    float logoDepth;
+    // Zero-initialized options keep older games on the default perspective view.
+    float orthoHeight;
+    bool nameplates, blackStage;
+    unsigned charges, capacity;
+    float refill;
+    LcVec clickCenter;
+    float clickRadius;
+    float propHeight[128];
+    // Transient commands are recorded with the frame that originated them.
+    LcBurst bursts[32];
+    unsigned burstCount;
+    float introSeconds;
+    float ability;
+    unsigned abilityKey;
+    char abilityLabel[24];
+    float propTilt[128];
+    float propWeights[128][4];
+    LcVec fallVelocity[LC_PLAYERS];
+    unsigned falling;
+    LcCues audio;
+    float propRotation[128][4]; // XYZW. Zero leaves the existing yaw/tilt unchanged.
+    bool minimalHud;            // Let the player reveal the status panel on demand.
+    char itemLabel[32];
+    unsigned hidden[LC_PLAYERS], fragments;
+    LcFragment fragment[LC_FRAGMENTS];
+    float actorPitch[LC_PLAYERS], vitality;
+    char vitalityLabel[24];
+    bool bloodyCuts;
+    unsigned groundProp, markTick;
+    LcMarks marks;
+    // Append-only SDK extension. The host owns changing collider sets and poses.
+    LcSeparation separation[LC_PLAYERS];
+    unsigned windTrails, windTick;
+    bool floorMarks;
+    unsigned hiddenActors;
+    LcAbilityState abilityState;
+    unsigned itemAction;
+    bool itemUnavailable, customReticle;
+    float reticleX, reticleY;
 } LcScene;
 typedef struct {
     unsigned count, tick, seed, held, pressed, released;
@@ -69,7 +161,31 @@ typedef struct {
     int rank, hero;
     unsigned badges;
     char event[56], sound[48];
+    // A successful skin hit is delivered for one fixed tick.
+    struct {
+        bool hit;
+        unsigned player;
+        LcRegion region;
+        LcVec at, from;
+    } laser;
+    LcHit hit;
+    unsigned capabilities;
+    bool firstPerson;
+    bool fallRequested;
 } LcRound;
+// Human, bot or recorded input for one player on one fixed tick.
+typedef struct {
+    unsigned held, pressed, released;
+    float yaw, pitch;
+} LcInput;
+static inline LcInput lc_input(const LcRound *r) {
+    return (LcInput){r->held, r->pressed, r->released, r->aimX, r->aimY};
+}
+static inline bool lc_take_press(LcInput *input, unsigned actions) {
+    bool pressed = (input->pressed & actions) != 0;
+    input->pressed &= ~actions;
+    return pressed;
+}
 typedef struct {
     uint32_t api, size;
     const char *id, *badge, *description;
@@ -79,10 +195,13 @@ typedef struct {
     void (*draw)(const void *, const LcRound *, LcScene *);
     void (*preview)(const LcRound *, LcScene *);
 } LcGame;
+typedef struct LcRuntime LcRuntime;
 typedef struct {
     unsigned api, size;
     bool (*has)(const char *id, const char *type);
     unsigned sceneSize;
+    unsigned roundSize;
+    const LcRuntime *runtime;
 } LcHost;
 typedef const LcGame *(*LcEntry)(const LcHost *);
 #ifdef LC_PACKAGE
@@ -98,8 +217,7 @@ typedef const LcGame *(*LcEntry)(const LcHost *);
 #define LC_GAME(...)                                                                                       \
     LC_PUBLIC const LcGame *LC_ENTRY(const LcHost *h) {                                                    \
         static const LcGame def = {.api = LC_API, .size = sizeof(LcGame), __VA_ARGS__};                    \
-        return h && h->api == LC_API && h->size >= sizeof(*h) && h->sceneSize >= sizeof(LcScene) ? &def    \
-                                                                                                 : NULL;   \
+        return lc_connect(h) ? &def : NULL;                                                                \
     }
 static inline void lc_win(LcRound *r, int p) {
     if (r->winner == -1) {
@@ -118,11 +236,41 @@ static inline void lc_highlight(LcRound *r, int p, const char *name, int rank) {
         snprintf(r->event, sizeof r->event, "%s", name);
     }
 }
-static inline void lc_sound(LcRound *r, const char *id) { snprintf(r->sound, sizeof r->sound, "%s", id); }
-static inline unsigned lc_rand(LcRound *r, unsigned n) {
-    r->seed = 1664525 * r->seed + 1013904223;
-    return n ? (unsigned)(((uint64_t)r->seed * n) >> 32) : 0;
+// A single name remains the SDK 1 wire format for a single cue. Commas
+// cannot occur in manifest IDs. Never truncate an ID into a different cue.
+static inline bool lc_try_sound(LcRound *r, const char *id) {
+    if (!id || !*id || strchr(id, ',')) {
+        return false;
+    }
+    size_t n = strlen(r->sound), size = strlen(id);
+    if (n + (n != 0) + size >= sizeof r->sound) {
+        return false;
+    }
+    if (n) {
+        r->sound[n++] = ',';
+    }
+    memcpy(r->sound + n, id, size + 1);
+    return true;
 }
+static inline void lc_sound(LcRound *r, const char *id) { (void)lc_try_sound(r, id); }
+// Emit once on a fresh scene. Skipping a cinematic cancels its outstanding cues.
+static inline bool lc_cue(LcCues *out, const char *id, LcCueKind kind, float delay) {
+    if (!id || !*id || strlen(id) >= sizeof out->cues[0].id || out->count >= LC_CUES ||
+        !(delay >= 0 && delay <= 10) || (unsigned)kind > LC_ANNOUNCEMENT) {
+        return false;
+    }
+    LcCue *cue = &out->cues[out->count++];
+    cue->kind = kind;
+    cue->delay = delay;
+    memcpy(cue->id, id, strlen(id) + 1);
+    return true;
+}
+// Keep the SDK 1 sequence stable for bundled and separately installed games.
+static inline unsigned lc_draw(unsigned *seed, unsigned n) {
+    *seed = 1664525 * *seed + 1013904223;
+    return n ? (unsigned)(((uint64_t)*seed * n) >> 32) : 0;
+}
+static inline unsigned lc_rand(LcRound *r, unsigned n) { return lc_draw(&r->seed, n); }
 static inline float lc_clamp(float x, float lo, float hi) { return fmaxf(lo, fminf(hi, x)); }
 static inline void lc_camera(LcScene *s, float x, float y, float z, float yaw, float pitch, float fov) {
     s->eye = (LcVec){x, y, z};
@@ -147,6 +295,63 @@ static inline void lc_beam(LcScene *s, float ax, float az, float bx, float bz, f
         b->yaw = atan2f(dx, dz);
     }
 }
+static inline bool lc_mark(LcMarks *m, unsigned tick, LcMarkKind kind, LcVec at, float radius,
+                           float rotation) {
+    if (!(radius > 0) || !isfinite(radius) || !isfinite(rotation) || !isfinite(at.x) || !isfinite(at.y) ||
+        !isfinite(at.z) || kind < LC_BLOOD_POOL || kind > LC_BLOOD_DROPS ||
+        (m->sequence && tick < m->ring[(m->sequence - 1) % LC_MARKS].tick)) {
+        return false;
+    }
+    m->ring[m->sequence++ % LC_MARKS] = (LcMark){at, radius, rotation, tick, kind};
+    return true;
+}
+// Call immediately after successfully adding the stationary floor prop.
+static inline void lc_ground_marks(LcScene *s, unsigned tick, const LcMarks *m) {
+    s->groundProp = s->props;
+    s->markTick = tick;
+    if (m) {
+        s->marks = *m;
+    }
+}
+
+static inline void lc_burst(LcScene *s, LcEffect kind, float x, float y, float z, unsigned color,
+                            unsigned seed) {
+    if (s->burstCount < sizeof s->bursts / sizeof *s->bursts) {
+        s->bursts[s->burstCount++] = (LcBurst){{x, y, z}, kind, color, seed};
+    }
+}
+// step writes the presentation tick into game state. Live draw observes the next clock.
+// A zero-initialized stamp is inactive, including in the opening.
+static inline unsigned lc_event_tick(const LcRound *r) { return r->tick + 1; }
+static inline bool lc_event_now(const LcRound *r, unsigned stamp) {
+    return stamp && stamp == r->tick && r->time >= 0;
+}
+// Stream velocity-aligned particles past the shoulders of a running actor.
+static inline void lc_wind_trail(LcScene *s, unsigned player, unsigned tick) {
+    if (player < LC_PLAYERS) {
+        s->windTrails |= 1u << player;
+        s->windTick = tick;
+    }
+}
+static inline void lc_item(LcScene *s, const char *label, unsigned actions, bool ready) {
+    snprintf(s->itemLabel, sizeof s->itemLabel, "%s", label);
+    s->itemAction = actions;
+    s->itemUnavailable = !ready;
+}
+static inline void lc_reticle(LcScene *s, float x, float y) {
+    s->reticle = s->customReticle = true;
+    s->reticleX = lc_clamp(x, 0, 1);
+    s->reticleY = lc_clamp(y, 0, 1);
+}
+static inline void lc_vitality(LcScene *s, float fraction, const char *label) {
+    s->vitality = lc_clamp(fraction, 0, 1);
+    snprintf(s->vitalityLabel, sizeof s->vitalityLabel, "%s", label);
+}
+static inline void lc_ability(LcScene *s, unsigned key, float fraction, const char *label) {
+    s->abilityKey = key;
+    s->ability = lc_clamp(fraction, 0, 1);
+    snprintf(s->abilityLabel, sizeof s->abilityLabel, "%s", label);
+}
 static inline bool lc_prop(LcScene *s, const char *name, float x, float y, float z, float yaw, float scale,
                            unsigned color) {
     if (s->props >= 128 || !name || strlen(name) >= 32 || !(scale > 0)) {
@@ -156,6 +361,58 @@ static inline bool lc_prop(LcScene *s, const char *name, float x, float y, float
     *p = (LcProp){.at = {x, y, z}, .yaw = yaw, .scale = scale, .color = color};
     strcpy(p->name, name);
     return true;
+}
+// A rigid track stores equally spaced keys in model space. Placement and
+// facing apply to the whole model. Replays retain the sampled transforms only.
+typedef struct {
+    LcVec at;
+    float rotation[4];
+} LcPartKey;
+// Scale a prop around its vertical axis without stretching its height.
+static inline void lc_radial_prop(LcScene *s, const char *name, float y, float scale, unsigned color) {
+    if (lc_prop(s, name, 0, y, 0, 0, scale, color)) {
+        s->propHeight[s->props - 1] = 1;
+    }
+}
+static inline void lc_charges(LcScene *s, unsigned remaining, unsigned capacity, float fraction) {
+    s->capacity = capacity > 12 ? 12 : capacity;
+    s->charges = remaining;
+    s->refill = lc_clamp(fraction, 0, 1);
+}
+// Paint the player's mark on a group of co-located props, in their local
+// coordinates. The projector faces the rear (-Z) and replaces the chest mark.
+static inline void lc_prop_logo(LcScene *s, unsigned first, LcVec center, float size, float depth) {
+    if (!s || first >= s->props || !(size > 0 && depth > 0)) {
+        return;
+    }
+    s->logoFirst = first;
+    s->logoCount = s->props - first;
+    s->logoLocal = center;
+    s->logoSize = size;
+    s->logoDepth = depth;
+}
+static inline void lc_hide_region(LcScene *s, unsigned player, LcRegion part) {
+    if (player < LC_PLAYERS && (unsigned)part < LC_REGION_COUNT) {
+        s->hidden[player] |= 1u << part;
+    }
+}
+static inline bool lc_fragment(LcScene *s, unsigned player, LcRegion region, LcVec pivot, float yaw,
+                               float pitch) {
+    if (s->fragments >= LC_FRAGMENTS || player >= LC_PLAYERS || (unsigned)region >= LC_REGION_COUNT) {
+        return false;
+    }
+    s->fragment[s->fragments++] = (LcFragment){pivot, yaw, pitch, player, region};
+    return true;
+}
+#include "debris.h"
+
+// Keep issuing this each frame while down. Licornus inherits the actor's
+// motion. Add only the extra world-space kick (m/s) to apply on release.
+static inline void lc_fall(LcScene *s, unsigned player, LcVec velocity) {
+    if (player < LC_PLAYERS) {
+        s->falling |= 1u << player;
+        s->fallVelocity[player] = velocity;
+    }
 }
 static inline void lc_actor(LcScene *s, unsigned p, float x, float y, float z, float yaw, const char *clip,
                             float t) {
@@ -185,3 +442,8 @@ static inline void lc_detail(LcScene *s, const char *fmt, ...) {
     va_end(args);
 }
 static inline void lc_meter(LcScene *s, float f) { s->meter = lc_clamp(f, 0, 1); }
+
+#include "geometry.h"
+#include "character.h"
+#include "camera.h"
+#include "runtime.h"
