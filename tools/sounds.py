@@ -5,10 +5,10 @@ import subprocess
 import sys
 
 
-def convert(folder, project):
+def convert(folder, project, assets=None):
     spec = json.loads((folder / "sounds.json").read_text())
     source = project / "Assets/MiniGames" / spec["source"]
-    out = folder / "assets/audio"
+    out = (assets or folder / "assets") / "audio"
     out.mkdir(parents=True, exist_ok=True)
     gain = {"step": -13, "land": -7, "trip": -7, "cry": -8, "flame": -8, "beep": -7,
             "armed": -9, "door": -4, "wind": -5, "laser": -6, "press": -4}

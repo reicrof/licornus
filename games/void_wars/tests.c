@@ -27,39 +27,39 @@ static void equipment_tests(void) {
     g.t = 721;
     pickups(&g, &r);
     assert(p->weapon == 7 && p->weaponEnd == 1320 && p->shield == 0);
-    p->cash = 65;
-    assert(purchase(&g, &r, 0) && p->base == 40);
+    g.base[0].cash = 65;
+    assert(purchase(&g, &r, 0) && g.base[0].hp == 40);
     p->p = docks[1];
     assert(purchase(&g, &r, 0) && p->lasers == 3 && !purchase(&g, &r, 0));
-    q->home = (LcXZ){40, 0};
+    g.base[1].at = (LcXZ){40, 0};
     q->shield = 3;
     abilities(&g, &r, 0, (Order){.act = BEAM, .aim = {1, 0}});
     lasers(&g, &r, 0);
     lasers(&g, &r, 0);
-    assert(q->hp == 1 && q->base == 25 && p->damage == 10 && p->lasers == 2);
+    assert(q->hp == 1 && g.base[1].hp == 25 && p->damage == 10 && p->lasers == 2);
     abilities(&g, &r, 0, (Order){.act = HOME});
     assert(!p->beamEnd && p->weapon == 7 && p->lasers == 2);
-    p->cash = 15;
+    g.base[0].cash = 15;
     hurt(&g, &r, 0, 1, 5);
     assert(p->hp == 3);
     g.t += 30;
     hurt(&g, &r, 0, 1, 5);
     hurt(&g, &r, 0, 1, 5);
-    assert(!p->hp && p->cash == 5 && !p->weapon && !p->lasers);
+    assert(!p->hp && g.base[0].cash == 5 && !p->weapon && !p->lasers);
     g.t += 180;
     survival(&g, &r, 0);
     assert(p->hp == 3 && p->immune == g.t + 60);
     siege(&g, &r, 1, 0, 25);
     assert(q->comeback && q->weapon == 4 && g.coins >= 10);
-    q->cash = 40;
+    g.base[1].cash = 40;
     q->p = docks[0];
-    assert(purchase(&g, &r, 1) && q->base == 10);
+    assert(purchase(&g, &r, 1) && g.base[1].hp == 10);
     g.t += 299;
     survival(&g, &r, 1);
-    assert(q->base == 10);
+    assert(g.base[1].hp == 10);
     g.t++;
     survival(&g, &r, 1);
-    assert(q->base == 11);
+    assert(g.base[1].hp == 11);
     siege(&g, &r, 1, 0, 1);
     retaliate(&g, &r, 1);
     assert(g.bolts == 4 && g.bolt[3].turret);
@@ -163,7 +163,7 @@ int main(void) {
             assert(g.rocks <= ROCKS && g.coins <= COINS && g.drops <= DROPS && g.bolts <= BOLTS);
             for (int i = 0; i < n; i++) {
                 Pilot p = g.pilot[i];
-                assert(isfinite(p.p.x + p.p.z) && p.hp >= 0 && p.hp <= 3 && p.cash >= 0);
+                assert(isfinite(p.p.x + p.p.z) && p.hp >= 0 && p.hp <= 3 && g.base[i].cash >= 0);
             }
             if (r.tick % 41 == 0) {
                 LcScene s = {0};

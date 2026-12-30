@@ -38,6 +38,7 @@ static void pip(LcCanvas *c, LcXZ p, float size, unsigned rgb) {
 }
 static void radar(const Sector *g, const LcRound *r, LcCanvas *c) {
     const Pilot *me = g->pilot;
+    const Base *home = &g->base[side(g, 0)];
     float y = g->until > g->t ? 466 : 588;
     LcXZ center = {1150, y + 10};
     float zoom = 89 / g->radius;
@@ -76,11 +77,11 @@ static void radar(const Sector *g, const LcRound *r, LcCanvas *c) {
             pip(c, d, 3.5f, r->color[i]);
         }
     }
-    for (int i = 0; i < g->n; i++) {
-        const Pilot *p = g->pilot + i;
-        LcXZ d = advance(center, (LcXZ){p->home.x, -p->home.z}, zoom);
-        unsigned color = p->base ? r->color[i] : 0x5a6d7b;
-        if (!i && p->alarm > g->t) {
+    for (int i = 0; i < g->sides; i++) {
+        const Base *p = g->base + i;
+        LcXZ d = advance(center, (LcXZ){p->at.x, -p->at.z}, zoom);
+        unsigned color = p->hp ? r->color[p->owner] : 0x5a6d7b;
+        if (p == home && p->alarm > g->t) {
             pip(c, d, 12 + 4 * sinf(g->t * .18f), 0xd13338);
         }
         for (int k = -1; k <= 1; k += 2) {
@@ -88,15 +89,20 @@ static void radar(const Sector *g, const LcRound *r, LcCanvas *c) {
         }
         lc_panel(c, d.x - 2, d.z - 2, 4, 4, 0, 0x06121c, 255);
     }
-    lc_text(c, 933, y + 18, 106, 42, GOLD, "$%d", me->cash);
+    if (g->teamMode) {
+        lc_text(c, 833, y - 4, 198, 46, 0xffb515, "T%d · $%d", side(g, 0) + 1, home->cash);
+        lc_text(c, 833, y + 50, 203, 13, 0xffffff, "TEAM BASE · %d/%d HP", home->hp, home->maximum);
+    } else {
+        lc_text(c, 933, y + 18, 106, 42, GOLD, "$%d", home->cash);
+    }
     if (me->lasers) {
         lc_text(c, 930, y + 72, 105, 13, GOLD, "LASER   x%d", me->lasers);
     }
     if (me->charges) {
         lc_text(c, 930, y + 90, 105, 13, VIOLET, "BOMB   x1");
     }
-    if (me->base) {
-        LcXZ a = {881, y + 65}, n = lc_direction(lc_sub(me->home, me->p));
+    if (home->hp) {
+        LcXZ a = {g->teamMode ? 784 : 881, y + 65}, n = lc_direction(lc_sub(home->at, me->p));
         n.z = -n.z;
         if (squared(n) < .01f) {
             n = (LcXZ){0, -1};
@@ -109,13 +115,14 @@ static void radar(const Sector *g, const LcRound *r, LcCanvas *c) {
             lc_line(c, tip.x, tip.z, b.x, b.z, 5, color, 255);
         }
         if (g->t < me->warpAt) {
-            lc_text(c, 876, y + 86, 36, 15, ICE, "%d", (me->warpAt - g->t + 59) / 60);
+            lc_text(c, a.x - 5, y + 86, 36, 15, ICE, "%d", (me->warpAt - g->t + 59) / 60);
         }
     }
 }
 static void status(View v, const Sector *g, const LcRound *r, LcCanvas *c) {
     const Pilot *me = g->pilot;
-    if (me->alarm > g->t) {
+    const Base *home = &g->base[side(g, 0)];
+    if (home->alarm > g->t) {
         for (int j = 0; j < 6; j++) {
             int alpha = (6 - j) * (10 + 6 * sinf(g->t * .18f));
             int b = j * 6;
@@ -127,7 +134,14 @@ static void status(View v, const Sector *g, const LcRound *r, LcCanvas *c) {
     }
     int left = (END - g->t + 59) / 60;
     if (!r->practice) {
-        lc_text(c, 608, 15, 112, 24, g->surge ? VIOLET : ICE, "%d:%02d", left / 60, left % 60);
+        if (g->teamMode) {
+            lc_panel(c, 991, 19, 122, 88, 0, 0x37719b, 255);
+            lc_panel(c, 992, 20, 120, 86, 0, 0x020610, 255);
+            lc_center(c, 992, 30, 120, 30, 0xffffff, "%02d:%02d", left / 60, left % 60);
+            lc_center(c, 992, 78, 120, 9, ICE, "ROUND REMAINING");
+        } else {
+            lc_text(c, 608, 15, 112, 24, g->surge ? VIOLET : ICE, "%d:%02d", left / 60, left % 60);
+        }
     }
     if (g->warnings) {
         lc_text(c, 550, 51, 215, 17, GOLD, "GOLD RUSH IN %d", (g->arrive - g->t + 59) / 60);
@@ -164,7 +178,7 @@ static void status(View v, const Sector *g, const LcRound *r, LcCanvas *c) {
             if (me->hp && j == station(me->p)) {
                 lc_panel(c, q.x - 148, q.z - 119, 296, 68, 7, 0x081522, 239);
                 lc_text(c, q.x - 129, q.z - 112, 258, 18, col, "%s   $%d",
-                        !j       ? (me->base ? "BASE +10 HP" : "REBUILD BASE")
+                        !j       ? (home->hp ? "BASE +10 HP" : "REBUILD BASE")
                         : j == 1 ? "HEAVY LASER x3"
                                  : "GRAVITY BOMB",
                         prices[j]);
@@ -181,7 +195,7 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     const Sector *g = data;
     lc_camera(s, 0, 6, 0, 0, -LC_PI * .5f, .8f);
     s->boardView = s->blackStage = s->minimalHud = true;
-    lc_heading(s, "VoidWars");
+    lc_heading(s, g->teamMode ? "VoidWars Teams" : "VoidWars");
     View v = {&s->plot, g->camera, 360 / halfView};
     float shake = fmaxf((g->shake - g->t) * .3f / 27, (g->pilot->hurt - g->t) * .14f / 12);
     if (shake > 0) {
@@ -190,8 +204,8 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     starfield(v);
     ring(v, (LcXZ){0}, g->radius, 184, .075f, 0x4998cc, 170);
     stations(v, g);
-    for (int i = 0; i < g->n; i++) {
-        base(v, g->pilot + i, g->t, r->color[i]);
+    for (int i = 0; i < g->sides; i++) {
+        base(v, g->base + i, g->t, r->color[g->base[i].owner]);
     }
     for (int i = 0; i < g->n; i++) {
         ship(v, g->pilot + i, g->t, r->color[i]);
@@ -212,8 +226,16 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
             continue;
         }
         LcXZ q = screen(v, p->p);
-        float dy =
-            p->base && lc_dist(p->home, p->p) < 3.1f ? fmaxf(29, screen(v, p->home).z - q.z + 51) : 29;
+        const Base *b = &g->base[side(g, i)];
+        float dy = b->hp && lc_dist(b->at, p->p) < 3.1f ? fmaxf(29, screen(v, b->at).z - q.z + 51) : 29;
+        if (g->teamMode) {
+            for (int j = 0; j < i; j++) {
+                if (g->pilot[j].hp && lc_dist(p->p, g->pilot[j].p) < 1.6f) {
+                    dy += 17;
+                }
+            }
+            lc_text(&s->canvas, q.x - 60, q.z + dy, 36, 13.5f, r->color[i], "T%d ·", side(g, i) + 1);
+        }
         lc_name(&s->canvas, q.x - 23, q.z + dy, 94, 13.5f, r->color[i], i);
     }
     if (r->pointer.inside && !on_hud(g, r->pointer)) {

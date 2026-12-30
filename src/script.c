@@ -1075,7 +1075,7 @@ static bool effects_ready(App *a) {
         return false;
     }
     for (int k = 0; k < i->effectCount; k++) {
-        if (!a->effects[k]) {
+        if (!a->effects[k] || a->audioAssets[k].state != LC_LOAD_READY) {
             return false;
         }
     }
@@ -1591,10 +1591,13 @@ static void review_game(fw_game_t *g, const char *id) {
         Item *item = a->items + k;
         a->bots = lc_clamp(getenv("LC_BOTS") ? atoi(getenv("LC_BOTS")) : 5, item->min - 1, item->max - 1);
         start(g, k);
-        if (a->screen != HOW || (getenv("LC_REVIEW_AUDIO") && !effects_ready(a))) {
-            return fail(g, "review activation or audio");
+        if (a->screen != HOW) {
+            return fail(g, "review activation");
         }
     } else if (a->screen == HOW) {
+        if (getenv("LC_REVIEW_AUDIO") && !effects_ready(a)) {
+            return fail(g, "review audio");
+        }
         if (getenv("LC_REVIEW_PRACTICE")) {
             if (a->clock > 5) {
                 fw_game_exit(g, 0);
@@ -2593,6 +2596,22 @@ void script_step(fw_game_t *g) {
     if (a->scripted) {
         if (getenv("LC_REWIND_TEST")) {
             return;
+        }
+        // Wait for the same readiness gate as Start. Scenarios that inspect
+        // optional cues must additionally wait for the last effect to decode.
+        if (a->screen == HOW && current(a) && !in_playground(a)) {
+            static unsigned waiting;
+            bool effects = getenv("LC_FLOW") || getenv("LC_WIND") || getenv("LC_REVIEW_AUDIO");
+            if (a->prep.context.resources == LC_LOAD_PENDING || a->prep.loading.state == LC_LOAD_PENDING ||
+                (effects && a->localAudio && a->audioLoadIndex < current(a)->effectCount &&
+                 !a->audioLoadFailed)) {
+                if (++waiting > 900) {
+                    return fail(g, "preparation readiness timeout");
+                }
+                --a->clock;
+                return;
+            }
+            waiting = 0;
         }
         inspect(g);
         return;

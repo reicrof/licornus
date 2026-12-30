@@ -24,9 +24,28 @@ In a release directory, start `app/licornus` on Linux or `app/licornus.exe` on W
 * **Settings** contains eight GameJam themes, a reduced motion preference, two volume controls and eleven key bindings. **Achievements** retains the local player's first unlock per game. The score screen can show the same badge again for any player.
 * A session records a Play of the Game when a game nominates a moment. Party champions can replay the top three in-memory clips from that series. Returning Home clears the reel.
 
+[GameJam port notes](docs/gamejam-ports.md) cover each game's source, tuning, differences from Unity, validation and asset import commands. Choose a game in Quick Play to see its controls and change the number of bots. *A Date With Her* retains the original mature illustrations. Keep this build private until the source media are cleared for distribution.
+
 | Game | Controls and objective |
 | --- | --- |
 | Quick Tap | Press Space or click the button. Your five charges refill one at a time. The last press at the target or the 60-second deadline wins. |
+| Ball Race | Roll with WASD or arrows. Brake by letting go. Reach the green center before your ball breaks. |
+| A Date With Her | Click or press 1–4 to answer. At 100 points, swim with WASD and boost with Space. |
+| Beer Miles | E drinks, W runs and Shift walks. Finish the beer and run 500 m. |
+| PachiPachi | Pick with A/D and send with Space or Enter. Neighbors react away from the receiver, then toward them. |
+| DoubleDBounce | A/D steers, Space jumps. Collect hearts and stay on the springs. Steer rescue bubbles with WASD. |
+| Lord of the Forest | WASD moves, mouse turns and Space flies. Click to peck or eat. Charge a slam in the air. |
+| Ultimatron – Disc Arena | WASD moves, Shift sprints, Space double jumps and Q/E flips. Hold left to charge, release to throw, right to recall, middle or Ctrl to shield. |
+| VoidWars | WASD thrusts. Left fires, Space deflects, T teleports and E buys upgrades. Right fires the laser and Q drops a gravity bomb. |
+| VoidWars Teams | Set the number of teams and friendly fire before the round. Protect a shared base and spend team gold with the same controls as VoidWars. |
+| Outrace the Sun | Steer with A/D, brake with S. Aim and release left to use a weapon. Right uses the hook. |
+| Nerf War | Move with WASD, aim with the mouse and click to fire. Recover darts and collect special weapons at gold beacons. |
+| Mushroom Siege | Race to the flag with A/D, Space and Shift. Defenders deploy enemies, steer with WASD, click to use abilities and leave with Q. |
+| Roulette | Pick a card and drag it to the center. Space pulls the trigger. P banks points after a safe click. |
+| Frontline Arcade | Move with WASD, aim with the mouse and hold left to fire. F stabs, R reloads, Space rolls and G throws a grenade. |
+| Tank Rumble | Choose a tank with 1–3. Drive with WASD, aim with the mouse, fire with left and use a power-up with right. |
+| Midas Touch | WASD moves. Hold E as Midas to turn objects gold. As a worker, press E to grab or drop treasure. |
+| This is not a rip off (HotRope) | Tap Space or click to jump the rope. Release between jumps. R restarts practice. |
 | Dawnstone Keep | Use WASD or arrows to run and the mouse to turn. Space jumps or gets you back up. Click to push or use a held item. Right click or R also uses items. Pick up gold cubes to restock. P toggles the race status panel unless rebound. Left Shift starts a 1.5-second tackle with a 15-second cooldown. Freeze when watched or stay hidden behind tall cover. Jump golden waves and leave bomb circles. Reach the checkered line in 90 seconds. |
 | Ultimatron – Neon Rash | Automatic acceleration. A/D steer, W or left Shift boosts and Space lifts. Aim with the mouse or arrows, charge and release with LMB or F, recall with RMB or R, guard with S, C or middle mouse. After a wreck, Space cycles surviving riders. |
 
@@ -40,7 +59,7 @@ Dawnstone Keep uses the original GameJam guard recordings. Listen for three take
 
 ### Install Neon Rash
 
-The app ships with Quick Tap, Dawnstone Keep, Tag and the [Studio Playground](#try-playground). Extract the matching `neon_rash-<platform>.zip` into `app/installed`. The manifest must be at `app/installed/neon_rash/game.json`. A source build also leaves the ready-to-copy folder in `packages/neon_rash`.
+The app includes the bundled games and [Studio Playground](#try-playground). Neon Rash installs separately. Extract the matching `neon_rash-<platform>.zip` into `app/installed`. The manifest must be at `app/installed/neon_rash/game.json`. A source build also leaves the ready-to-copy folder in `packages/neon_rash`.
 
 ```sh
 cd build/linux-x64-release

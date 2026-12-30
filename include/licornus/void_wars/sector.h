@@ -11,14 +11,17 @@ static const float halfView = 21.25f, gravity = 21.6f;
 static const char *powers[] = {"TRIPLE SHOT", "RICOCHET", "EXPLOSIVE", "RAPID FIRE", "SHIELD"};
 static const unsigned hue[] = {0xff77ce, MINT, 0xff8231, 0xf746ff, 0x498aff};
 typedef struct {
-    LcXZ p, v, aim, thrust, home, wave, beam, bomb;
-    int hp, base, shield, cash, damage, frags, bases, weapon, lasers, charges;
-    int fireAt, rebirth, immune, bump, heal, target, shots, defense, warpAt, waveAt, waveEnd, beamAt,
-        beamEnd, bombEnd;
-    int rapidEnd, shieldEnd, weaponEnd, boostEnd, alarm, hurt, baseHit, eliminated;
+    LcXZ p, v, aim, thrust, wave, beam, bomb;
+    int hp, shield, damage, frags, bases, weapon, lasers, charges;
+    int fireAt, rebirth, immune, bump, warpAt, waveAt, waveEnd, beamAt, beamEnd, bombEnd;
+    int rapidEnd, shieldEnd, weaponEnd, boostEnd, hurt, eliminated;
     bool comeback;
     unsigned shipsHit, basesHit;
 } Pilot;
+typedef struct {
+    LcXZ at;
+    int owner, hp, maximum, cash, heal, target, shots, defense, alarm, hit;
+} Base;
 typedef struct {
     LcXZ p, v;
     float angle;
@@ -53,6 +56,12 @@ typedef struct {
 } Order;
 typedef struct {
     Pilot pilot[LC_PLAYERS];
+    // Seat and team indices are the same in a free-for-all. Only one copy
+    // of a team's resources and defense timers exists, even after a death.
+    LcTeams teams;
+    int sides;
+    bool teamMode, friendly;
+    Base base[LC_PLAYERS];
     Rock rock[ROCKS];
     Coin coin[COINS];
     Bolt bolt[BOLTS];
@@ -65,6 +74,11 @@ typedef struct {
     int face, voice, quip, until, alarmAt, attackAt, baseAt, tauntAt, notice, reason;
     bool surge;
 } Sector;
+static int side(const Sector *g, int i) { return (int)g->teams.side[i]; }
+static bool enemies(const Sector *g, int a, int b) { return a >= 0 && side(g, a) != side(g, b); }
+static bool can_hit(const Sector *g, int a, int b) {
+    return a < 0 || a == b || g->friendly || enemies(g, a, b);
+}
 static LcXZ unit(float a) { return (LcXZ){cosf(a), sinf(a)}; }
 static LcXZ advance(LcXZ p, LcXZ v, float dt) { return lc_add(p, lc_mul(v, dt)); }
 static float squared(LcXZ p) { return lc_dot(p, p); }
@@ -152,7 +166,8 @@ static void scatter(Sector *g, LcXZ p, int count, int exclude) {
 }
 static void hurt(Sector *g, LcRound *r, int i, int owner, int damage) {
     Pilot *p = g->pilot + i;
-    if (!p->hp || g->t < p->immune) {
+    Base *home = &g->base[side(g, i)];
+    if (!p->hp || g->t < p->immune || !can_hit(g, owner, i)) {
         return;
     }
     int lost = p->shield < damage ? p->shield : damage;
@@ -166,7 +181,7 @@ static void hurt(Sector *g, LcRound *r, int i, int owner, int damage) {
     }
     p->hp -= damage;
     p->hurt = g->t + 12;
-    if (owner >= 0 && owner != i) {
+    if (enemies(g, owner, i)) {
         g->pilot[owner].damage += damage + lost;
     }
     burst(g, p->p, p->hp ? 1 : 3, r->color[i]);
@@ -177,83 +192,106 @@ static void hurt(Sector *g, LcRound *r, int i, int owner, int damage) {
         }
         return;
     }
-    if (owner >= 0 && owner != i) {
+    if (enemies(g, owner, i)) {
         Pilot *q = g->pilot + owner;
         q->frags++;
-        lc_highlight(r, owner, p->base ? "Ship destroyed" : "Final elimination", p->base ? 55 : 96);
+        lc_highlight(r, owner, home->hp ? "Ship destroyed" : "Final elimination", home->hp ? 55 : 96);
         if (!owner) {
-            radio_call(g, r, p->base ? owner : i, p->base ? TAUNT : OUT);
+            radio_call(g, r, home->hp ? owner : i, home->hp ? TAUNT : OUT);
         }
     }
     if (!i) {
-        radio_call(g, r, owner >= 1 ? owner : 0, owner >= 1 ? KILLER : LOST);
+        bool killed = enemies(g, owner, i);
+        radio_call(g, r, killed ? owner : 0, killed ? KILLER : LOST);
     }
-    p->cash = p->cash >= 10 ? p->cash - 10 : 0;
+    home->cash = home->cash >= 10 ? home->cash - 10 : 0;
     p->lasers = p->charges = p->beamAt = p->beamEnd = p->waveEnd = p->shield = p->weapon = p->rapidEnd =
         p->shieldEnd = p->boostEnd = p->weaponEnd = 0;
-    p->rebirth = p->base ? g->t + 180 : 0;
+    p->rebirth = home->hp ? g->t + 180 : 0;
+    // Gravity fires before shop orders. Lock a final death even if a surviving
+    // wingmate buys a new base during this same tick.
+    if (!home->hp) {
+        p->eliminated = g->t;
+    }
     p->v = p->thrust = (LcXZ){0};
 }
-static void siege(Sector *g, LcRound *r, int i, int owner, int damage) {
-    Pilot *p = g->pilot + i, *q = g->pilot + owner;
-    if (!p->base) {
+static void siege(Sector *g, LcRound *r, int team, int owner, int damage) {
+    Base *home = &g->base[team];
+    bool enemy = side(g, owner) != team;
+    if (!home->hp || (!enemy && !g->friendly)) {
         return;
     }
-    if (damage > p->base) {
-        damage = p->base;
+    Pilot *q = g->pilot + owner;
+    if (damage > home->hp) {
+        damage = home->hp;
     }
-    p->base -= damage;
-    p->target = owner;
-    p->heal = g->t + 300;
-    p->alarm = g->t + 150;
-    p->baseHit = g->t + 10;
-    q->damage += damage;
-    if (!i && p->base) {
+    home->hp -= damage;
+    home->target = owner;
+    home->heal = g->t + 300;
+    home->alarm = g->t + 150;
+    home->hit = g->t + 10;
+    if (enemy) {
+        q->damage += damage;
+    }
+    bool ours = team == side(g, 0);
+    if (ours && home->hp) {
         if (g->alarmAt <= g->t) {
             lc_sound(r, "alarm");
             g->alarmAt = g->t + 180;
         }
-        radio_call(g, r, i, p->base < 15 ? CRITICAL : ALERT);
+        radio_call(g, r, 0, home->hp * 2 < home->maximum ? CRITICAL : ALERT);
     }
-    if (p->base) {
+    if (home->hp) {
         return;
     }
-    q->bases++;
-    p->rebirth = 0;
-    scatter(g, p->home, 10 + lc_rand(r, 6), i);
-    burst(g, p->home, 5, r->color[i]);
+    scatter(g, home->at, 10 + lc_rand(r, 6), home->owner);
+    burst(g, home->at, 5, r->color[home->owner]);
     g->shake = g->t + 27;
     lc_sound(r, "boom");
-    lc_highlight(r, owner, "Base demolished", 90 + q->bases * 2);
-    if (!owner) {
-        radio_call(g, r, owner, TAUNT);
+    if (enemy) {
+        q->bases++;
+        lc_highlight(r, owner, "Base demolished", 90 + q->bases * 2);
+        if (!owner) {
+            radio_call(g, r, owner, TAUNT);
+        }
     }
-    if (!i) {
-        radio_call(g, r, i, LAST);
+    if (ours) {
+        radio_call(g, r, 0, LAST);
     }
-    if (p->hp && !p->comeback) {
-        p->comeback = true;
-        p->boostEnd = g->t + 480;
-        p->weapon |= EXPLOSIVE;
-        if (p->weaponEnd < p->boostEnd) {
-            p->weaponEnd = p->boostEnd;
+    for (int i = 0; i < g->n; ++i) {
+        if (side(g, i) != team) {
+            continue;
+        }
+        Pilot *p = g->pilot + i;
+        p->rebirth = 0;
+        if (!p->hp && !p->eliminated) {
+            p->eliminated = g->t;
+        }
+        if (p->hp && !p->comeback) {
+            p->comeback = true;
+            p->boostEnd = g->t + 480;
+            p->weapon |= EXPLOSIVE;
+            if (p->weaponEnd < p->boostEnd) {
+                p->weaponEnd = p->boostEnd;
+            }
         }
     }
 }
 static bool purchase(Sector *g, LcRound *r, int i) {
     Pilot *p = g->pilot + i;
+    Base *home = &g->base[side(g, i)];
     int k = station(p->p);
-    if (k < 0 || !p->hp || p->cash < prices[k] || (k == 1 && p->lasers) || (k == 2 && p->charges)) {
+    if (k < 0 || !p->hp || home->cash < prices[k] || (k == 1 && p->lasers) || (k == 2 && p->charges)) {
         return false;
     }
-    p->cash -= prices[k];
+    home->cash -= prices[k];
     if (k == 0) {
-        if (!p->base) {
-            p->target = -1;
-            p->shots = p->defense = 0;
+        if (!home->hp) {
+            home->target = -1;
+            home->shots = home->defense = 0;
         }
-        p->base += 10;
-        p->heal = g->t + 300;
+        home->hp += 10;
+        home->heal = g->t + 300;
     } else if (k == 1) {
         p->lasers = 3;
     } else {
@@ -269,7 +307,7 @@ static int collector(const Sector *g, LcXZ p, int skip) {
     int best = -1;
     float d = 2.1f;
     for (int i = 0; i < g->n; i++) {
-        if (i != skip && g->pilot[i].hp) {
+        if ((skip < 0 || enemies(g, skip, i)) && g->pilot[i].hp) {
             float dist = lc_dist(p, g->pilot[i].p);
             if (dist < d || (best < 0 && dist <= d)) {
                 d = dist;
@@ -286,7 +324,7 @@ static void collect(Sector *g, LcRound *r) {
         c->v = lc_mul(c->v, expf(-2 * r->dt));
         int i = g->t < c->ready ? -1 : collector(g, c->p, c->exclude);
         if (i >= 0) {
-            g->pilot[i].cash++;
+            g->base[side(g, i)].cash++;
             if (!i) {
                 hear(g, r, c->p, "coin");
             }

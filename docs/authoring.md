@@ -611,3 +611,9 @@ The scene owns these effects for the current frame. Opt in via manifest features
 - `scene.bloom` enables `lc_bloom(scene, strength, threshold)`. The host restores its normal HDR settings when leaving the scene.
 - `scene.particles` enables `lc_emit` with a seed, lifetime in seconds and a velocity vector. It shares the frame's 32 burst slots. Use `lc_burst` for the standard presets.
 - `lc_project` supports both perspective and orthographic 16:9 views. Place the camera before projecting labels.
+
+### Related games with a shared media collection
+
+Declare a top-level `"mediaCollection": "fleet"` and require the feature `media.collections`. Use `bankImage.portrait` for `assets/collections/fleet/images/portrait.png` on the host and `bankSound.launch` for `assets/collections/fleet/audio/launch.wav`. Call `lc_image` or `lc_sound` with the short names. Local images, normal sound overrides and implicit character cues keep their existing lookup rules. Don't declare the same short image or cue name twice. Put optional tracks in the collection's audio directory as `music.ogg` or `music1.ogg` through `music8.ogg`. A local file takes priority for that slot.
+
+Both build paths validate the same declarations and preserve image indices in the game's generated atlas. The SDK packager expects the host to supply the collection. Required media missing on a target host disables only the affected game. Use optionalAssets for effects that can be silent. Keep each variant's registration, rules specific to that mode, cover and instructions in its own game folder. The two VoidWars entries define `LC_WITH_VOID_WARS` before including `<licornus/game.h>` to reuse the optional sector module. Neither entry needs its sibling folder. The module compiles into each game, so changes specific to the sector require repackaging those two games. Common runtime services still come from the host.

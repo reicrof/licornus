@@ -5,7 +5,7 @@ static bool clear_spawn(const Sector *g, LcXZ p, float margin) {
     }
     for (int i = 0; i < g->n; i++) {
         const Pilot *q = &g->pilot[i];
-        if (lc_dist(p, q->home) < 7 || (q->hp && lc_dist(p, q->p) < margin)) {
+        if (lc_dist(p, g->base[side(g, i)].at) < 7 || (q->hp && lc_dist(p, q->p) < margin)) {
             return false;
         }
     }
@@ -207,9 +207,9 @@ static void drift(Sector *g, const LcRound *r) {
         b->p = advance(b->p, b->v, r->dt);
         b->angle += r->dt * (.12f + .06f * (b->id % 7));
         reflect_rock(b, (LcXZ){0}, g->radius - rad, true);
-        for (int i = 0; i < g->n; i++) {
-            if (g->pilot[i].base) {
-                reflect_rock(b, g->pilot[i].home, 3.2f + rad, false);
+        for (int i = 0; i < g->sides; i++) {
+            if (g->base[i].hp) {
+                reflect_rock(b, g->base[i].at, 3.2f + rad, false);
             }
         }
         for (int k = 0; k < 3; k++) {

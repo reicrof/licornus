@@ -19,7 +19,7 @@ typedef struct {
     unsigned primary, secondary, middle, shift, block;
 } InputMap;
 typedef struct {
-    char title[64], version[32], instructions[220], controls[160];
+    char collection[32], title[64], version[32], instructions[220], controls[160];
     LcTutorial tutorial;
     LcCinematicPolicy cinematic;
     int min, max;
@@ -36,9 +36,9 @@ typedef enum { CHARACTER, CLIP, PROP, SOUND, FACE, EFFECT_SHEET, IMAGE, GARMENT,
 typedef struct {
     AssetKind kind;
     bool local, required;
-    char name[32], file[64];
+    char name[32], file[96];
 } Asset;
-Asset resolve_asset(const char *id, const char *folder, bool required);
+Asset resolve_asset(const char *id, const char *folder, const char *collection, bool required);
 void asset_path(char *path, size_t capacity, const Asset *, const char *folder);
 
 // A NULL platform accepts source metadata. Installed packages require an exact platform.

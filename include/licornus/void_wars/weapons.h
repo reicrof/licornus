@@ -44,14 +44,15 @@ static void fire(Sector *g, LcRound *r, int i) {
     }
     hear(g, r, p->p, "shot");
 }
-static void retaliate(Sector *g, LcRound *r, int i) {
-    Pilot *p = g->pilot + i;
+static void retaliate(Sector *g, LcRound *r, int team) {
+    Base *p = g->base + team;
+    int i = p->owner;
     if (p->target < 0) {
         return;
     }
     Pilot *q = g->pilot + p->target;
-    LcXZ d = lc_sub(q->p, p->home);
-    if (!p->base || !q->hp || squared(d) > 2500) {
+    LcXZ d = lc_sub(q->p, p->at);
+    if (!p->hp || !q->hp || i == p->target || !can_hit(g, i, p->target) || squared(d) > 2500) {
         p->target = -1;
         p->shots = 0;
         return;
@@ -61,14 +62,14 @@ static void retaliate(Sector *g, LcRound *r, int i) {
     }
     float muzzle = fminf(2.4f, .5f * lc_length(d));
     LcXZ n = lead(d, q->v, 28.125f, muzzle);
-    g->bolt[g->bolts++] = (Bolt){.p = advance(p->home, n, muzzle),
+    g->bolt[g->bolts++] = (Bolt){.p = advance(p->at, n, muzzle),
                                  .v = lc_mul(n, 28.125f),
                                  .owner = i,
                                  .expires = g->t + 108, // Turrets spawn after the bolt pass.
                                  .turret = true};
     p->shots = (p->shots + 1) % 3;
     p->defense = g->t + (p->shots ? 6 : 60);
-    hear(g, r, p->home, "shot");
+    hear(g, r, p->at, "shot");
 }
 enum { EMPTY, EDGE, STONE, HULL, BASE, WAVE };
 typedef struct {
@@ -91,15 +92,12 @@ static Hit trace(const Sector *g, const Bolt *b, LcXZ v, float remain) {
         candidate(&h, b->p, v, g->rock[j].p, radius(g->rock[j]) + .08f, STONE, j);
     }
     for (int i = 0; i < g->n; i++) {
-        if (i == b->owner) {
+        if (i == b->owner || !can_hit(g, b->owner, i)) {
             continue;
         }
         const Pilot *p = g->pilot + i;
         if (p->hp) {
             candidate(&h, b->p, v, p->p, .63f, HULL, i);
-        }
-        if (!b->turret && p->base) {
-            candidate(&h, b->p, v, p->home, 2.2f, BASE, i);
         }
         if (p->waveEnd <= g->t || (b->waves & (1u << i))) {
             continue;
@@ -112,6 +110,13 @@ static Hit trace(const Sector *g, const Bolt *b, LcXZ v, float remain) {
         float t = intercept(d, v, .5f * remain, start);
         if (t <= 1 && t < h.t && lc_dot(v, advance(d, v, t)) < 0) {
             h = (Hit){t, WAVE, i};
+        }
+    }
+    if (!b->turret) {
+        for (int j = 0; j < g->sides; j++) {
+            if (g->base[j].hp && (j != side(g, b->owner) || g->friendly)) {
+                candidate(&h, b->p, v, g->base[j].at, 2.2f, BASE, j);
+            }
         }
     }
     if (squared(lc_add(b->p, v)) > g->radius * g->radius) {
@@ -183,7 +188,7 @@ static void lasers(Sector *g, LcRound *r, int i) {
         return;
     }
     for (int j = 0; j < g->n; j++) {
-        if (i == j) {
+        if (i == j || !can_hit(g, i, j)) {
             continue;
         }
         Pilot *q = g->pilot + j;
@@ -192,7 +197,11 @@ static void lasers(Sector *g, LcRound *r, int i) {
             p->shipsHit |= bit;
             hurt(g, r, j, i, 5);
         }
-        if (!(p->basesHit & bit) && q->base && in_beam(p, q->home, 2.2f)) {
+    }
+    for (int j = 0; j < g->sides; ++j) {
+        const Base *b = &g->base[j];
+        unsigned bit = 1u << j;
+        if (!(p->basesHit & bit) && b->hp && (side(g, i) != j || g->friendly) && in_beam(p, b->at, 2.2f)) {
             p->basesHit |= bit;
             siege(g, r, j, i, 5);
         }
@@ -210,9 +219,10 @@ static void abilities(Sector *g, LcRound *r, int i, Order c) {
     if (c.act & BUY && !purchase(g, r, i) && !i) {
         notice(g, 5);
     }
-    if ((c.act & HOME) && p->base && g->t >= p->warpAt) {
+    const Base *home = &g->base[side(g, i)];
+    if ((c.act & HOME) && home->hp && g->t >= p->warpAt) {
         burst(g, p->p, 2, r->color[i]);
-        p->p = p->home;
+        p->p = home->at;
         p->v = (LcXZ){0};
         p->beamEnd = 0;
         p->warpAt = g->t + 600;

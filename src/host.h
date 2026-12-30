@@ -56,7 +56,7 @@ typedef struct {
     bool faceRequired[MAX_FACES + 1];
     LcTutorial *tutorial;
     LcCinematicPolicy cinematic;
-    char images[MAX_IMAGES][32];
+    char collection[32], images[MAX_IMAGES][32];
     unsigned imageCount;
     float imageAspect[MAX_IMAGES];
     const fw_sprite_atlas_t *pregameAtlas;
@@ -306,7 +306,7 @@ typedef struct {
     int audioLoadIndex;
     bool audioLoadFailed;
     const fw_audio_clip_t *tracks[LC_MUSIC_SILENT - 1];
-    unsigned loadedTracks, musicSlot;
+    unsigned loadedTracks, musicSlot, loadingTrack;
     bool spatialAudio;
     float bloomStrength, bloomThreshold;
     struct {

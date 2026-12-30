@@ -115,7 +115,7 @@ int main(int argc, char **argv) {
         if (manifest_read(&m, argv[1], argv[3], !files && argc > 4 ? argv[4] : NULL, error, sizeof error)) {
             if (files) {
                 for (unsigned k = 0; k < m.assets; k++) {
-                    Asset a = resolve_asset(m.ids[k], argv[4], k < m.required);
+                    Asset a = resolve_asset(m.ids[k], argv[4], m.collection, k < m.required);
                     printf("%c%s\t%c\t%s\n", a.required ? '+' : '?', m.ids[k], a.local ? 'L' : 'S', a.file);
                 }
             } else if (resolve) {

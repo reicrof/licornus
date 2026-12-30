@@ -54,7 +54,8 @@ static bool feature(const char *name) {
            !strcmp(name, "scene.extras") || !strcmp(name, "props.copies") || !strcmp(name, "audio.loops") ||
            !strcmp(name, "audio.spatial") || !strcmp(name, "scene.bloom") ||
            !strcmp(name, "scene.lights") || !strcmp(name, "scene.emission") ||
-           !strcmp(name, "scene.particles") || !strcmp(name, "scene.sun");
+           !strcmp(name, "scene.particles") || !strcmp(name, "scene.sun") ||
+           !strcmp(name, "media.collections");
 }
 bool manifest_id(const char *id) {
     return id && id[0] >= 'a' && id[0] <= 'z' && strlen(id) <= 43 &&
@@ -91,13 +92,21 @@ static AssetKind kind(const char *id) {
     if (!strncmp(id, "props.", 6) || !strncmp(id, "sharedProps.", 12)) {
         return PROP;
     }
-    if (!strncmp(id, "images.", 7)) {
+    if (!strncmp(id, "images.", 7) || !strncmp(id, "bankImage.", 10)) {
         return IMAGE;
     }
-    if (!strncmp(id, "sound.", 6)) {
+    if (!strncmp(id, "sound.", 6) || !strncmp(id, "bankSound.", 10)) {
         return SOUND;
     }
     return KINDS;
+}
+
+static bool collection_asset(const char *id) {
+    return !strncmp(id, "bankSound.", 10) || !strncmp(id, "bankImage.", 10);
+}
+static bool alias(AssetKind type, const char *id, const char *other) {
+    return (type == CLIP || type == IMAGE || type == SOUND) && kind(other) == type &&
+           !strcmp(strchr(other, '.'), strchr(id, '.'));
 }
 
 void asset_path(char *path, size_t capacity, const Asset *a, const char *folder) {
@@ -105,9 +114,10 @@ void asset_path(char *path, size_t capacity, const Asset *a, const char *folder)
 }
 
 // Resolve locality once at discovery. A removed override must not silently turn into another sound.
-Asset resolve_asset(const char *id, const char *folder, bool required) {
+Asset resolve_asset(const char *id, const char *folder, const char *collection, bool required) {
     Asset a = {.kind = kind(id), .required = required};
-    if (a.kind == KINDS) {
+    if (a.kind == KINDS || (collection_asset(id) && (!collection || !*collection))) {
+        a.kind = KINDS;
         return a;
     }
     strcpy(a.name, strchr(id, '.') + 1);
@@ -116,7 +126,11 @@ Asset resolve_asset(const char *id, const char *folder, bool required) {
         "characters/faces/%s.png", "effects/%s.png",     "images/%s.png", "characters/%s.part"};
     snprintf(a.file, sizeof a.file, formats[a.kind], a.name);
     a.local = a.kind == IMAGE || (a.kind == CLIP && id[0] == 'l') || (a.kind == PROP && id[0] == 'p');
-    if (a.kind == SOUND) {
+    if (collection_asset(id)) {
+        a.local = false;
+        snprintf(a.file, sizeof a.file, "collections/%s/%s/%s.%s", collection,
+                 a.kind == IMAGE ? "images" : "audio", a.name, a.kind == IMAGE ? "png" : "wav");
+    } else if (a.kind == SOUND) {
         a.local = true;
         char path[4096];
         asset_path(path, sizeof path, &a, folder);
@@ -165,6 +179,10 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
         INVALID("Invalid distribution");
     }
     m->studio = !strcmp(distribution, "studio");
+    if (fw_json_field(v, 0, "mediaCollection") >= 0 &&
+        (!GET("mediaCollection", m->collection) || !manifest_id(m->collection))) {
+        INVALID("Invalid media collection");
+    }
     if (fw_json_field(v, 0, "role") >= 0) {
         char role[16];
         if (!GET("role", role) || (strcmp(role, "studio") && strcmp(role, "game")) ||
@@ -401,7 +419,7 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
                 continue;
             }
             AssetKind type = kind(id);
-            if (type == KINDS) {
+            if (type == KINDS || (collection_asset(id) && !*m->collection)) {
                 INVALID("Invalid asset ID %s", id);
             }
             if (m->assets >= sizeof m->ids / sizeof m->ids[0] || ++counts[type] > limits[type]) {
@@ -409,9 +427,8 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
             }
             for (unsigned n = 0; n < m->assets; n++) {
                 const char *other = m->ids[n];
-                if (!strcmp(other, id) ||
-                    (type == CLIP && kind(other) == CLIP && !strcmp(strchr(other, '.'), strchr(id, '.')))) {
-                    INVALID("Duplicate asset or ambiguous clip %s", id);
+                if (!strcmp(other, id) || alias(type, id, other)) {
+                    INVALID("Duplicate asset or ambiguous clip, image or sound %s", id);
                 }
             }
             strcpy(m->ids[m->assets++], id);
@@ -518,8 +535,10 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
             AssetKind type = kind(id);
             unsigned j = 0;
             while (j < m->assets && strcmp(m->ids[j], id)) {
-                if (type == CLIP && kind(m->ids[j]) == CLIP &&
-                    !strcmp(strchr(m->ids[j], '.'), strchr(id, '.'))) {
+                if (alias(type, id, m->ids[j])) {
+                    if (type == SOUND) {
+                        break; // An explicitly declared cue overrides the implicit one.
+                    }
                     INVALID("Ambiguous controller clip %s", id);
                 }
                 j++;

@@ -370,7 +370,7 @@ bool prepare(fw_game_t *g, unsigned count) {
             return false;
         }
         for (int k = 0; k < (i ? i->clip_count : 1); k++) {
-            const Asset ref = i ? i->clips[k] : resolve_asset("animations.idle", ".", true);
+            const Asset ref = i ? i->clips[k] : resolve_asset("animations.idle", ".", NULL, true);
             const char *name = ref.name;
             Bound *bound = &v->clips[v->n++];
             Clip *c = &a->avatar[0].clips[k].clip;

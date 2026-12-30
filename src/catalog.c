@@ -67,13 +67,18 @@ static bool available(const char *id, const char *type) {
 }
 static bool asset(App *a, Item *i, const char *id, bool required) {
     char path[720];
-    Asset ref = resolve_asset(id, i->dir, required);
+    Asset ref = resolve_asset(id, i->dir, i->collection, required);
     i->humanoid |= !strcmp(id, "characters.humanoid");
     const char *name = ref.name;
     asset_path(path, sizeof path, &ref, i->dir);
     if (ref.kind == IMAGE) {
         SDL_Surface *image = SDL_LoadPNG(path);
         bool valid = image && image->w > 0 && image->h > 0 && image->w <= 4096 && image->h <= 4096;
+        unsigned slot = i->imageCount++;
+        SET(i->images[slot], "%s", name);
+        if (valid) {
+            i->imageAspect[slot] = (float)image->w / image->h;
+        }
         SDL_DestroySurface(image);
         if (required && !valid) {
             report(a, i, "Missing or incompatible image %.180s", path);
@@ -171,19 +176,7 @@ static void read_item(App *a, Item *i, const char *folder) {
     }
     *i->tutorial = m.tutorial;
     i->cinematic = m.cinematic;
-    for (unsigned k = 0; k < m.assets; ++k) {
-        if (!strncmp(m.ids[k], "images.", 7)) {
-            unsigned slot = i->imageCount++;
-            SET(i->images[slot], "%s", m.ids[k] + 7);
-            char imagePath[1024];
-            SET(imagePath, "%s/assets/images/%s.png", i->dir, m.ids[k] + 7);
-            SDL_Surface *image = SDL_LoadPNG(imagePath);
-            if (image) {
-                i->imageAspect[slot] = (float)image->w / image->h;
-                SDL_DestroySurface(image);
-            }
-        }
-    }
+    SET(i->collection, "%s", m.collection);
     SET(i->title, "%s", m.title);
     SET(i->version, "%s", m.version);
     SET(i->instructions, "%s", m.instructions);

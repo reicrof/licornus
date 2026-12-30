@@ -125,7 +125,7 @@ void stop_local(App *a) {
     a->audioLoadIndex = 0;
     a->audioLoadFailed = false;
     memset(a->tracks, 0, sizeof a->tracks);
-    a->musicSlot = a->loadedTracks = 0;
+    a->musicSlot = a->loadedTracks = a->loadingTrack = 0;
     a->localAudio = NULL;
     a->spatialAudio = false;
     a->localSound = a->localMusic = NULL;
@@ -145,6 +145,17 @@ static LcLoadState resource_state(App *a) {
         }
     }
     return LC_LOAD_READY;
+}
+static void music_path(char *path, size_t capacity, const Item *i, unsigned slot) {
+    char name[24] = "music.ogg";
+    if (slot) {
+        snprintf(name, sizeof name, "music%u.ogg", slot);
+    }
+    snprintf(path, capacity, "%s/assets/audio/%s", i->dir, name);
+    SDL_PathInfo info;
+    if (*i->collection && !SDL_GetPathInfo(path, &info)) {
+        snprintf(path, capacity, "assets/collections/%s/audio/%s", i->collection, name);
+    }
 }
 void start_audio(App *a, Item *i) {
     stop_local(a);
@@ -173,6 +184,14 @@ void start_audio(App *a, Item *i) {
     a->prep.context.resources = resource_state(a);
     audio_change(a); // Apply user volumes before any asynchronously loaded sound can play.
 }
+static bool managed_music(const App *a) {
+    for (unsigned n = 0; n < LC_AUDIO_TRACKS; ++n) {
+        if (a->trackPlan[n].action == LC_AUDIO_PLAY && a->trackPlan[n].kind == LC_AUDIO_MUSIC) {
+            return true;
+        }
+    }
+    return false;
+}
 /* One worker-owned decode at a time; never decode a required clip in a UI tick.
  * Optional legacy music/action are prepared through the same queue. */
 static bool load_audio(App *a) {
@@ -190,8 +209,10 @@ static bool load_audio(App *a) {
             char path[768];
             if (k < i->effectCount) {
                 asset_path(path, sizeof path, &i->effects[k], i->dir);
+            } else if (k == i->effectCount) {
+                SET(path, "%s/assets/audio/action.wav", i->dir);
             } else {
-                SET(path, "%s/assets/audio/%s", i->dir, k == i->effectCount ? "action.wav" : "music.ogg");
+                music_path(path, sizeof path, i, 0);
             }
             SDL_PathInfo info;
             if (k >= i->effectCount && !SDL_GetPathInfo(path, &info)) {
@@ -220,12 +241,7 @@ static bool load_audio(App *a) {
                 return true;
             }
         } else if (k == i->effectCount + 1) {
-            bool managed = false;
-            for (unsigned n = 0; n < LC_AUDIO_TRACKS; ++n) {
-                managed |=
-                    a->trackPlan[n].action == LC_AUDIO_PLAY && a->trackPlan[n].kind == LC_AUDIO_MUSIC;
-            }
-            if (!managed) {
+            if (!managed_music(a) && !a->musicSlot) {
                 if (a->audio && a->song) {
                     fw_audio_voice_gain(a->audio, a->song, 0, 300);
                 }
@@ -248,28 +264,43 @@ bool audio_prepare(App *a) {
 // Additional music slots are optional like music.ogg. Decode each at most once,
 // on first use. A rewound round reselects its track on the next live tick.
 static void select_track(App *a, unsigned slot) {
-    if (!a->localAudio || slot > LC_MUSIC_SILENT || slot == a->musicSlot) {
+    if (!a->localAudio || slot > LC_MUSIC_SILENT || managed_music(a)) {
         return;
     }
-    a->musicSlot = slot;
+    // A mixer allows one pending decode. Finish publishing the previous
+    // request even if rewind or a phase change selected another song.
+    if (a->loadingTrack && fw_audio_clip_status(a->tracks[a->loadingTrack - 1]) != FW_AUDIO_LOADING) {
+        a->loadingTrack = 0;
+    }
+    if (slot == a->musicSlot) {
+        return;
+    }
     const fw_audio_clip_t *clip = a->localMusic;
     if (slot == LC_MUSIC_SILENT) {
         clip = NULL;
     } else if (slot) {
         if (!(a->loadedTracks & (1u << slot))) {
+            if (a->loadingTrack || a->audioLoadIndex < current(a)->effectCount + 2) {
+                return;
+            }
             a->loadedTracks |= 1u << slot;
             char path[650];
             SDL_PathInfo stat;
-            SET(path, "%s/assets/audio/music%u.ogg", current(a)->dir, slot);
+            music_path(path, sizeof path, current(a), slot);
             if (SDL_GetPathInfo(path, &stat)) {
-                a->tracks[slot - 1] = fw_audio_load(a->localAudio, path);
+                a->tracks[slot - 1] = fw_audio_load_async(a->localAudio, path);
+                if (a->tracks[slot - 1]) {
+                    a->loadingTrack = slot;
+                }
             }
-        }
-        if (!a->tracks[slot - 1]) {
             return;
         }
         clip = a->tracks[slot - 1];
+        if (fw_audio_clip_status(clip) != FW_AUDIO_READY) {
+            return;
+        }
     }
+    a->musicSlot = slot;
     fw_audio_stop_bus(a->localAudio, MUSIC_BUS);
     fw_audio_voice_gain(a->audio, a->song, clip || slot == LC_MUSIC_SILENT ? 0 : .24f, 300);
     if (clip) {
@@ -297,7 +328,7 @@ static void update_loops(App *a, bool ready) {
         LcLoop *v = r->loop + j;
         v->id[sizeof v->id - 1] = 0;
         int k = effect_slot(a, v->id);
-        if (k < 0 || !a->effects[k] || !(lc_vlength(lc_vsub(a->scene.eye, v->at)) < v->farDistance)) {
+        if (!ready_effect(a, k) || !(lc_vlength(lc_vsub(a->scene.eye, v->at)) < v->farDistance)) {
             release_slot(a, j);
             continue;
         }
@@ -339,7 +370,7 @@ static void spatial_sounds(App *a) {
     for (unsigned j = 0; j < r->sources && j < ARRAY(r->soundAt); j++) {
         r->soundAt[j].id[sizeof r->soundAt[j].id - 1] = 0;
         int k = effect_slot(a, r->soundAt[j].id);
-        if (k < 0 || !a->effects[k]) {
+        if (!ready_effect(a, k)) {
             continue;
         }
         LcVec p = r->soundAt[j].at;

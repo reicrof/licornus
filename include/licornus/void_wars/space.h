@@ -43,9 +43,9 @@ static void starfield(View v) {
         lc_stroke(v.plot, x, y, x + 1.4f + k * .56f, y, 1.1f + .65f * k, color[k], 150 + 40 * k, k * 10);
     }
 }
-static void base(View v, const Pilot *p, int t, unsigned c) {
-    LcXZ h = p->home;
-    if (!p->base || !visible(v, h, 3)) {
+static void base(View v, const Base *p, int t, unsigned c) {
+    LcXZ h = p->at;
+    if (!p->hp || !visible(v, h, 3)) {
         return;
     }
     ring(v, h, 2.2f, 6, .095f, c, 255);
@@ -54,13 +54,14 @@ static void base(View v, const Pilot *p, int t, unsigned c) {
         LcXZ n = unit(j * LC_PI / 3);
         neon(v, advance(h, n, 1.1f), advance(h, n, 1.8f), .06f, c, 240, 50);
     }
+    int bars = (30 * p->hp + p->maximum - 1) / p->maximum;
     for (int k = 0; k < 30; k++) {
-        bool flash = p->baseHit > t && k == p->base;
-        if (k >= p->base && !flash) {
+        bool flash = p->hit > t && k == bars;
+        if (k >= bars && !flash) {
             continue;
         }
         float a = LC_PI * .5f - k * (2 * LC_PI / 30);
-        unsigned tint = k + 30 < p->base || flash ? 0xffffff : c;
+        unsigned tint = k + 30 < bars || flash ? 0xffffff : c;
         neon(v, advance(h, unit(a), 2.75f), advance(h, unit(a + 7 * LC_PI / 180), 2.75f), .115f, tint, 255,
              93);
     }

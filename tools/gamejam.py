@@ -7,8 +7,8 @@ import sys
 from sounds import convert
 
 
-def import_media(folder, project):
-    assets = folder / 'assets'
+def import_media(folder, project, assets=None):
+    assets = assets or folder / 'assets'
     media = json.loads((folder / 'media.json').read_text())
     if 'screenshot' in media:
         source = project / 'Assets' / media['screenshot']
@@ -20,7 +20,7 @@ def import_media(folder, project):
         subprocess.run([*ff, '-vf', 'scale=min(960\\,iw):-2', '-frames:v', '1',
                         images/'tutorial.png'], check=True)
     if (folder/'sounds.json').is_file():
-        convert(folder, project)
+        convert(folder, project, assets)
     tracks = list(enumerate(media.get('tracks', []), 1))
     if 'music' in media:
         tracks.append(('', media['music']))

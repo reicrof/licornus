@@ -839,3 +839,8 @@ static inline unsigned lc_teams(LcTeams *out, LcRound *r, unsigned sides) {
     }
     return sides;
 }
+
+// Opt-in mode families stay out of the ABI and unrelated translation units.
+#ifdef LC_WITH_VOID_WARS
+#include "void_wars/match.h"
+#endif
