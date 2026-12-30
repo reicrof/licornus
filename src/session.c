@@ -1,104 +1,5 @@
 #include "host.h"
 #include "studio.h"
-static const int keys[] = {FW_KEY_SPACE, FW_KEY_A,    FW_KEY_D,     FW_KEY_W,  FW_KEY_S,   FW_KEY_F,
-                           FW_KEY_R,     FW_KEY_LEFT, FW_KEY_RIGHT, FW_KEY_UP, FW_KEY_DOWN};
-void load(App *a) {
-    Profile *p = &a->profile;
-    *p = (Profile){.signature = "LIC01",
-                   .name = "Player",
-                   .music = 5,
-                   .effects = 7,
-                   .value = {[HAIR] = 21,
-                             [SKIN] = 1,
-                             [EYES] = 14,
-                             [HAIR_COLOR] = 13,
-                             [METAL1] = 11,
-                             [METAL2] = 15,
-                             [FABRIC1] = 10,
-                             [FABRIC2] = 2,
-                             [LEATHER1] = 13,
-                             [LEATHER2] = 9,
-                             [MISC] = 7,
-                             [LOGO_SIZE] = 2,
-                             [LOGO_COLOR] = 1}};
-    memcpy(p->keys, keys, sizeof keys);
-    const char *custom = getenv("LICORNUS_PROFILE");
-    if (custom) {
-        SET(a->save, "%s", custom);
-    } else if (!a->testing) {
-        char *dir = SDL_GetPrefPath("licornus", "licornus");
-        if (dir) {
-            SET(a->save, "%sprofile.sav", dir);
-            SDL_free(dir);
-        }
-    }
-    if (!*a->save) {
-        return;
-    }
-    size_t n;
-    Profile *q = lc_read(a->save, &n);
-    if (q && n == sizeof *q && !memcmp(q->signature, p->signature, 8) && q->theme >= 0 && q->theme < 8 &&
-        q->unlocked >= 0 && q->unlocked <= CAP && q->music >= 0 && q->music <= 10 && q->effects >= 0 &&
-        q->effects <= 10) {
-        q->name[47] = 0;
-        for (int i = 0; i < FIELDS; i++) {
-            if (q->value[i] < 0 || q->value[i] >= limits[i]) {
-                q->value[i] = p->value[i];
-            }
-        }
-        for (int i = 0; i < q->unlocked; i++) {
-            q->award[i].id[47] = 0;
-            q->award[i].title[63] = 0;
-            q->award[i].description[127] = 0;
-        }
-        *p = *q;
-    }
-    free(q);
-}
-void save(App *a) {
-    if (!*a->save) {
-        return;
-    }
-    char tmp[800];
-    SET(tmp, "%s.tmp", a->save);
-    FILE *f = fopen(tmp, "wb");
-    if (f) {
-        bool ok = fwrite(&a->profile, sizeof a->profile, 1, f) == 1;
-        if (!fclose(f) && ok && SDL_RenamePath(tmp, a->save)) {
-            return;
-        }
-    }
-    report(a, NULL, "Could not save the player profile");
-}
-void audio_change(App *a) {
-    if (a->localAudio) {
-        fw_audio_bus_gain(a->localAudio, 1, a->profile.music * .1f);
-    }
-    if (a->audio) {
-        fw_audio_bus_gain(a->audio, 0, a->profile.music * .1f);
-        fw_audio_bus_gain(a->audio, 1, a->profile.effects * .1f);
-    }
-}
-static void play(App *a, const fw_audio_clip_t *sound) {
-    if (sound && a->audio) {
-        fw_audio_play(a->audio, 1, sound, .72f, false);
-    }
-}
-static void clear_highlight(Highlight *h) {
-    free(h->frames);
-    *h = (Highlight){0};
-}
-static void stop_local(App *a) {
-    if (a->localAudio) {
-        fw_audio_close(a->localAudio);
-    }
-    memset(a->effects, 0, sizeof a->effects);
-    a->localAudio = NULL;
-    a->localSound = a->localMusic = NULL;
-    if (a->audio && a->song) {
-        fw_audio_voice_gain(a->audio, a->song, .24f, 300);
-    }
-}
 void preview(fw_game_t *g) {
     App *a = g->state;
     a->colors[0] = palette[a->profile.value[PLAYER_COLOR]];
@@ -108,12 +9,38 @@ void preview(fw_game_t *g) {
     a->round.logo = a->profile.value[LOGO];
     prepare(g, 1);
 }
-void leave(fw_game_t *g) {
+void pause_game(fw_game_t *g, bool pause) {
     App *a = g->state;
+    if (pause) {
+        if (a->screen != LIVE && a->screen != COUNTDOWN) {
+            return;
+        }
+        a->interrupted = a->screen;
+        a->screen = PAUSED;
+    } else {
+        if (a->screen != PAUSED) {
+            return;
+        }
+        a->screen = a->interrupted;
+        a->inputLost = false;
+    }
+    controls_clear(a);
+    pause_audio(a, pause);
+    fw_game_set_paused(g, pause);
+}
+void leave(fw_game_t *g) {
+    fw_game_set_rewind_enabled(g, false);
+    if (fw_game_paused(g)) {
+        fw_game_set_paused(g, false);
+    }
+    App *a = g->state;
+    preparation_close(g);
+    a->gameBindings = (LcBindings){0};
+    a->prep.reopening = false;
+    prep_session_begin(&a->prep.session);
     studio_close(a);
-    free(a->state);
     a->state = NULL;
-    clear_highlight(&a->best);
+    clear_candidates(a);
     for (int i = 0; i < 3; i++) {
         clear_highlight(a->reel + i);
     }
@@ -129,103 +56,159 @@ void leave(fw_game_t *g) {
     a->rebind = -1;
     a->round = (LcRound){0};
     if (g->window) {
-        fw_game_text_input(g, NULL);
+        name_input(g, NULL);
     }
 }
-static void reset_round(App *a, bool practice) {
+void reset_round(fw_game_t *g, bool practice, unsigned seed) {
+    App *a = g->state;
+    fw_game_set_rewind_enabled(g, false);
+    clear_candidates(a);
+    clear_cues(a);
+    falls_clear(a);
     Item *i = current(a);
-    unsigned count = a->bots + 1;
+    unsigned count = (a->current == STUDIO_SLOT ? a->lab.bots : a->bots) + 1;
     memset(a->state, 0, i->game->state_size);
-    a->round = (LcRound){
-        .count = count, .winner = -1, .practice = practice, .seed = pick(a, 0x7fffffff), .dt = FW_TICK_DT};
+    a->round = (LcRound){.capabilities = i->capabilities,
+                         .count = count,
+                         .winner = -1,
+                         .practice = practice,
+                         .seed = seed,
+                         .dt = FW_TICK_DT};
     memcpy(a->round.color, a->colors, sizeof a->colors);
     for (int j = 0; j < 2; j++) {
         a->round.metal[j] = palette[a->profile.value[METAL1 + j]];
     }
     a->round.logo = a->profile.value[LOGO];
+    a->orbitDrag = false;
     a->roundTicks = 0;
+    controls_clear(a);
+    if (practice && i->game->practice.mode != LC_GAME_PRACTICE) {
+        a->scene = (LcScene){0};
+        return;
+    }
+    if (i->game->initialize) {
+        i->game->initialize(a->state, &a->round, &a->prep.context.settings);
+    }
+    draw_round(a);
 }
 static bool attempt(fw_game_t *g, int index) {
     App *a = g->state;
+    preparation_close(g);
     if (!activate(a, index)) {
         return false;
     }
     Item *i = current(a);
-    if (a->bots + 1 < i->min || a->bots + 1 > i->max) {
+    int bots = index == STUDIO_SLOT ? a->lab.bots : a->bots;
+    if (bots + 1 < i->min || bots + 1 > i->max) {
         report(a, NULL, "Choose %d to %d players", i->min, i->max);
         a->screen = SETUP;
         return false;
     }
-    for (int j = 0; j <= a->bots; j++) {
+    for (int j = 0; j <= bots; j++) {
         a->colors[j] = palette[(a->profile.value[PLAYER_COLOR] + j) % 16];
     }
-    if (!prepare(g, a->bots + 1)) {
+    if (!prepare(g, bots + 1)) {
         return false;
     }
-    free(a->state);
-    a->state = calloc(1, i->game->state_size + 1);
+    fw_game_set_rewind_enabled(g, false);
+    a->state = history_state(g, i->game->state_size);
     if (!a->state) {
         report(a, i, "Cannot allocate round");
         return false;
     }
-    stop_local(a);
-    char file[620];
-    SET(file, "%s/assets/audio/action.wav", i->dir);
-    SDL_PathInfo stat;
-    char music[620];
-    SET(music, "%s/assets/audio/music.ogg", i->dir);
-    bool extra = false;
-    for (int k = 0; k < i->effectCount; k++) {
-        char local[650];
-        SET(local, "%s/assets/audio/%s.wav", i->dir, i->effects[k]);
-        if (strcmp(i->effects[k], "tap") || SDL_GetPathInfo(local, &stat)) {
-            extra = true;
-        }
+    if (!start_audio(a, i)) {
+        return false;
     }
-    if (a->audio && (extra || SDL_GetPathInfo(file, &stat) || SDL_GetPathInfo(music, &stat))) {
-        unsigned budget[2] = {4, 1};
-        a->localAudio = fw_audio_open(budget, 2);
-        if (a->localAudio) {
-            for (int k = 0; k < i->effectCount; k++) {
-                char path[650];
-                SET(path, "%s/assets/audio/%s.wav", i->dir, i->effects[k]);
-                if (!SDL_GetPathInfo(path, &stat)) {
-                    if (!strcmp(i->effects[k], "tap")) {
-                        continue;
-                    }
-                    SET(path, "assets/audio/%s.wav", i->effects[k]);
-                }
-                a->effects[k] = fw_audio_load(a->localAudio, path);
-                if (!a->effects[k] && i->requiredEffect[k]) {
-                    report(a, i, "Cannot load sound %.130s", path);
-                    stop_local(a);
-                    return false;
-                }
-            }
-            if (SDL_GetPathInfo(file, &stat)) {
-                a->localSound = fw_audio_load(a->localAudio, file);
-            }
-            if (SDL_GetPathInfo(music, &stat)) {
-                a->localMusic = fw_audio_load(a->localAudio, music);
-            }
-            if (a->localMusic) {
-                fw_audio_voice_gain(a->audio, a->song, 0, 300);
-                fw_audio_play(a->localAudio, 1, a->localMusic, .27f, true);
-            }
-            audio_change(a);
-        }
-    }
-    reset_round(a, true);
     a->screen = HOW;
     a->timer = 0;
+    preparation_open(g);
     return true;
 }
-void countdown(App *a) {
-    reset_round(a, false);
-    a->timer = 3 * RATE;
-    a->screen = COUNTDOWN;
-    play(a, a->start);
+// A Studio game uses the practice loop without entering matchmaking,
+// changing the user's party settings, or publishing results.
+void playground_back(fw_game_t *g) {
+    App *a = g->state;
+    leave(g);
+    studio_open(g);
+    Studio *s = a->studio;
+    if (!s) {
+        return;
+    }
+    s->draft = a->lab.draft;
+    s->logo = a->lab.logo;
+    s->layer = a->lab.layer;
+    s->editingDecals = a->lab.editing;
+    s->fit = a->lab.fit;
+    s->tab = a->lab.tab;
+    studio_action(g, ST_MODEL, a->lab.model);
+    if (a->lab.finalView && s->file.existing) {
+        studio_action(g, ST_FINAL, 0);
+    }
+    if (a->lab.clip >= 0 && a->lab.clip < s->clipCount) {
+        studio_action(g, ST_CLIP, a->lab.clip);
+    }
+    s->firstModel = a->lab.firstModel;
+    s->firstClip = a->lab.firstClip;
+    s->time = lc_clamp(a->lab.time, 0, s->duration);
+    s->playing = false;
+    s->view = a->lab.view;
+    s->view.button = 0;
+    s->bones = a->lab.bones;
+    s->grid = a->lab.grid;
+    s->colliders = a->lab.colliders;
 }
+
+void playground_start(fw_game_t *g, int bots) {
+    App *a = g->state;
+    Studio *s = a->studio;
+    Item *item = &a->items[STUDIO_SLOT];
+    if (!*item->id || *item->error) {
+        if (s) {
+            SET(s->notice, "%.245s", *item->error ? item->error : "Playground unavailable");
+            s->error = true;
+        }
+        return;
+    }
+    if (s) {
+        a->lab.model = s->model;
+        a->lab.tab = s->tab;
+        a->lab.fit = s->fit;
+        a->lab.clip = s->clip;
+        a->lab.firstClip = s->firstClip;
+        a->lab.firstModel = s->firstModel;
+        a->lab.time = s->time;
+        a->lab.view = s->view;
+        a->lab.draft = s->draft;
+        a->lab.logo = s->logo;
+        a->lab.layer = s->layer;
+        a->lab.editing = s->editingDecals;
+        a->lab.finalView = s->finalView;
+        a->lab.bones = s->bones;
+        a->lab.grid = s->grid;
+        a->lab.colliders = s->colliders;
+    }
+    a->lab.laser = a->orbitDrag = false;
+    a->lab.feedback = 0;
+    a->lab.camera = (fw_view_t){0};
+    a->widgets.count = a->widgets.pressed = 0;
+    a->scene = (LcScene){0};
+    a->effectScreen = -1;
+    if (in_playground(a) && a->lab.bots == bots) {
+        reset_round(g, true, lc_draw(&a->prep.practiceSeed, 0x7fffffff));
+        return;
+    }
+    leave(g);
+    a->lab.bots = lc_clamp(bots, item->min - 1, item->max - 1);
+    if (!attempt(g, STUDIO_SLOT)) {
+        playground_back(g);
+        if (a->studio) {
+            SET(a->studio->notice, "Unable to start %.200s", *item->error ? item->error : item->title);
+            a->studio->error = true;
+        }
+    }
+}
+
+void countdown(fw_game_t *g) { preparation_start(g); }
 static void reward(App *a) {
     LcRound *r = &a->round;
     Item *i = current(a);
@@ -241,7 +224,7 @@ static void reward(App *a) {
                 return;
             }
         }
-        if (p->unlocked < CAP) {
+        if ((unsigned)p->unlocked < ARRAY(p->award)) {
             SET(p->award[p->unlocked].id, "%s", i->id);
             SET(p->award[p->unlocked].title, "%s", i->badge);
             SET(p->award[p->unlocked].description, "%s", i->description);
@@ -299,7 +282,8 @@ void start(fw_game_t *g, int index) {
 }
 void series(fw_game_t *g) {
     App *a = g->state;
-    clear_highlight(&a->best);
+    prep_session_begin(&a->prep.session);
+    clear_candidates(a);
     for (int j = 0; j < 3; j++) {
         clear_highlight(&a->reel[j]);
     }
@@ -357,97 +341,46 @@ void after(App *a) {
     }
     a->screen = BALLOT;
 }
-void record(const fw_game_t *g, const fw_simulation_track_t *track, void *dst) {
-    const App *a = g->state;
-    if (track == a->track && a->screen == LIVE) {
-        memcpy(dst, &a->scene, sizeof a->scene);
+void draw_round(App *a) {
+    memset(&a->scene, 0, sizeof a->scene);
+    draw_with_falls(current(a)->game, a->state, &a->round, &a->scene, fall_motion(a));
+    if (a->scene.boxes > LC_BOXES) {
+        a->scene.boxes = LC_BOXES;
     }
 }
-// Copy candidates while their samples remain in Fieldwork's bounded track.
-static void capture(App *a) {
-    if (!a->track || a->round.rank <= a->best.rank || !a->roundTicks) {
-        return;
-    }
-    fw_track_range_t range = fw_track_range(a->track);
-    if (range.first > range.last) {
-        return;
-    }
-    unsigned length = a->roundTicks < 180 ? a->roundTicks : 180;
-    if (range.last - range.first + 1 > length) {
-        range.first = range.last - length + 1;
-    }
-    Highlight h = {.rank = a->round.rank, .index = a->current};
-    h.frames = malloc(sizeof(LcScene) * length);
-    if (!h.frames) {
-        return;
-    }
-    h.frame_count = fw_track_copy(a->track, range, h.frames, sizeof(LcScene) * length);
-    if (!h.frame_count) {
-        free(h.frames);
-        return;
-    }
-    SET(h.label, "%s   /   %s", current(a)->title, a->round.event);
-    clear_highlight(&a->best);
-    a->best = h;
-}
-static void retain(App *a) {
-    if (a->party && a->best.frames) {
-        for (int j = 0; j < 3; j++) {
-            if (a->best.rank > a->reel[j].rank) {
-                Highlight tmp = a->reel[j];
-                a->reel[j] = a->best;
-                a->best = tmp;
-            }
-        }
-    }
-    clear_highlight(&a->best);
-}
-void skip(App *a) {
-    if (a->play < 0) {
-        retain(a);
-        a->screen = RESULT;
-    } else {
-        a->screen = CHAMPION;
-    }
-}
-static void sample(App *a) {
+void sample_round(App *a) {
+    controls_refresh(a);
     LcRound *r = &a->round;
     Item *i = current(a);
-    if (r->winner == -1) {
+    bool stepped = r->winner == -1;
+    if (stepped) {
         r->sound[0] = 0;
-        i->game->step(a->state, r);
-        if (*r->sound) {
-            const fw_audio_clip_t *effect = a->localSound;
-            for (int k = 0; k < i->effectCount; k++) {
-                if (!strcmp(r->sound, i->effects[k]) && a->effects[k]) {
-                    effect = a->effects[k];
-                }
-            }
-            if (effect) {
-                fw_audio_play(a->localAudio, 0, effect, a->profile.effects * .09f, false);
-            } else {
-                play(a, a->tap);
-            }
-        }
+        step_with_falls(i->game, a->state, r, fall_motion(a));
+        round_sounds(a);
         r->tick++;
         r->time = r->tick * r->dt;
     }
-    r->pressed = r->released = 0;
-    memset(&a->scene, 0, sizeof a->scene);
-    i->game->draw(a->state, r, &a->scene);
+    controls_consume(a);
+    draw_round(a);
+    if (stepped) {
+        submit_cues(a);
+    }
     if (a->scene.boxes > LC_BOXES) {
         a->scene.boxes = LC_BOXES;
     }
 }
 void update(fw_game_t *g, bool paused) {
     App *a = g->state;
-    if (paused) {
-        return;
-    }
+    // Menu updates still run while Fieldwork suspends simulation and the track.
     a->clock++;
     if (a->testing) {
         script_step(g);
     }
+    if (paused) {
+        return;
+    }
+    preparation_surface(g);
+    tick_cues(a);
     switch (a->screen) {
     case STUDIO:
         studio_tick(g);
@@ -457,40 +390,45 @@ void update(fw_game_t *g, bool paused) {
         LcScene *s = &a->scene;
         *s = (LcScene){0};
         if (a->screen == HOME) {
+            lc_camera(s, 0, 1, 3, 0, 0, .72f);
             break;
         }
         lc_camera(s, -1.06f, 1.23f, 3.8f, 0, -.07f, .72f);
-        lc_box(s, 0, 1, -1.35f, 14, 7, .1f, 0x26345e);
-        for (int k = 0; k < 12; k++) {
-            float x = cosf(k * .5236f), z = sinf(k * .5236f);
-            lc_box(s, x * 1.6f, .32f, z * 1.6f, .04f, .65f, .04f, a->colors[0]);
-        }
-        lc_box(s, 0, -.1f, 0, 2, .2f, 2, 0x283557);
-        lc_actor(s, 0, 0, 0, 0, a->turn, "idle", a->clock * FW_TICK_DT);
+        lc_actor(s, 0, 0, 0, 0, 0, "idle", a->clock * FW_TICK_DT);
         if (a->preview >= 0 && current(a) && current(a)->game->preview) {
             current(a)->game->preview(&a->round, s);
         }
+        if (!a->previewView.zoom) {
+            a->previewView = (Orbit){.zoom = 1};
+        }
+        Orbit v = a->previewView;
+        float basePitch = s->pitch;
+        v.pitch += basePitch;
+        float dist = s->eye.z / cosf(s->pitch);
+        orbit_view(&v, s, fw_vec3(0, s->eye.y + sinf(s->pitch) * dist, 0), dist, s->eye.x, s->fov);
+        if (v.button == 1) {
+            a->previewView.pitch = v.pitch - basePitch;
+        }
+        a->previewView.y = v.y;
+        LcBox *wall = lc_box(s, 6 * sinf(v.yaw), 2, -6 * cosf(v.yaw), 48, 40, .08f, 0x414859);
+        if (wall) {
+            wall->yaw = -v.yaw;
+        }
+        lc_box(s, 0, -.12f, 0, 80, .2f, 80, 0x343a47);
         break;
     }
     case HOW:
-        sample(a);
-        if (a->round.winner != -1 && ++a->timer > RATE) {
-            reset_round(a, true);
-            a->timer = 0;
+        if (in_playground(a)) {
+            sample_round(a);
+        } else {
+            preparation_practice(g);
         }
         break;
     case COUNTDOWN:
-        if (a->timer == RATE || a->timer == 2 * RATE) {
-            play(a, a->start);
-        }
-        if (--a->timer <= 0) {
-            a->screen = LIVE;
-            a->round.pressed = 0;
-            a->round.released = 0;
-        }
+        preparation_tick(g);
         break;
     case LIVE:
-        capture(a);
+        capture_highlight(a);
         if (a->round.winner != -1) {
             reward(a);
             current(a)->played = true;
@@ -498,16 +436,21 @@ void update(fw_game_t *g, bool paused) {
             a->frame = 0;
             a->screen = a->best.frames ? PLAYBACK : RESULT;
             if (a->round.winner == 0) {
-                play(a, a->win);
+                play_feedback(a, a->win);
             }
         } else {
-            sample(a);
+            sample_round(a);
             a->roundTicks++;
         }
         break;
     case PLAYBACK: {
         Highlight *h = a->play < 0 ? &a->best : &a->reel[a->play];
         if (a->frame < h->frame_count) {
+            if (h->falls) {
+                a->fallFrame = h->falls[a->frame];
+            } else {
+                memset(&a->fallFrame, 0, sizeof a->fallFrame);
+            }
             a->scene = h->frames[a->frame++];
             break;
         }
@@ -525,4 +468,11 @@ void update(fw_game_t *g, bool paused) {
     default:
         break;
     }
+    falls_tick(a);
+    particle_frame(g);
+    // Publish only complete, playable ticks. Pause retains this round's history.
+    fw_game_set_rewind_enabled(
+        g, (a->screen == LIVE || (a->screen == HOW && a->round.inputActive &&
+                                  current(a)->game->practice.mode == LC_GAME_PRACTICE)) &&
+               a->round.tick > 0);
 }

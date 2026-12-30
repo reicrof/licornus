@@ -1,0 +1,29 @@
+{
+  "manifestVersion": 1,
+  "id": "preparation_fixture",
+  "version": "1.0.0",
+  "title": "Preparation fixture",
+  "instructions": "Configure, practice, meet the roster and reveal a role.",
+  "controls": "{left} / {right}",
+  "min": 2,
+  "max": 12,
+  "distribution": "package",
+  "cinematic": {
+    "policy": "first_per_session"
+  },
+  "requires": {
+    "licornusApi": 5,
+    "assets": [
+      "characters.humanoid",
+      "animations.idle"
+    ],
+    "features": []
+  },
+  "optionalAssets": [
+    "images.optional"
+  ],
+  "input": {
+    "look": "delta",
+    "primary": "action"
+  }
+}

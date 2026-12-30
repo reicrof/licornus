@@ -1,9 +1,11 @@
 #include "host.h"
 #include "face.h"
+#include "model_export.h"
 #include <stdarg.h>
 typedef struct {
     const char *key;
     LcEntry entry;
+    bool studio;
 } Built;
 #include "catalog.inc"
 #ifdef _WIN32
@@ -26,15 +28,6 @@ void report(App *a, Item *i, const char *fmt, ...) {
     a->notice_count++;
     fprintf(stderr, "%s\n", a->notice);
 }
-static int number(fw_json_view_t *v, int obj, const char *k) {
-    int i = fw_json_field(v, obj, k);
-    if (i < 0 || v->tokens[i].kind != FW_JSON_LITERAL) {
-        return -1;
-    }
-    char *end;
-    long n = strtol(v->text + v->tokens[i].begin, &end, 10);
-    return end == v->text + v->tokens[i].end && n >= 0 && n < 65536 ? (int)n : -1;
-}
 static bool file_ok(const char *path) {
     FILE *f = fopen(path, "rb");
     if (!f) {
@@ -56,7 +49,13 @@ static bool available(const char *id, const char *type) {
     if (!strcmp(type, "model")) {
         SET(path, "assets/characters/%.96s.glb", id);
     } else if (!strcmp(type, "animation")) {
+#ifndef LC_RELEASE
         SET(path, "assets/animations/%.96s.clip", id);
+        if (file_ok(path)) {
+            return true;
+        }
+#endif
+        return humanoid_clip(id) != NULL;
     } else if (!strcmp(type, "sound")) {
         SET(path, "assets/audio/%.96s.wav", id);
     } else {
@@ -64,27 +63,26 @@ static bool available(const char *id, const char *type) {
     }
     return file_ok(path);
 }
-static bool feature(const char *name) {
-    return !strcmp(name, "humanoid.hands") || !strcmp(name, "race_movement") || !strcmp(name, "trails");
-}
 static bool asset(App *a, Item *i, const char *id, bool required) {
     char path[720];
-    const char *dot = strchr(id, '.');
-    if (!dot || dot == id || !dot[1] || strlen(dot + 1) > 31 ||
-        strspn(dot + 1, !strncmp(id, "faces.", 6)
-                            ? "abcdefghijklmnopqrstuvwxyz_0123456789-"
-                            : "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789") !=
-            strlen(dot + 1)) {
-        report(a, i, "Invalid asset ID %.64s", id);
-        return false;
-    }
-    const char *name = dot + 1;
-    if (!strncmp(id, "faces.", 6)) {
-        SET(path, "assets/characters/faces/%s.png", name);
-        if (name[0] < 'a' || name[0] > 'z') {
-            report(a, i, "Invalid expression ID");
+    Asset ref = resolve_asset(id, i->dir, required);
+    const char *name = ref.name;
+    asset_path(path, sizeof path, &ref, i->dir);
+    if (ref.kind == IMAGE) {
+        SDL_Surface *image = SDL_LoadPNG(path);
+        bool valid = image && image->w > 0 && image->h > 0 && image->w <= 4096 && image->h <= 4096;
+        SDL_DestroySurface(image);
+        if (required && !valid) {
+            report(a, i, "Missing or incompatible image %.180s", path);
             return false;
         }
+    } else if (ref.kind == EFFECT_SHEET) {
+        i->blood = file_ok(path) && (a->headless || a->blood);
+        if (!i->blood && required) {
+            report(a, i, "Unavailable %s at %.128s", id, path);
+            return false;
+        }
+    } else if (ref.kind == FACE) {
         if (file_ok(path)) {
             if (i->faces.count >= (int)ARRAY(i->faces.id) - 1) {
                 report(a, i, "Too many face expressions");
@@ -94,10 +92,7 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
             i->faceRequired[i->faces.count] = required;
             i->faces.count++;
         }
-    } else if (!strncmp(id, "characters.", 11)) {
-        SET(path, "assets/characters/%s.glb", name);
-    } else if (!strncmp(id, "props.", 6) || !strncmp(id, "sharedProps.", 12)) {
-        SET(path, "%s/assets/%s.glb", id[0] == 'p' ? i->dir : ".", name);
+    } else if (ref.kind == PROP) {
         if (file_ok(path)) {
             if (i->libraries >= ARRAY(i->props)) {
                 report(a, i, "Too many prop libraries");
@@ -107,40 +102,30 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
             SET(lib->path, "%s", path);
             lib->optional = !required;
         }
-    } else if (!strncmp(id, "sound.", 6)) {
-        SET(path, "%s/assets/audio/%s.wav", i->dir, name);
-        if (!file_ok(path)) {
-            SET(path, "assets/audio/%s.wav", name);
-        }
-        if (file_ok(path)) {
-            if (i->effectCount >= MAX_EFFECTS) {
-                report(a, i, "Too many sound effects");
-                return false;
-            }
-            i->requiredEffect[i->effectCount] = required;
-            SET(i->effects[i->effectCount], "%s", name);
-            i->effectCount++;
-        }
-    } else if (!strncmp(id, "local.", 6) || !strncmp(id, "animations.", 11)) {
-        if (i->clip_count >= MAX_CLIPS) {
-            report(a, i, "Too many clips");
+    } else if (ref.kind == SOUND) {
+        if (required && file_ok(path) && !valid_audio(path)) {
+#ifdef LC_RELEASE
+            report(a, i, "Incompatible %s at %.128s", id, path);
             return false;
-        }
-        bool local = id[0] == 'l';
-        SET(path, "%s/assets/animations/%s.clip", local ? i->dir : ".", name);
-        if (file_ok(path)) {
-            i->optional[i->clip_count] = !required;
-            SET(i->clips[i->clip_count], "%s", id);
-            i->clip_count++;
+#else
+            fprintf(stderr, "%s: incompatible %s (%s)\n", i->id, id, path);
             return true;
+#endif
         }
-    } else {
-        report(a, i, "Unknown asset type %s", id);
-        return false;
+        if (file_ok(path)) {
+            i->effects[i->effectCount++] = ref;
+        }
     }
-    if (!file_ok(path)) {
+    bool present = ref.kind == CLIP && !ref.local ? available(name, "animation") : file_ok(path);
+    if (ref.kind == CLIP && present) {
+        i->clips[i->clip_count++] = ref;
+    }
+    if (!present) {
+        if (ref.kind == CLIP && !ref.local) {
+            SET(path, "%s", HUMANOID_GLB);
+        }
 #ifndef LC_RELEASE
-        if (required && (!strncmp(id, "local.", 6) || !strncmp(id, "animations.", 11))) {
+        if (required && (ref.kind == CLIP || ref.kind == SOUND)) {
             fprintf(stderr, "%s / %s / humanoid: missing %s\n", i->id, id, path);
             return true;
         }
@@ -153,95 +138,92 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
     }
     return true;
 }
+int shared_clip(const Item *item, const char *name) {
+    for (int k = 0; k < item->clip_count; ++k) {
+        const Asset *ref = &item->clips[k];
+        if (!ref->local && !strcmp(ref->name, name)) {
+            return k;
+        }
+    }
+    return -1;
+}
 static void read_item(App *a, Item *i, const char *folder) {
-    char path[650], key[48], platform[36];
+    char path[650], error[240];
     SET(path, "%s/game.json", i->dir);
-    size_t size;
-    char *data = lc_read(path, &size);
-    fw_alloc_t *tmp = fw_alloc_create("manifest", 16 << 20, 0);
-    fw_json_view_t v;
-    if (!data || size > 32768 || !fw_json_view(&v, data, size, tmp) || v.count < 1 ||
-        v.tokens[0].kind != FW_JSON_OBJECT) {
-        goto bad;
+    Manifest m;
+    if (!manifest_read(&m, path, folder, i->dynamic ? PLATFORM : NULL, error, sizeof error)) {
+        report(a, i, "%s", error);
+        return;
     }
-#define GET(field, dst) fw_json_string(&v, fw_json_field(&v, 0, field), dst, sizeof(dst))
-    if (!GET("id", key) || strcmp(key, folder) || !GET("title", i->title) ||
-        !GET("instructions", i->instructions) || !GET("controls", i->controls) ||
-        !GET("version", i->version)) {
-        goto bad;
+    i->tutorial = malloc(sizeof *i->tutorial);
+    if (!i->tutorial) {
+        report(a, i, "Cannot allocate tutorial");
+        return;
     }
-    if (number(&v, 0, "manifestVersion") != 1) {
-        report(a, i, "Expected manifest 1, found %d", number(&v, 0, "manifestVersion"));
-        goto end;
+    *i->tutorial = m.tutorial;
+    i->cinematic = m.cinematic;
+    for (unsigned k = 0; k < m.assets; ++k) {
+        if (!strncmp(m.ids[k], "images.", 7)) {
+            unsigned slot = i->imageCount++;
+            SET(i->images[slot], "%s", m.ids[k] + 7);
+            char imagePath[1024];
+            SET(imagePath, "%s/assets/images/%s.png", i->dir, m.ids[k] + 7);
+            SDL_Surface *image = SDL_LoadPNG(imagePath);
+            if (image) {
+                i->imageAspect[slot] = (float)image->w / image->h;
+                SDL_DestroySurface(image);
+            }
+        }
     }
-    i->min = number(&v, 0, "min");
-    i->max = number(&v, 0, "max");
-    if (i->min < 2 || i->max < i->min || i->max > LC_PLAYERS) {
-        goto bad;
-    }
-    int req = fw_json_field(&v, 0, "requires");
-    if (req < 0) {
-        goto bad;
-    }
-    int api = number(&v, req, "licornusApi");
-    if (api != LC_API) {
-        report(a, i, "%s needs SDK %d, installed %d", i->version, api, LC_API);
-        goto end;
-    }
+    SET(i->title, "%s", m.title);
+    SET(i->version, "%s", m.version);
+    SET(i->instructions, "%s", m.instructions);
+    SET(i->controls, "%s", m.controls);
+    i->min = m.min;
+    i->max = m.max;
+    i->preview = m.preview;
+    i->sprint = m.sprint;
+    i->partCount = m.partCount;
+    memcpy(i->parts, m.parts, sizeof m.parts);
+    i->studioTools = m.studioTools;
+    i->skinHits = m.skinHits;
+    i->studio = m.studio;
+    i->capabilities = m.capabilities;
+    i->input = m.input;
     if (i->dynamic) {
-        if (!GET("platform", platform)) {
-            goto bad;
-        }
-        if (strcmp(platform, PLATFORM)) {
-            report(a, i, "Requires %s, running " PLATFORM, platform);
-            goto end;
-        }
         SET(path, "%s/" LIBRARY, i->dir);
         if (!file_ok(path)) {
             report(a, i, "Missing " LIBRARY);
-            goto end;
+            return;
         }
     }
-    for (int k = 0; k < 3; k++) {
-        int arr = fw_json_field(&v, k == 2 ? 0 : req,
-                                k == 0   ? "features"
-                                : k == 1 ? "assets"
-                                         : "optionalAssets");
-        if (arr < 0 && k == 2) {
-            continue;
+    for (unsigned k = 0; k < m.assets; k++) {
+        if (!asset(a, i, m.ids[k], k < m.required)) {
+            return;
         }
-        if (arr < 0 || v.tokens[arr].kind != FW_JSON_ARRAY) {
-            goto bad;
-        }
-        for (int j = arr + 1; j < v.tokens[arr].next; j = v.tokens[j].next) {
+    }
+    // Keep the declared names separate from optional, host-supplied variants.
+    // A local clip with either short name must keep its own identity.
+    i->declaredClips = i->clip_count;
+    for (int k = 0; k < i->declaredClips; ++k) {
+        const Asset *base = &i->clips[k];
+        const char *variant = base->local ? NULL : avatar_variant(FIT_FEMALE, base->name);
+        if (variant && shared_clip(i, variant) < 0 && i->clip_count < (int)ARRAY(i->clips)) {
             char id[48];
-            if (!fw_json_string(&v, j, id, sizeof id)) {
-                goto bad;
-            }
-            if (!k) {
-                if (!feature(id)) {
-                    report(a, i, "Missing SDK feature %s", id);
-                    goto end;
-                }
-            } else if (!asset(a, i, id, k == 1)) {
-                goto end;
+            SET(id, "animations.%s", variant);
+            if (!asset(a, i, id, false)) {
+                return;
             }
         }
     }
-    int previewToken = fw_json_field(&v, 0, "preview");
-    i->preview = previewToken >= 0 && v.tokens[previewToken].kind == FW_JSON_LITERAL &&
-                 !strncmp(v.text + v.tokens[previewToken].begin, "true", 4);
     i->pool = true;
-    goto end;
-bad:
-    report(a, i, "Invalid manifest in %s", folder);
-end:
-    fw_alloc_release(tmp);
-    free(data);
 }
-static void add(App *a, const char *folder, LcEntry entry) {
-    if (a->total >= CAP || folder[0] < 'a' || folder[0] > 'z' || strlen(folder) > 43 ||
-        strspn(folder, "abcdefghijklmnopqrstuvwxyz0123456789_") != strlen(folder)) {
+static void add(App *a, const char *folder, LcEntry entry, bool studio) {
+    if (!manifest_id(folder)) {
+        return;
+    }
+    if (!strcmp(folder, a->items[STUDIO_SLOT].id)) {
+        report(a, NULL, "Duplicate game %s", folder);
         return;
     }
     for (int k = 0; k < a->total; k++) {
@@ -250,12 +232,29 @@ static void add(App *a, const char *folder, LcEntry entry) {
             return;
         }
     }
-    Item *i = &a->items[a->total++];
+    Item candidate;
+    Item *i = &candidate;
     *i = (Item){.entry = entry, .dynamic = !entry};
     SET(i->id, "%s", folder);
     SET(i->title, "%s", folder);
     SET(i->dir, "%s/%s", entry ? "bundled" : "installed", folder);
     read_item(a, i, folder);
+    if (entry && !*i->error && studio != i->studio) {
+        report(a, i, "Bundled role changed, rebuild the host");
+    }
+    if (entry ? studio : i->studio) {
+        if (*a->items[STUDIO_SLOT].id) {
+            report(a, NULL, "Studio slot occupied by %s, ignoring %s", a->items[STUDIO_SLOT].id, folder);
+            free(i->tutorial);
+            return;
+        }
+        i->pool = false;
+        a->items[STUDIO_SLOT] = *i;
+    } else if (a->total < CAP) {
+        a->items[a->total++] = *i;
+    } else {
+        free(i->tutorial);
+    }
 }
 static SDL_EnumerationResult SDLCALL discover(void *ptr, const char *dir, const char *name) {
     (void)dir;
@@ -263,13 +262,13 @@ static SDL_EnumerationResult SDLCALL discover(void *ptr, const char *dir, const 
     SDL_PathInfo stat;
     SET(path, "installed/%s", name);
     if (SDL_GetPathInfo(path, &stat) && stat.type == SDL_PATHTYPE_DIRECTORY) {
-        add(ptr, name, NULL);
+        add(ptr, name, NULL, false);
     }
     return SDL_ENUM_CONTINUE;
 }
 void unload_packages(App *a) {
-    for (int k = 0; k < a->total; k++) {
-        Item *i = a->items + k;
+    for (int k = 0; k <= a->total; k++) {
+        Item *i = &a->items[k == a->total ? STUDIO_SLOT : k];
         if (!i->so) {
             continue;
         }
@@ -283,25 +282,54 @@ void unload_packages(App *a) {
 }
 void close_catalog(App *a) {
     unload_packages(a);
+    humanoid_close();
+    for (int k = 0; k < CAP + 1; ++k) {
+        free(a->items[k].tutorial);
+        a->items[k].tutorial = NULL;
+    }
     a->total = 0;
+    a->items[STUDIO_SLOT] = (Item){0};
     a->current = -1;
 }
-void scan(App *a) {
+void scan(fw_game_t *g) {
+    App *a = g->state;
+    // The order of installed games can change on rescan. Keep exclusions by ID.
+    char excluded[CAP][sizeof a->items[0].id];
+    int count = 0, page = a->page;
+    for (int i = 0; i < a->total; i++) {
+        if (!a->items[i].pool && !a->items[i].error[0]) {
+            memcpy(excluded[count++], a->items[i].id, sizeof excluded[0]);
+        }
+    }
+    preparation_close(g);
+    clear_fits(g);
     close_catalog(a);
+    if (!humanoid_open(HUMANOID_GLB)) {
+        fprintf(stderr, "Cannot read %s\n", HUMANOID_GLB);
+    }
     face_shutdown();
-    a->page = 0;
+    a->sheetCount = 0;
     a->artPage = -1;
     a->notice_count = 0;
     for (const Built *b = built; b->key; b++) {
-        add(a, b->key, b->entry);
+        add(a, b->key, b->entry, b->studio);
     }
     SDL_EnumerateDirectory("installed", discover, a);
+    a->page = page <= (a->total - 1) / 6 ? page : (a->total - 1) / 6;
+    for (int i = 0; i < a->total; i++) {
+        for (int j = 0; j < count; j++) {
+            if (!strcmp(a->items[i].id, excluded[j])) {
+                a->items[i].pool = false;
+                break;
+            }
+        }
+    }
     if (!a->notice_count) {
         SET(a->notice, "%d games available", a->total);
     }
 }
 bool activate(App *a, int n) {
-    if (n < 0 || n >= a->total) {
+    if (n < 0 || (n >= a->total && !(n == STUDIO_SLOT && *a->items[n].id))) {
         return false;
     }
     Item *i = &a->items[n];
@@ -321,14 +349,33 @@ bool activate(App *a, int n) {
                 return false;
             }
         }
-        static const LcHost host = {LC_API, sizeof(LcHost), available, sizeof(LcScene)};
+        static const LcHost host = {LC_API,          sizeof(LcHost),  available,
+                                    sizeof(LcScene), sizeof(LcRound), &lc_runtime_v1};
         const LcGame *g = i->entry(&host);
         if (!g || g->api != LC_API || g->size != sizeof *g || !g->id || strcmp(g->id, i->id) || !g->draw ||
             !g->step || g->state_size > 32u * 1024 * 1024 || !g->badge || !g->description) {
             report(a, i, "Incompatible game interface");
             return false;
         }
+        char pregameError[160];
+        if (!prep_api_valid(g, pregameError, sizeof pregameError) || g->cinematic.policy != i->cinematic) {
+            report(a, i, "%s",
+                   g->cinematic.policy != i->cinematic ? "Cinematic manifest/API mismatch" : pregameError);
+            return false;
+        }
         i->game = g;
+        if (i->input.look == LOOK_LEGACY) {
+            i->input = (InputMap){.look = g->mouse_aim ? LOOK_FREE : LOOK_OFF,
+                                  .primary = g->mouse_aim  ? THROW
+                                             : i->skinHits ? 0
+                                                           : ACTION,
+                                  .secondary = g->mouse_aim ? RECALL : 0,
+                                  .block = g->mouse_aim ? GUARD : 0,
+                                  .middle = g->mouse_aim ? GUARD : 0,
+                                  .shift = i->sprint      ? SPRINT
+                                           : g->mouse_aim ? BOOST
+                                                          : 0};
+        }
         SET(i->badge, "%s", g->badge);
         SET(i->description, "%s", g->description);
     }

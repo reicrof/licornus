@@ -1,0 +1,18 @@
+{
+  "source": "ToadLight/Shared",
+  "effects": {
+    "wind": "SoundEffects/TackleWind.flac",
+    "fall": "SoundEffects/roblox-oof.mp3",
+    "land": "Art/Courtyard/Audio/landing.ogg",
+    "hit": "Art/Courtyard/Audio/shell-impact.ogg",
+    "step1": "Art/Courtyard/Audio/step1.ogg",
+    "step2": "Art/Courtyard/Audio/step2.ogg",
+    "step3": "Art/Courtyard/Audio/step3.ogg",
+    "step4": "Art/Courtyard/Audio/step4.ogg",
+    "laser": "Art/Laser/EyeLaser.flac"
+  },
+  "gain_db": {
+    "fall": -7,
+    "laser": -8
+  }
+}

@@ -1,9 +1,10 @@
+#include <fieldwork/json_view.h>
 #include "wardrobe_mesh.h"
+#include "model_export.h"
 #include <string.h>
 
-// Keep a single pose and one copy of the head vertex/index streams. Each
-// selectable expression is a material primitive referencing the same streams.
-// Fieldwork can then switch the visible head without an upload during a round.
+// Body and head share one palette, one skeleton and one pose. Decals are
+// draw state and never add geometry or material variants to the GLB.
 static uint32_t word(const void *p) {
     uint32_t n;
     memcpy(&n, p, 4);
@@ -119,7 +120,7 @@ static bool copy_stream(SDL_IOStream *s, unsigned char *p, size_t n) {
 void *wardrobe_mesh(Avatar *actor, const FaceStyle *look, const Part parts[6], size_t *bytes) {
     unsigned char *out = NULL;
     size_t n;
-    unsigned char *base = lc_read("assets/characters/humanoid.glb", &n);
+    const unsigned char *base = humanoid_template(&n);
     fw_alloc_t *arena = fw_alloc_create("wardrobe template", 8u << 20, 0);
     SDL_IOStream *j = SDL_IOFromDynamicMem(), *bin = SDL_IOFromDynamicMem();
     if (!j || !bin || !skeleton(j, bin, base, n, arena)) {
@@ -136,11 +137,8 @@ void *wardrobe_mesh(Avatar *actor, const FaceStyle *look, const Part parts[6], s
         SDL_IOprintf(j, ",");
         primitive(j, 1, 13, 0);
     }
-    int count = actor->faces.count;
-    for (int i = 0; i < count; i++) {
-        SDL_IOprintf(j, ",");
-        primitive(j, 7, 12, i);
-    }
+    SDL_IOprintf(j, ",");
+    primitive(j, 7, 12, 0);
     SDL_IOprintf(
         j, "]}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":%u,\"type\":\"MAT4\"}",
         body.start / 64);
@@ -160,9 +158,9 @@ void *wardrobe_mesh(Avatar *actor, const FaceStyle *look, const Part parts[6], s
                      "{\"buffer\":0,\"byteOffset\":%u,\"byteLength\":%u}",
                      s.start, 52 * s.n, s.start + 52 * s.n, 4 * s.t);
     }
-    for (int i = 0; i < count; i++) {
+    for (int i = 0; i < 2; ++i) {
         unsigned start = SDL_TellIO(bin);
-        SDL_Surface *png = face_texture(look, actor->faces.id[i]);
+        SDL_Surface *png = i ? wardrobe_finishes() : wardrobe_palette(look->colors);
         bool ok = png && SDL_SavePNG_IO(png, bin, false);
         SDL_DestroySurface(png);
         if (!ok) {
@@ -174,21 +172,11 @@ void *wardrobe_mesh(Avatar *actor, const FaceStyle *look, const Part parts[6], s
             goto done;
         }
     }
-    SDL_IOprintf(j, "],\"images\":[");
-    for (int i = 0; i < count; i++) {
-        SDL_IOprintf(j, "%s{\"bufferView\":%d,\"mimeType\":\"image/png\"}", i ? "," : "", 5 + i);
-    }
-    SDL_IOprintf(j, "],\"textures\":[");
-    for (int i = 0; i < count; i++) {
-        SDL_IOprintf(j, "%s{\"source\":%d}", i ? "," : "", i);
-    }
-    SDL_IOprintf(j, "],\"materials\":[");
-    for (int i = 0; i < count; i++) {
-        SDL_IOprintf(j,
-                     "%s{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":%d},\"metallicFactor\":"
-                     "0,\"roughnessFactor\":0.65}}",
-                     i ? "," : "", i);
-    }
+    SDL_IOprintf(j, "],\"images\":[{\"bufferView\":5,\"mimeType\":\"image/png\"},"
+                    "{\"bufferView\":6,\"mimeType\":\"image/png\"}],"
+                    "\"textures\":[{\"source\":0},{\"source\":1}],"
+                    "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0},"
+                    "\"metallicRoughnessTexture\":{\"index\":1}}}");
     unsigned length = SDL_TellIO(bin);
     SDL_IOprintf(j, "],\"buffers\":[{\"byteLength\":%u}]}", length);
     if (!align4(j)) {
@@ -210,7 +198,6 @@ void *wardrobe_mesh(Avatar *actor, const FaceStyle *look, const Part parts[6], s
 done:
     SDL_CloseIO(bin);
     SDL_CloseIO(j);
-    free(base);
     fw_alloc_release(arena);
     return out;
 }

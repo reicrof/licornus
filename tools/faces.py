@@ -54,6 +54,6 @@ with tempfile.TemporaryDirectory() as folder:
     exe = tmp/('face_bake.exe' if NATIVE_WINDOWS else 'face_bake')
     (tmp/'expressions.inc').write_text(',\n'.join(entries))
     run(*COMMON, '-O2', '-Isrc', '-I'+str(tmp), '-I'+str(args.sdk/'include'),
-        'tools/face_bake.c', 'src/face.c', *libs(args.sdk, NATIVE_WINDOWS), '-o', exe)
+        'tools/face_bake.c', 'src/face.c', 'src/palette.c', *libs(args.sdk, NATIVE_WINDOWS), '-o', exe)
     run(exe, res/'AvatarBrowMasks.png', res/'FacialHair.png')
 print('Imported',len(entries),'expressions on both heads')

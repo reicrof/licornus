@@ -63,16 +63,16 @@ int main(void) {
     }
     assert(p->respawn == 0);
     for (int side = 0; side < 4; side++) {
-        V u = forward(side * LC_PI / 2);
+        V u = lc_forward(side * LC_PI / 2);
         q->hp = 0;
         p->disc = (Disc){.active = true,
-                         .pos = add(q->pos, mul(u, 2.3f)),
-                         .v = mul(u, -40),
+                         .pos = lc_add(q->pos, lc_mul(u, 2.3f)),
+                         .v = lc_mul(u, -40),
                          .height = 1,
                          .life = 2,
                          .ignore = -1};
         projectile(&arena, &r, 0);
-        assert(dot(p->disc.v, u) > 0 && !q->hp);
+        assert(lc_dot(p->disc.v, u) > 0 && !q->hp);
     }
     p->disc =
         (Disc){.active = true, .pos = {0, 16}, .v = {0, -40}, .height = .22f, .life = 2, .ignore = -1};
@@ -92,5 +92,14 @@ int main(void) {
     assert(p->tail == 1);
     move(&arena, p, 0, &r, (Input){0});
     assert(p->speed > 24);
+    LcScene charged = {0}, released = {0}, recovered = {0};
+    bike(&charged, &r, 0, (V){0}, 0, 0, 0, 1);
+    bike(&released, &r, 0, (V){0}, 0, 0, .36f, 0);
+    bike(&recovered, &r, 0, (V){0}, 0, 0, 0, 0);
+    assert(!strcmp(charged.actor[0].clip, "throw"));
+    assert(!strcmp(released.actor[0].clip, "throw"));
+    assert(fabsf(charged.actor[0].time - released.actor[0].time) < .00001f);
+    assert(fabsf(charged.actor[0].time - .12f) < .00001f);
+    assert(!strcmp(recovered.actor[0].clip, "ride"));
     return 0;
 }

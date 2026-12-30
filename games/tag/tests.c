@@ -1,0 +1,30 @@
+#include "game.c"
+#include <assert.h>
+int main(void) {
+    for (unsigned n = 2; n <= LC_PLAYERS; n += 10) {
+        Tag g = {0};
+        LcRound r = {
+            .winner = -1, .count = n, .dt = 1.f / 60, .capabilities = LC_MOVE | LC_TACKLE | LC_SHOVE};
+        initialize(&g, &r, &(LcSettings){0});
+        step(&g, &r);
+        g.body[1].x = 0;
+        g.body[1].distance = g.body[0].distance + 1;
+        r.pressed = SPRINT;
+        r.held = BOOST;
+        for (r.tick = 1; r.tick <= 1810 && r.winner == -1; ++r.tick) {
+            r.time = r.tick * r.dt;
+            step(&g, &r);
+            r.pressed = r.held = 0;
+            if (r.tick == 30) {
+                assert(g.it == 1 && (r.badges & 1));
+            }
+            for (unsigned j = 0; j < n; ++j) {
+                assert(!g.body[j].down);
+            }
+        }
+        assert(r.winner >= 0 && r.rank > 1);
+        for (unsigned j = 0; j < n; ++j) {
+            assert(g.ticks[r.winner] <= g.ticks[j]);
+        }
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "manifestVersion": 1, "id": "practice_physics", "version": "1.0.0",
+  "title": "Practice physics fixture", "instructions": "Detach, pause, resize and redraw.",
+  "controls": "{move}", "min": 2, "max": 2, "distribution": "package",
+  "input": {"look": "drag"},
+  "requires": {"licornusApi": 5, "features": ["character.controller", "skin.hits"]}
+}

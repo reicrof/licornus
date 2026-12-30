@@ -3,13 +3,13 @@
 #include <string.h>
 #include <stdio.h>
 
-// Decode a shared sheet only on first use. The cache is owned by the host.
+// Cache validation only. The renderer owns live textures. Decoded surfaces
+// belong to the offline neutral GLB baker and are released after each bake.
 static struct {
     char id[32];
-    SDL_Surface *image;
+    bool valid;
 } sheets[64];
 static int used;
-static float linear[256];
 static Uint8 srgb[4097];
 
 static SDL_Surface *read_sheet(const char *path, int width, int height) {
@@ -36,47 +36,48 @@ bool face_valid(const char *path) {
     return true;
 }
 static SDL_Surface *sheet(const char *id) {
-    for (int i = 0; i < used; i++) {
-        if (!strcmp(id, sheets[i].id)) {
-            return sheets[i].image;
-        }
-    }
-    if (used >= 64 || !*id || strlen(id) >= 32 ||
+    if (!id || !*id || strlen(id) >= 32 ||
         strspn(id, "abcdefghijklmnopqrstuvwxyz0123456789_-") != strlen(id)) {
         return NULL;
     }
-    int i = used++;
-    strcpy(sheets[i].id, id);
     char path[128];
-    bool stubble = !strcmp(id, "_stubble");
     snprintf(path, sizeof path, "assets/characters/faces/%s.png", id);
-    sheets[i].image = read_sheet(path, (stubble ? 3 : 2) * INK_SIZE, 2 * INK_SIZE);
-    if (!sheets[i].image) {
-        fprintf(stderr, "wardrobe: unavailable %s\n", path);
-    }
-    return sheets[i].image;
+    return read_sheet(path, (!strcmp(id, "_stubble") ? 3 : 2) * INK_SIZE, 2 * INK_SIZE);
 }
-bool face_available(const char *id) { return sheet(id) != NULL; }
-void face_shutdown(void) {
+bool face_available(const char *id) {
+    if (!id || !*id || strlen(id) >= 32) {
+        return false;
+    }
     for (int i = 0; i < used; i++) {
-        SDL_DestroySurface(sheets[i].image);
+        if (!strcmp(id, sheets[i].id)) {
+            return sheets[i].valid;
+        }
     }
-    used = 0;
+    SDL_Surface *png = sheet(id);
+    bool ok = png != NULL;
+    SDL_DestroySurface(png);
+    if (!ok) {
+        fprintf(stderr, "wardrobe: unavailable assets/characters/faces/%s.png\n", id);
+    }
+    if (used < 64) {
+        strcpy(sheets[used].id, id);
+        sheets[used++].valid = ok;
+    }
+    return ok;
 }
+void face_shutdown(void) { used = 0; }
 static void rgb(float *out, unsigned color) {
+    const float *linear = palette_linear();
     for (int c = 0; c < 3; c++) {
         out[c] = linear[(color >> (16 - 8 * c)) & 255];
     }
 }
 static const Uint8 *row(SDL_Surface *image, int y) { return (Uint8 *)image->pixels + y * image->pitch; }
-// Composite in linear light. The exporter separates ink from tint weights so
+// Standalone GLB export only. Composite in linear light. The exporter separates ink from tint weights so
 // changing an iris never repaints a pupil, eyelash, highlight or white of an eye.
 SDL_Surface *face_texture(const FaceStyle *style, const char *id) {
+    const float *linear = palette_linear();
     if (!srgb[4096]) {
-        for (int i = 0; i < 256; i++) {
-            float v = i / 255.f;
-            linear[i] = v <= .04045f ? v / 12.92f : powf((v + .055f) / 1.055f, 2.4f);
-        }
         for (int i = 0; i <= 4096; i++) {
             float v = i / 4096.f;
             srgb[i] = lroundf(255 * (v <= .0031308f ? v * 12.92f : 1.055f * powf(v, 1 / 2.4f) - .055f));
@@ -87,14 +88,10 @@ SDL_Surface *face_texture(const FaceStyle *style, const char *id) {
         id = "normal";
         ink = sheet(id);
     }
-    SDL_Surface *out = SDL_CreateSurface(ATLAS_W, ATLAS_H, SDL_PIXELFORMAT_RGBA32);
+    SDL_Surface *out = wardrobe_palette(style->colors);
     if (!out) {
+        SDL_DestroySurface(ink);
         return NULL;
-    }
-    for (int i = 0; i < 16; i++) {
-        unsigned c = style->colors[i];
-        SDL_Rect rect = {i * ATLAS_W / 16, 0, ATLAS_W / 16, 64};
-        SDL_FillSurfaceRect(out, i ? &rect : NULL, SDL_MapSurfaceRGB(out, c >> 16, c >> 8, c));
     }
     if (!ink) {
         return out;
@@ -136,5 +133,7 @@ SDL_Surface *face_texture(const FaceStyle *style, const char *id) {
             }
         }
     }
+    SDL_DestroySurface(stubble);
+    SDL_DestroySurface(ink);
     return out;
 }

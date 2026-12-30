@@ -1,7 +1,7 @@
 #pragma once
-#include <SDL3/SDL.h>
+#include "palette.h"
 // Each PNG has two body fits above two corresponding iris and brow masks.
-enum { INK_SIZE = 320, ATLAS_W = 448, ATLAS_H = 512, INK_X = 64, INK_Y = 128 };
+enum { INK_SIZE = 320, INK_X = 64, INK_Y = 128 };
 typedef struct {
     unsigned colors[16];
     int fit, stubble;

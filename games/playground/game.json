@@ -1,0 +1,59 @@
+{
+  "manifestVersion": 1,
+  "id": "playground",
+  "version": "1.0.0",
+  "title": "Playground",
+  "instructions": "Try your character on an open floor.",
+  "controls": "{boost}{left}{guard}{right} move    {action} jump or rise    {sprint} tackle    {throw} shove    {recall} ragdoll",
+  "min": 1,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 5,
+    "features": [
+      "humanoid.hands",
+      "character.controller",
+      "skin.hits"
+    ],
+    "assets": []
+  },
+  "role": "studio",
+  "studioTools": [
+    "firstPerson",
+    "fall",
+    "laser"
+  ],
+  "input": {
+    "look": "drag",
+    "primary": "throw",
+    "shift": "sprint"
+  },
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Try your character on an open floor.",
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "Controls"
+      },
+      {
+        "type": "control",
+        "binding": "{boost} {left} {guard} {right}",
+        "text": "Move",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{action}",
+        "text": "Jump / get up",
+        "gesture": "press"
+      },
+      {
+        "type": "text",
+        "text": "Experiment with the shared character controller and physics tools. Practice never awards points."
+      }
+    ]
+  }
+}

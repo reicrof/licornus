@@ -1,0 +1,512 @@
+#include "host.h"
+
+static void end_phase(App *a, LcPrepPhase phase, LcPresentationEnd why) {
+    const LcCinematic *c = &current(a)->game->cinematic;
+    if (!a->prep.presentationActive) {
+        return;
+    }
+    if (c->end) {
+        c->end(a->prep.presentation, &a->prep.context, phase, why);
+    }
+    a->prep.presentationActive = false;
+    clear_cues(a);
+    falls_clear(a);
+}
+static void begin_phase(App *a) {
+    LcPrepPhase phase = a->prep.flow.phase;
+    if (phase != LC_PREP_CINEMATIC && phase != LC_PREP_BRIEFING) {
+        return;
+    }
+    const LcCinematic *c = &current(a)->game->cinematic;
+    if (!c->draw) {
+        return;
+    }
+    a->prep.presentationActive = true;
+    a->prep.presentationTick = 0;
+    a->prep.presentationPrevious = -FW_TICK_DT;
+    if (c->begin) {
+        c->begin(a->prep.presentation, &a->prep.context, phase);
+    }
+}
+void preparation_focus(App *a, bool focus) {
+    focus = focus && a->prep.configured &&
+            (current(a)->game->practice.mode != LC_CUSTOM_PRACTICE || a->prep.customPracticeActive);
+    if (a->prep.focused == focus) {
+        return;
+    }
+    a->prep.focused = focus;
+    if (focus) {
+        a->inputLost = false;
+    }
+    controls_clear(a);
+}
+static void end_practice(App *a) {
+    if (a->prep.customPracticeActive) {
+        const LcPractice *p = &current(a)->game->practice;
+        if (p->end) {
+            p->end(a->prep.practiceState, &a->prep.context);
+        }
+        a->prep.customPracticeActive = false;
+    }
+    free(a->prep.practiceState);
+    a->prep.practiceState = NULL;
+    preparation_focus(a, false);
+}
+void preparation_close(fw_game_t *g) {
+    App *a = g->state;
+    if (current(a) && current(a)->game) {
+        end_phase(a, a->prep.flow.phase, LC_ABORTED);
+        end_practice(a);
+    }
+    free(a->prep.presentation);
+    a->prep.presentation = NULL;
+    a->prep.flow.phase = LC_PREP_CLOSED;
+    a->prep.overlay.count = 0;
+    a->intro = false;
+}
+void preparation_context(App *a) {
+    LcPregameContext *c = &a->prep.context;
+    c->session = a->prep.session.id;
+    c->game_id = current(a)->id;
+    c->count = (a->current == STUDIO_SLOT ? a->lab.bots : a->bots) + 1;
+    c->local = 0;
+    c->authority = true;
+    c->reduced_motion = a->profile.reducedMotion;
+    c->round_info = (LcRound){.count = c->count,
+                              .seed = c->seed,
+                              .dt = FW_TICK_DT,
+                              .winner = -1,
+                              .capabilities = current(a)->capabilities,
+                              .logo = a->profile.value[LOGO]};
+    memcpy(c->round_info.color, a->colors, sizeof c->round_info.color);
+    for (unsigned k = 0; k < 2; ++k) {
+        c->round_info.metal[k] = palette[a->profile.value[METAL1 + k]];
+    }
+    for (unsigned k = 0; k < c->count; ++k) {
+        c->players[k] = (LcParticipant){
+            .id = k + 1, .color = a->colors[k], .human = k == 0, .connected = true, .participant = true};
+        if (!k) {
+            SET(c->players[k].name, "%s", a->profile.name);
+        } else {
+            SET(c->players[k].name, "Bot %u", k);
+        }
+    }
+}
+void preparation_guide(App *a) {
+    Item *i = current(a);
+    a->prep.guide = i->tutorial ? *i->tutorial : (LcTutorial){0};
+    if (!a->prep.guide.count) {
+        lc_guide_control(&a->prep.guide, i->controls, "", LC_GESTURE_PRESS);
+    }
+    if (i->game->tutorial) {
+        i->game->tutorial(&a->prep.context, &a->prep.guide);
+    }
+    if (a->prep.guide.count > LC_GUIDE_BLOCKS) {
+        a->prep.guide.count = LC_GUIDE_BLOCKS;
+    }
+}
+static void begin_practice(fw_game_t *g) {
+    App *a = g->state;
+    const LcGame *game = current(a)->game;
+    const LcPractice *p = &game->practice;
+    a->prep.practiceTick = 0;
+    if (p->mode == LC_CUSTOM_PRACTICE) {
+        a->prep.practiceState = calloc(1, p->state_size ? p->state_size : 1);
+        if (!a->prep.practiceState) {
+            report(a, NULL, "Practice is unavailable: allocation failed. Start to retry.");
+            return;
+        }
+        a->prep.customPracticeActive = true;
+        if (p->begin) {
+            p->begin(a->prep.practiceState, &a->prep.context);
+        }
+    }
+    preparation_draw(a);
+}
+static bool commit_settings(App *a, LcSettings draft) {
+    LcSettings *old = &a->prep.context.settings;
+    if (!prep_settings_valid(&draft)) {
+        report(a, NULL, "Game supplied invalid settings");
+        return false;
+    }
+    bool roundChanged = memcmp(draft.round.value, old->round.value, sizeof draft.round.value) != 0;
+    bool localChanged = memcmp(draft.local.value, old->local.value, sizeof draft.local.value) != 0;
+    draft.round.revision = old->round.revision + (!old->round.revision || roundChanged);
+    draft.local.revision = old->local.revision + (!old->local.revision || localChanged);
+    LcPregameContext context = a->prep.context;
+    context.settings = draft;
+    LcBindings bindings;
+    if (!resolve_bindings(a, &context, &bindings)) {
+        return false;
+    }
+    if (memcmp(&bindings, &a->gameBindings, sizeof bindings)) {
+        controls_clear(a);
+    }
+    a->gameBindings = bindings;
+    bool persist = localChanged || (current(a)->game->settings && !old->local.revision);
+    *old = draft;
+    if (persist) {
+        store_preferences(a, current(a)->id, &draft.local);
+    }
+    return true;
+}
+static void reset_practice(fw_game_t *g) {
+    App *a = g->state;
+    end_practice(a);
+    a->timer = 0;
+    reset_round(g, true, lc_draw(&a->prep.practiceSeed, 0x7fffffff));
+    begin_practice(g);
+}
+void preparation_open(fw_game_t *g) {
+    App *a = g->state;
+    if (!a->prep.session.id) {
+        prep_session_begin(&a->prep.session);
+    }
+    LcPregameContext previous = a->prep.context;
+    bool reopening = a->prep.reopening;
+    a->prep.configured = false;
+    a->prep.reopening = false;
+    a->prep.context =
+        (LcPregameContext){.round = reopening ? previous.round : ++a->prep.session.next_round,
+                           .seed = reopening ? previous.seed : pick(a, 0x7fffffff),
+                           .settings = {.round = reopening ? previous.settings.round : (LcPreparation){0},
+                                        .local = game_preferences(a, current(a)->id)}};
+    a->prep.practiceSeed = a->prep.context.seed ^ 0x85ebca6bu;
+    a->prep.flow = (PrepFlow){
+        .session = a->prep.session.id, .round = a->prep.context.round, .phase = LC_PREP_TUTORIAL};
+    a->prep.scroll = 0;
+    a->prep.guideDetail = -1;
+    a->prep.overlay.count = 0;
+    preparation_context(a);
+    preparation_surface(g);
+    LcSettings draft = a->prep.context.settings;
+    if (current(a)->game->settings) {
+        current(a)->game->settings(&a->prep.context, &draft);
+    }
+    if (!commit_settings(a, draft)) {
+        a->prep.guide = current(a)->tutorial ? *current(a)->tutorial : (LcTutorial){0};
+        return;
+    }
+    a->prep.configured = true;
+    preparation_guide(a);
+    reset_practice(g);
+}
+void preparation_roster(fw_game_t *g, int bots) {
+    App *a = g->state;
+    if (a->screen != HOW || bots == a->bots) {
+        return;
+    }
+    a->bots = bots;
+    a->prep.reopening = true;
+    start(g, a->current);
+}
+void preparation_action(fw_game_t *g, unsigned id, float value) {
+    App *a = g->state;
+    const LcGame *game = current(a)->game;
+    if (a->screen != HOW || !a->prep.configured || !game->configure || !isfinite(value)) {
+        return;
+    }
+    LcSettings draft = a->prep.context.settings;
+    LcTutorialAction action = {a->prep.context.session, a->prep.context.round,
+                               a->prep.context.players[a->prep.context.local].id, id, value};
+    LcConfigureResult result = game->configure(&a->prep.context, &action, &draft);
+    if (result != LC_APPLY_CHANGE && result != LC_RESTART_PRACTICE) {
+        return;
+    }
+    const LcSettings *old = &a->prep.context.settings;
+    if (!memcmp(draft.round.value, old->round.value, sizeof draft.round.value) &&
+        !memcmp(draft.local.value, old->local.value, sizeof draft.local.value)) {
+        return;
+    }
+    if (!commit_settings(a, draft)) {
+        return;
+    }
+    preparation_guide(a);
+    if (result == LC_RESTART_PRACTICE) {
+        reset_practice(g);
+    }
+}
+void preparation_practice(fw_game_t *g) {
+    App *a = g->state;
+    const LcPractice *p = &current(a)->game->practice;
+    a->prep.overlay.count = 0;
+    if (!a->prep.configured) {
+        a->scene = (LcScene){0};
+        controls_consume(a);
+        return;
+    }
+    controls_refresh(a);
+    if (p->mode == LC_GAME_PRACTICE) {
+        if (!a->round.inputActive) {
+            draw_round(a);
+            return;
+        }
+        sample_round(a);
+        if (a->round.winner != -1 && ++a->timer > RATE) {
+            reset_round(g, true, lc_draw(&a->prep.practiceSeed, 0x7fffffff));
+            a->timer = 0;
+        }
+    } else if (p->mode == LC_CUSTOM_PRACTICE && a->prep.customPracticeActive) {
+        LcInput input = lc_input(&a->round);
+        step_practice_with_falls(p, a->prep.practiceState, &a->prep.context, &input, FW_TICK_DT,
+                                 fall_motion(a));
+        a->scene = (LcScene){0};
+        draw_practice_with_falls(p, a->prep.practiceState, &a->prep.context, &a->scene, &a->prep.overlay,
+                                 fall_motion(a));
+        submit_cues(a);
+        ++a->prep.practiceTick;
+        controls_consume(a);
+    } else {
+        a->scene = (LcScene){0};
+    }
+}
+static void draw_presentation(App *a, LcPresentationTime time) {
+    a->prep.overlay.count = 0;
+    const LcCinematic *c = &current(a)->game->cinematic;
+    time.previous = a->prep.presentationPrevious;
+    time.dt = fmaxf(0, time.elapsed - fmaxf(0, time.previous));
+    a->prep.presentationTime = time;
+    a->prep.presentationPrevious = time.elapsed;
+    step_presentation_with_falls(c, a->prep.presentation, &a->prep.context, &time, fall_motion(a));
+    a->scene = (LcScene){0};
+    draw_presentation_with_falls(c, a->prep.presentation, &a->prep.context, &time, &a->scene,
+                                 &a->prep.overlay, fall_motion(a));
+    ++a->prep.presentationTick;
+    submit_cues(a);
+}
+void preparation_scene(App *a) {
+    if (a->prep.presentationActive) {
+        draw_presentation(a, prep_time(&a->prep.flow, FW_TICK_DT));
+    } else {
+        a->prep.overlay.count = 0;
+        draw_round(a);
+        a->scene.audio.count = 0;
+        a->scene.burstCount = 0;
+    }
+}
+void preparation_start(fw_game_t *g) {
+    App *a = g->state;
+    if (a->screen != HOW || !a->prep.configured) {
+        return;
+    }
+    const LcGame *game = current(a)->game;
+    LcPregameTiming timing = lc_pregame_timing(0, 0);
+    preparation_context(a);
+    if (game->practice.mode == LC_CUSTOM_PRACTICE && !a->prep.customPracticeActive) {
+        begin_practice(g);
+        if (!a->prep.customPracticeActive) {
+            return;
+        }
+    }
+    if (game->ready) {
+        char reason[160] = "Preparation is not ready";
+        const void *state = a->prep.customPracticeActive ? a->prep.practiceState : NULL;
+        if (!game->ready(&a->prep.context, state, reason, sizeof reason)) {
+            reason[sizeof reason - 1] = 0;
+            report(a, NULL, "%s", reason);
+            return;
+        }
+    }
+    if (game->cinematic.timing) {
+        timing = game->cinematic.timing(&a->prep.context);
+    }
+    if (!prep_timing_valid(timing)) {
+        report(a, NULL, "Game supplied an invalid presentation duration");
+        return;
+    }
+    bool show =
+        game->cinematic.policy == LC_FIRST_PER_SESSION && !prep_consumed(&a->prep.session, game->id);
+    PrepFlow flow;
+    prep_flow_begin(&flow, a->prep.context.session, a->prep.context.round, timing, show);
+    if (flow.phase == LC_PREP_CINEMATIC || flow.phase == LC_PREP_BRIEFING) {
+        a->prep.presentation = calloc(1, game->cinematic.state_size ? game->cinematic.state_size : 1);
+        if (!a->prep.presentation) {
+            report(a, NULL, "Cannot allocate presentation");
+            return;
+        }
+    }
+    end_practice(a);
+    reset_round(g, false, a->prep.context.seed);
+    a->prep.flow = flow;
+    prep_roster(&a->prep.flow, a->prep.context.players, a->prep.context.count);
+    a->screen = COUNTDOWN;
+    preparation_surface(g);
+    a->prep.countdownCue = -1;
+    a->intro = a->prep.flow.phase == LC_PREP_CINEMATIC;
+    a->timer = (int)ceil(a->prep.flow.go_at * RATE);
+    begin_phase(a);
+    preparation_scene(a);
+}
+static void transition(App *a, LcPrepPhase old) {
+    if (old == a->prep.flow.phase) {
+        return;
+    }
+    if (old == LC_PREP_CINEMATIC) {
+        prep_consume(&a->prep.session, current(a)->id);
+    }
+    end_phase(a, old, a->prep.flow.skipped && old == LC_PREP_CINEMATIC ? LC_SKIPPED : LC_COMPLETED);
+    begin_phase(a);
+}
+void preparation_vote(fw_game_t *g) {
+    App *a = g->state;
+    PrepFlow *f = &a->prep.flow;
+    if (a->screen != COUNTDOWN || f->phase != LC_PREP_CINEMATIC) {
+        return;
+    }
+    prep_vote(f, f->session, f->round, a->prep.context.players[0].id);
+    LcPrepPhase old = f->phase;
+    prep_skip(f);
+    transition(a, old);
+    if (old != f->phase) {
+        a->prep.countdownCue = -1;
+        preparation_scene(a);
+    }
+    a->intro = f->phase == LC_PREP_CINEMATIC;
+    a->timer = (int)ceil(fmax(0, f->go_at - f->age) * RATE);
+}
+void preparation_tick(fw_game_t *g) {
+    App *a = g->state;
+    PrepFlow *f = &a->prep.flow;
+    LcPrepPhase old = f->phase;
+    prep_roster(f, a->prep.context.players, a->prep.context.count);
+    prep_skip(f);
+    transition(a, old);
+    /* Visit every nonempty phase, even when two boundaries fall within one
+     * fixed tick. The outgoing callback receives its final sample before end. */
+    double remaining = FW_TICK_DT;
+    while (remaining > 0 && f->phase != LC_PREP_PLAYING) {
+        old = f->phase;
+        double boundary = old == LC_PREP_CINEMATIC ? f->cinematic_end
+                          : old == LC_PREP_BRIEFING ? f->briefing_end : f->go_at;
+        double dt = fmin(remaining, fmax(0, boundary - f->age));
+        prep_advance(f, dt);
+        if (old != f->phase && a->prep.presentationActive) {
+            PrepFlow outgoing = *f;
+            outgoing.phase = old;
+            outgoing.age = boundary;
+            draw_presentation(a, prep_time(&outgoing, FW_TICK_DT));
+        }
+        transition(a, old);
+        remaining -= dt;
+    }
+    a->intro = f->phase == LC_PREP_CINEMATIC;
+    a->timer = (int)ceil(fmax(0, f->go_at - f->age) * RATE);
+    int cue = (int)floor(f->age - f->countdown_start);
+    if (cue >= 0 && cue < 3 && cue != a->prep.countdownCue) {
+        play_feedback(a, a->start);
+        a->prep.countdownCue = cue;
+    }
+    preparation_scene(a);
+    if (f->phase == LC_PREP_PLAYING) {
+        prep_consume(&a->prep.session, current(a)->id);
+        free(a->prep.presentation);
+        a->prep.presentation = NULL;
+        a->prep.overlay.count = 0;
+        a->screen = LIVE;
+        preparation_focus(a, false);
+        controls_refresh(a);
+    }
+}
+
+void preparation_surface(const fw_game_t *g) {
+    App *a = g->state;
+    fw_viewport_t viewport = fw_game_viewport(g);
+    float width = viewport.width > 0 ? viewport.width : 1280;
+    float height = viewport.height > 0 ? viewport.height : 720;
+    bool embedded = a->screen == HOW && !in_playground(a) && current(a) &&
+                    current(a)->game->practice.mode != LC_NO_PRACTICE;
+    a->prep.context.surface = prep_surface(width, height, embedded, &a->prep.viewport);
+    a->prep.sourceView.viewport = viewport;
+    a->prep.sourceView.viewport.width = width;
+    a->prep.sourceView.viewport.height = height;
+    a->scale = fminf(width / 1280, height / 720);
+    a->xoff = (width - 1280 * a->scale) / 2;
+    a->yoff = (height - 720 * a->scale) / 2;
+    controls_refresh(a);
+}
+/* Draw may run again after a resize without a simulation tick. Cues are only
+ * submitted by the tick path; redraw never advances state or audio. */
+void preparation_draw(App *a) {
+    Item *item = current(a);
+    if (!item || !item->game || in_playground(a)) {
+        return;
+    }
+    if (a->screen == HOW) {
+        a->prep.overlay.count = 0;
+        if (!a->prep.configured) {
+            a->scene = (LcScene){0};
+            return;
+        }
+        const LcPractice *p = &item->game->practice;
+        if (p->mode == LC_CUSTOM_PRACTICE && a->prep.customPracticeActive) {
+            a->scene = (LcScene){0};
+            draw_practice_with_falls(p, a->prep.practiceState, &a->prep.context, &a->scene,
+                                     &a->prep.overlay, fall_motion(a));
+        } else if (p->mode == LC_GAME_PRACTICE) {
+            draw_round(a);
+        } else {
+            a->scene = (LcScene){0};
+        }
+        falls_publish(a);
+    } else if (a->screen == COUNTDOWN) {
+        a->prep.overlay.count = 0;
+        if (a->prep.presentationActive) {
+            a->scene = (LcScene){0};
+            draw_presentation_with_falls(&item->game->cinematic, a->prep.presentation, &a->prep.context,
+                                         &a->prep.presentationTime, &a->scene, &a->prep.overlay,
+                                         fall_motion(a));
+            falls_publish(a);
+        } else {
+            draw_round(a);
+        }
+    }
+}
+
+void preparation_atlas(fw_game_t *g) {
+    App *a = g->state;
+    Item *i = current(a);
+    bool presentation = (a->screen == HOW || a->screen == COUNTDOWN) && !in_playground(a);
+    const fw_sprite_atlas_t *atlas = a->menuAtlas;
+    if (presentation && i && i->imageCount) {
+        if (!i->pregameAtlas) {
+            char path[768];
+            SET(path, "%s/assets/tutorial.png", i->dir);
+            i->pregameAtlas = fw_renderer_load_sprite_atlas(g->renderer, path, 1, 1);
+        }
+        if (i->pregameAtlas) {
+            atlas = i->pregameAtlas;
+        }
+    }
+    a->menuArt = atlas == a->menuAtlas && atlas;
+    if (atlas) {
+        fw_renderer_set_ui_atlas(g->renderer, atlas);
+    }
+}
+void preparation_post(fw_game_t *g, const fw_view_t *v, fw_frame_overlay_t *out) {
+    App *a = g->state;
+    if (a->screen != HOW || in_playground(a) || current(a)->game->practice.mode == LC_NO_PRACTICE) {
+        return;
+    }
+    PregameHost *p = &a->prep;
+    if (!p->viewportShader) {
+        p->viewportShader = fw_renderer_load_post_shader(g->renderer, "practice.frag", 16);
+    }
+    if (!p->viewportShader) {
+        return;
+    }
+    p->sourceView = *v;
+    preparation_surface(g);
+    p->postUniforms[0] = (p->viewport.x * a->scale + a->xoff) / v->viewport.width;
+    p->postUniforms[1] = (p->viewport.y * a->scale + a->yoff) / v->viewport.height;
+    p->postUniforms[2] = p->viewport.w * a->scale / v->viewport.width;
+    p->postUniforms[3] = p->viewport.h * a->scale / v->viewport.height;
+    p->postPass = (fw_post_pass_t){p->viewportShader, p->postUniforms};
+    out->post = (fw_post_chain_t){&p->postPass, 1};
+}
+fw_game_event_t preparation_pointer(const App *a, const fw_game_event_t *e) {
+    fw_game_event_t mapped = *e;
+    const LcRect *r = &a->prep.viewport;
+    mapped.x = (e->x - a->xoff - r->x * a->scale) / (r->w * a->scale) * a->prep.sourceView.viewport.width;
+    mapped.y = (e->y - a->yoff - r->y * a->scale) / (r->h * a->scale) * a->prep.sourceView.viewport.height;
+    return mapped;
+}

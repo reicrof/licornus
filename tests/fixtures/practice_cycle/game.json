@@ -1,0 +1,6 @@
+{
+  "manifestVersion": 1, "id": "practice_cycle", "version": "1",
+  "title": "Practice cycle fixture", "instructions": "Press Action to finish practice.",
+  "controls": "{action}", "min": 2, "max": 12, "distribution": "package",
+  "requires": {"licornusApi": 5, "features": [], "assets": []}
+}

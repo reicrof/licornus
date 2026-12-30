@@ -3,24 +3,72 @@
   "id": "quick_tap",
   "version": "1.0.0",
   "title": "Quick Tap",
-  "instructions": "Land the last tap on the shared counter. Save a charge for the finish!",
-  "controls": "Tap Action to press the button",
+  "instructions": "Land the final press. Five charges refill one at a time.",
+  "controls": "Press {action} or click the button",
   "min": 2,
   "max": 12,
   "distribution": "bundled",
   "requires": {
-    "licornusApi": 1,
+    "licornusApi": 5,
     "features": [
       "humanoid.hands"
+    ],
+    "parts": [
+      "base",
+      "cap"
     ],
     "assets": [
       "characters.humanoid",
       "animations.idle",
-      "local.button_press"
+      "local.button_press",
+      "props.stage",
+      "images.tutorial"
     ]
   },
   "optionalAssets": [
     "faces.focused",
-    "sound.tap"
-  ]
+    "sound.press",
+    "sound.cheer",
+    "sound.door",
+    "sound.flame",
+    "sound.cry0",
+    "sound.cry1",
+    "sound.cry2",
+    "sound.cry3",
+    "sound.cry4",
+    "sound.cry5",
+    "sound.cry6",
+    "sound.cry7",
+    "sound.cry8",
+    "sound.cry9",
+    "sound.cry10",
+    "sound.cry11"
+  ],
+  "cinematic": {
+    "policy": "first_per_session"
+  },
+  "tutorial": {
+    "objective": "Land the final press. Five charges refill one at a time.",
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "Controls"
+      },
+      {
+        "type": "control",
+        "binding": "{action} / {primary}",
+        "text": "Press the central button",
+        "gesture": "alternatives"
+      },
+      {
+        "type": "text",
+        "text": "Spend your five charges wisely. They refill one at a time. Whoever lands the final accepted press wins."
+      },
+      {
+        "type": "image",
+        "text": "A shared button, one winning press.",
+        "image": "tutorial"
+      }
+    ]
+  }
 }

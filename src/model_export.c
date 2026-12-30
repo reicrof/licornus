@@ -2,6 +2,7 @@
 #include <fieldwork/json_view.h>
 #include <SDL3/SDL.h>
 #include <math.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -231,7 +232,9 @@ static unsigned char *append_clip(Glb *g, const Clip *c, const char *name, fw_al
     } else if (elements(j, g->animations)) {
         add(anim, ",");
     }
-    add(anim, "{\"name\":\"%s\",\"extras\":{\"licornusSource\":\"%s\"},\"samplers\":[", name, c->owner);
+    add(anim,
+        "{\"name\":\"%s\",\"extras\":{\"licornusSource\":\"%s\",\"licornusFrames\":%u},\"samplers\":[",
+        name, c->owner, c->frames);
     add(v, ",{\"buffer\":0,\"byteOffset\":%u,\"byteLength\":%u}", offset, 4 * frames);
     add(a,
         ",{\"bufferView\":%d,\"componentType\":5126,\"count\":%u,\"type\":\"SCALAR\",\"min\":[0],\"max\":[%"
@@ -400,5 +403,223 @@ done:
     free(out);
     fw_alloc_release(temp);
     fw_alloc_release(assets);
+    return ok;
+}
+
+// Read only the dense, uniformly timed float channels emitted by append_clip.
+// Keep their original keys (including single-key hand poses) for the shared
+// sampler. The final GLB viewer uses Fieldwork's normal resampled animations.
+static struct {
+    unsigned char *bytes;
+    size_t size;
+    Clip clips[128];
+    int count;
+} humanoid;
+
+void humanoid_close(void) {
+    for (int i = 0; i < humanoid.count; ++i) {
+        free(humanoid.clips[i].tracks);
+    }
+    free(humanoid.bytes);
+    memset(&humanoid, 0, sizeof humanoid);
+}
+const void *humanoid_template(size_t *size) {
+    *size = humanoid.size;
+    return humanoid.bytes;
+}
+const Clip *humanoid_clip_at(int index) {
+    return index >= 0 && index < humanoid.count ? &humanoid.clips[index] : NULL;
+}
+const Clip *humanoid_clip(const char *name) {
+    for (int i = 0; i < humanoid.count; ++i) {
+        if (!strcmp(humanoid.clips[i].name, name)) {
+            return &humanoid.clips[i];
+        }
+    }
+    return NULL;
+}
+bool humanoid_load_clip(Clip *out, const char *name, const char *loose) {
+    if (loose && SDL_GetPathInfo(loose, NULL)) {
+        return clip_load(out, "licornus", name, loose);
+    }
+    const Clip *clip = humanoid_clip(name);
+    if (!clip) {
+        fprintf(stderr, "licornus / %s / humanoid: missing baked clip\n", name);
+        return false;
+    }
+    // Owned by the caller, like clip_load. Bindings may outlive a catalog refresh.
+    *out = *clip;
+    size_t bytes = clip->count * sizeof(Track);
+    out->tracks = malloc(bytes);
+    if (!out->tracks) {
+        return false;
+    }
+    memcpy(out->tracks, clip->tracks, bytes);
+    return true;
+}
+
+static int integer(const fw_json_view_t *j, int obj, const char *key) {
+    int t = fw_json_field(j, obj, key);
+    if (t < 0 || j->tokens[t].kind != FW_JSON_LITERAL) {
+        return -1;
+    }
+    char *end;
+    long n = strtol(j->text + j->tokens[t].begin, &end, 10);
+    return n >= 0 && n <= INT_MAX && end == j->text + j->tokens[t].end ? (int)n : -1;
+}
+static int element(const fw_json_view_t *j, int list, int index) {
+    if (list < 0 || index < 0 || j->tokens[list].kind != FW_JSON_ARRAY) {
+        return -1;
+    }
+    for (int i = list + 1; i < j->tokens[list].next; i = j->tokens[i].next) {
+        if (!index--) {
+            return i;
+        }
+    }
+    return -1;
+}
+static const unsigned char *keys(const Glb *g, int index, unsigned frames, unsigned width) {
+    const fw_json_view_t *j = &g->json;
+    int a = element(j, g->accessors, index);
+    if (a < 0 || integer(j, a, "componentType") != 5126 || integer(j, a, "count") != (int)frames ||
+        fw_json_field(j, a, "byteOffset") >= 0) {
+        return NULL;
+    }
+    char type[8];
+    if (!fw_json_string(j, fw_json_field(j, a, "type"), type, sizeof type) ||
+        strcmp(type, width == 1   ? "SCALAR"
+                     : width == 3 ? "VEC3"
+                                  : "VEC4")) {
+        return NULL;
+    }
+    int v = element(j, g->views, integer(j, a, "bufferView"));
+    if (v < 0 || integer(j, v, "buffer") != 0 || fw_json_field(j, v, "byteStride") >= 0) {
+        return NULL;
+    }
+    int at = integer(j, v, "byteOffset"), bytes = integer(j, v, "byteLength");
+    return at >= 0 && (unsigned)at <= g->len && bytes == (int)(frames * width * sizeof(float)) &&
+                   (unsigned)bytes <= g->len - at
+               ? g->bin + at
+               : NULL;
+}
+static bool read_animation(const Glb *g, int anim, const fw_rig_t *rig, Clip *c) {
+    const fw_json_view_t *j = &g->json;
+    int extra = fw_json_field(j, anim, "extras"), samplers = fw_json_field(j, anim, "samplers");
+    int channels = fw_json_field(j, anim, "channels"), count = elements(j, channels);
+    if (extra < 0 || count < 1 || count > JOINTS || elements(j, samplers) != count ||
+        !fw_json_string(j, fw_json_field(j, anim, "name"), c->name, sizeof c->name) ||
+        !clean_name(c->name) || humanoid_clip(c->name)) {
+        return false;
+    }
+    strcpy(c->owner, "licornus");
+    c->frames = integer(j, extra, "licornusFrames");
+    if (!c->frames || c->frames > SAMPLES) {
+        return false;
+    }
+    unsigned n = c->frames == 1 ? 2 : c->frames;
+    int input = integer(j, samplers + 1, "input");
+    const unsigned char *times = keys(g, input, n, 1);
+    if (!times) {
+        return false;
+    }
+    memcpy(&c->duration, times + (n - 1) * sizeof(float), sizeof(float));
+    if (!(c->duration > 0) || !isfinite(c->duration)) {
+        return false;
+    }
+    for (unsigned k = 0; k < n; ++k) {
+        float seconds;
+        memcpy(&seconds, times + k * sizeof(float), sizeof seconds);
+        if (!isfinite(seconds) || fabsf(seconds - c->duration * ((float)k / (n - 1))) > .00001f) {
+            return false;
+        }
+    }
+    c->tracks = calloc(count, sizeof *c->tracks);
+    if (!c->tracks) {
+        return false;
+    }
+    int sampler = samplers + 1;
+    for (int t = channels + 1; t < j->tokens[channels].next; t = j->tokens[t].next) {
+        Track *track = &c->tracks[c->count];
+        int target = fw_json_field(j, t, "target");
+        if (target < 0 || integer(j, t, "sampler") != (int)c->count ||
+            integer(j, sampler, "input") != input) {
+            return false;
+        }
+        int node = element(j, g->nodes, integer(j, target, "node"));
+        char path[16];
+        if (node < 0 || !fw_json_string(j, fw_json_field(j, target, "path"), path, sizeof path) ||
+            !fw_json_string(j, fw_json_field(j, node, "name"), track->name, sizeof track->name)) {
+            return false;
+        }
+        int joint = fw_rig_joint(rig, track->name);
+        track->translation = !strcmp(path, "translation");
+        if (joint < 0 || (!track->translation && strcmp(path, "rotation"))) {
+            return false;
+        }
+        int parent = fw_rig_parent(rig, joint);
+        snprintf(track->parent, sizeof track->parent, "%s",
+                 parent < 0 ? "-" : fw_rig_joint_name(rig, parent));
+        unsigned width = track->translation ? 3 : 4;
+        const unsigned char *values = keys(g, integer(j, sampler, "output"), n, width);
+        if (!values) {
+            return false;
+        }
+        for (unsigned k = 0; k < c->frames; ++k) {
+            float *q = track->q[k];
+            memcpy(q, values + k * width * sizeof(float), width * sizeof(float));
+            float norm = 0;
+            for (unsigned b = 0; b < width; ++b) {
+                if (!isfinite(q[b])) {
+                    return false;
+                }
+                norm += q[b] * q[b];
+            }
+            if (!track->translation && fabsf(norm - 1) > .01f) {
+                return false;
+            }
+        }
+        c->count++;
+        sampler = j->tokens[sampler].next;
+    }
+    return true;
+}
+
+bool humanoid_open(const char *path) {
+    humanoid_close();
+    humanoid.bytes = lc_read(path, &humanoid.size);
+    fw_alloc_t *temp = fw_alloc_create("humanoid tracks", 128u << 20, 0);
+    Glb g;
+    bool ok = read_glb(&g, humanoid.bytes, humanoid.size, temp);
+    if (ok && g.animations >= 0) {
+        // Decode a neutral template once. Partial and game-owned clips must start
+        // on the bind pose, never on frame zero of the first shared animation.
+        fw_json_token_t span = g.json.tokens[g.animations];
+        unsigned char *list = humanoid.bytes + 20 + span.begin + 1;
+        size_t length = span.end - span.begin - 2;
+        // Keep the parsed spans pointing at the original JSON while the in-memory
+        // skin template gets an empty animation array. Nothing on disk changes.
+        size_t jsonLength = word(humanoid.bytes + 12);
+        char *original = fw_alloc_push_uninit(temp, jsonLength);
+        memcpy(original, g.json.text, jsonLength);
+        g.json.text = original;
+        memset(list, ' ', length);
+        const fw_rig_t *rig = NULL;
+        fw_alloc_t *assets = fw_alloc_create("humanoid rig", 128u << 20, 0);
+        ok = !fw_rig_decode(humanoid.bytes, humanoid.size, assets, temp, &rig);
+        for (int t = g.animations + 1; ok && t < span.next; t = g.json.tokens[t].next) {
+            Clip clip = {0};
+            if (humanoid.count < 128 && read_animation(&g, t, rig, &clip)) {
+                humanoid.clips[humanoid.count++] = clip;
+            } else {
+                fprintf(stderr, "%s / %s: invalid baked animation\n", path, clip.name);
+                free(clip.tracks);
+            }
+        }
+        fw_alloc_release(assets);
+    }
+    fw_alloc_release(temp);
+    if (!ok) {
+        humanoid_close();
+    }
     return ok;
 }

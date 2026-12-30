@@ -1,0 +1,66 @@
+{
+  "manifestVersion": 1,
+  "id": "tag",
+  "version": "1.0.0",
+  "title": "Tag",
+  "instructions": "Spend the least time as It. The red ring marks the chaser. Shove or tackle another player to pass it on.",
+  "controls": "{boost}{left}{guard}{right} move    Mouse look    {primary} tag    {sprint} tackle",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 5,
+    "features": [
+      "humanoid.hands",
+      "character.move",
+      "character.shove",
+      "character.tackle"
+    ],
+    "assets": []
+  },
+  "input": {
+    "look": "free",
+    "primary": "throw",
+    "shift": "sprint"
+  },
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Spend the least time as It. The red ring marks the chaser. Shove or tackle another player to pass it on.",
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "Controls"
+      },
+      {
+        "type": "control",
+        "binding": "{boost} {left} {guard} {right}",
+        "text": "Move",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{action}",
+        "text": "Jump / get up",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{primary}",
+        "text": "Shove to tag",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{sprint}",
+        "text": "Tackle",
+        "gesture": "press"
+      },
+      {
+        "type": "text",
+        "text": "Avoid being It. Tag another player to pass it on; the player with the least time as It wins."
+      }
+    ]
+  }
+}

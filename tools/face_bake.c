@@ -310,6 +310,11 @@ int main(int argc, char **argv) {
         return 1;
     }
     SDL_DestroySurface(base);
+    SDL_Surface *finish = wardrobe_finishes();
+    if (!finish || !SDL_SavePNG(finish, ".cache/finishes.png")) {
+        return 1;
+    }
+    SDL_DestroySurface(finish);
     face_shutdown();
     SDL_DestroySurface(beards);
     SDL_DestroySurface(brows);

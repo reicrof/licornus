@@ -74,7 +74,9 @@ def body(name,k):
         for i,r in enumerate(re.finditer(r'- vertex: \{x: (.*?), y: (.*?), z: (.*?)\}\n.*?\n.*?\n +index: (\d+)',s)):
             if i>=count: break
             delta[int(r[4])]=Vector(tuple(map(float,r.groups()[:3])))
-    colors=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]
+    # Palette slots 5, 7 and 9 carry metal finishes. Casual regions 7-9
+    # are fabric and dark accents, even when their dye matches a plate.
+    colors=[0,1,2,3,4,5,6,2,2,8,10,11,12,13,14]
     if k in (1,6):colors=[0,2,8,4,4,5,9,7,7,7,9,5,3,0,7,8]
     if k==2:colors=[0,2,8,4,6,4,9,7,7,6,6,7,2,0,7]
     for fit in range(2 if k!=6 else 1):
@@ -87,13 +89,44 @@ def body(name,k):
             vs.append(vert(pos(p)*100,pos(Vector(row[3:])),colors[c%len(colors)],[j if j<len(names) else names.index('LeftUpperLeg' if j==51 else 'RightUpperLeg' if j==52 else 'Spine') for j in w[4:]],w[:4]))
         part('body%d_%d'%(k,fit),vs,ix)
 for k,n in [(0,'Casual'),(1,'GoldenKnight'),(2,'Clue'),(6,'GoldenHelm')]:body(n,k)
+def smooth(lo,hi,x):
+    t=max(0,min(1,(x-lo)/(hi-lo)))
+    return t*t*(3-2*t)
+
+def neutral_hair(style,x,y,z):
+    # AvatarHairWind.FitFacialHair at the neutral opening, in head space.
+    w=abs(x)
+    if style in (3,4,5,6,7,8,37,38,39,40,41):
+        spread=.05*smooth(.015,.135,w)*(1-.76*smooth(.24,.355,-y))
+        rise=.023*(1-smooth(.092,.226,w)*smooth(.18,.342,-y))
+        taper=1-smooth(.04,.155,w)
+        x+=math.copysign(spread,x)
+        y+=rise-max(0,y+.174)*.28*taper
+        z+=rise*.17-spread*.34+.006*taper
+        relief=max(0,z-.48)
+        z+=relief/(1+45*relief)-relief
+    else:
+        temple=smooth(.29,.40,w)*smooth(-.32,-.18,y)
+        z+=.075*temple*(1-smooth(.11,.28,z))
+        z+=temple*.86*max(0,.192-z)
+        y-=.035*temple*smooth(-.055,.09,y)*(1-smooth(.18,.29,z))
+        x-=math.copysign(temple*.68*max(0,w-.425)*(1-smooth(.18,.285,z)),x)
+    return x,y,z
+
 def head(n,f,k):
     s,N,data,ix=mesh(f)
     vs=[]
+    channels=[tuple(map(int,v)) for v in re.findall(
+        r'stream: (\d+)\s+offset: (\d+)\s+format: (\d+)\s+dimension: (\d+)',s)
+        if v[0]=='0' and v[3]!='0']
+    # A UV channel can follow the normals in the same stream.
+    if channels[:2]!=[(0,0,0,3),(0,12,0,3)] or any(fmt for _,off,fmt,d in channels):
+        raise ValueError(f"Unsupported vertex layout in {f}: {channels}")
+    stride=max(off+4*d for _,off,fmt,d in channels)
+    rows=[struct.unpack_from('<6f',data,i*stride) for i in range(N)]
     # Project in GameJam head-local space. Split the rim so interpolation
     # across a triangle never crosses between face ink and a palette swatch.
     if k==0:
-        rows=[struct.unpack_from('<6f',data,i*24) for i in range(N)]
         seam={}
         for i in range(0,len(ix),3):
             front=sum(rows[j][2] for j in ix[i:i+3])>0
@@ -106,8 +139,9 @@ def head(n,f,k):
                     vs.append(vert((-.3896*x,1.499+.408*y,.018+.372*z),(-a,b,c),k,(names.index('Head'),0,0,0),uv=uv))
                 ix[j]=seam[key]
     else:
-        for i in range(N):
-            x,y,z,a,b,c=struct.unpack_from('<6f',data,i*24)
+        for x,y,z,a,b,c in rows:
+            if n.startswith("face"):
+                x,y,z=neutral_hair(int(n.split("_")[1]),x,y,z)
             vs.append(vert((-.3896*x,1.499+.408*y,.018+.372*z),(-a,b,c),k,(names.index('Head'),0,0,0)))
     for i in range(0,len(ix),3):ix[i],ix[i+2]=ix[i+2],ix[i]
     part(n,vs,ix)
@@ -140,8 +174,10 @@ def western(filename,k):
             if g==0:skin=max(ix,default=-1)+1
         vs=[]
         for i,p in enumerate(rows):
-            c=0 if p[11] else [4,5,2,7,8,3,10,6,9][p[8]%9]
-            vs.append(vert((-p[0],p[2],p[1]),(-p[3]/32767,p[5]/32767,p[4]/32767),c,
+            # Saloon09 uses dye IDs, not wardrobe swatch indices. Only the
+            # hardware (5) and steel (6) should pick up polished highlights.
+            c=0 if p[11] else [4,1,3,4,10,5,9,11,15][p[8]]
+            vs.append(vert((-p[0],p[2],-p[1]),(-p[3]/32767,p[5]/32767,-p[4]/32767),c,
                 [mapping[j] for j in p[-8:-4]],[x/65535 for x in p[-4:]]))
         # The western hats are disjoint components weighted to the head.
         for hat in (False, True):
@@ -178,6 +214,7 @@ suit()
 # tools/faces.py renders the default fit using the same compositor as the host.
 def glb():
     png=Path('.cache/neutral.png').read_bytes()
+    finishes=Path(".cache/finishes.png").read_bytes()
     data=inv+png
     data+=bytes(-len(data)%4)
     begin=len(data)
@@ -188,54 +225,25 @@ def glb():
         indices.extend(a+len(vertices)//52 for a in struct.unpack_from('<%dI'%t,partdata,8+52*n))
         vertices.extend(partdata[8:8+52*n])
     data+=vertices+struct.pack('<%dI'%len(indices),*indices)
+    finish_offset=len(data)
+    data+=finishes
+    data+=bytes(-len(data)%4)
     def acc(view,typ,num,code=5126,off=0):return dict(bufferView=view,byteOffset=off,componentType=code,count=num,type=typ)
     def view(offset,size):return dict(buffer=0,byteOffset=offset,byteLength=size)
     manifest=dict(asset=dict(version='2.0',generator='licornus'),scene=0,scenes=[dict(nodes=[0,len(bones)])],
         nodes=nodes,skins=[dict(joints=list(range(len(bones))),inverseBindMatrices=0)],
         meshes=[dict(primitives=[dict(attributes=dict(POSITION=1,NORMAL=2,TEXCOORD_0=3,JOINTS_0=4,WEIGHTS_0=5),indices=6,material=0)])],
-        buffers=[dict(byteLength=len(data))],bufferViews=[view(0,len(inv)),view(len(inv),len(png)),dict(**view(begin,len(vertices)),byteStride=52),view(begin+len(vertices),len(indices)*4)],
+        buffers=[dict(byteLength=len(data))],bufferViews=[view(0,len(inv)),view(len(inv),len(png)),dict(**view(begin,len(vertices)),byteStride=52),view(begin+len(vertices),len(indices)*4),view(finish_offset,len(finishes))],
         accessors=[acc(0,'MAT4',len(bones)),dict(**acc(2,'VEC3',len(vertices)//52),min=[-1,0,-1],max=[1,2,1]),acc(2,'VEC3',len(vertices)//52,off=12),acc(2,'VEC2',len(vertices)//52,off=24),acc(2,'VEC4',len(vertices)//52,5121,32),acc(2,'VEC4',len(vertices)//52,off=36),acc(3,'SCALAR',len(indices),5125)],
-        images=[dict(bufferView=1,mimeType='image/png')],textures=[dict(source=0)],
-        materials=[dict(name='Wardrobe',pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicFactor=0,roughnessFactor=.65))])
+        images=[dict(bufferView=i,mimeType='image/png') for i in (1,4)], textures=[dict(source=i) for i in (0,1)],
+        materials=[dict(name='Wardrobe',pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicRoughnessTexture=dict(index=1)))])
     s=json.dumps(manifest,separators=(',',':'))
     raw=s.encode()
     raw+=b' '*(-len(raw)%4)
     (out/'humanoid.glb').write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(raw)+len(data),len(raw),b'JSON')+raw+struct.pack('<I4s',len(data),b'BIN\0')+data)
 glb()
-def cap():
-    vs=[];ix=[]
-    def add(x,y,z,n):
-        vs.append(vert((x,y,z),n,1,(names.index("Head"),0,0,0)))
-    for j in range(7):
-        for i in range(32):
-            theta=math.tau*i/32;latitude=math.pi*j/14
-            n=(math.sin(theta)*math.cos(latitude),math.sin(latitude),math.cos(theta)*math.cos(latitude))
-            add(n[0]*.231,1.585+.166*n[1],.02+.217*n[2],n)
-            if j:
-                a,b=32*(j-1)+i,32*(j-1)+(i+1)%32
-                ix.extend([a,b,b+32,b+32,a+32,a])
-    a=len(vs)
-    for x,z in [(-.16,.1),(.16,.1),(.16,.33),(-.16,.33)]:add(x,1.59,z,(0,1,0))
-    ix.extend([a,a+2,a+1,a,a+3,a+2])
-    part("cap",vs,ix)
-cap()
-
-def helmet():
-    vs, ix = [], []
-    for row in range(16):
-        for col in range(32):
-            # A closed face shield with a painted rim and metallic shell.
-            slot = 9 if row in (5,11) else 5
-            if 4 < row < 12 and min(col,31-col) < 7:
-                slot = 8 if row == 10 else 14
-            for j,i in [(row,col),(row,col+1),(row+1,col+1),(row+1,col)]:
-                a,b = math.tau*i/32, math.pi*(j/16-.5)*.99
-                n=(math.sin(a)*math.cos(b),math.sin(b),math.cos(a)*math.cos(b))
-                vs.append(vert((n[0]*.262,1.5+.274*n[1],.02+.254*n[2]),n,slot,(names.index('Head'),0,0,0)))
-            a=len(vs)-4
-            ix.extend([a,a+1,a+2,a+2,a+3,a])
-    part('helmet',vs,ix)
-helmet()
+runpy.run_path(str(Path(__file__).with_name('cap.py')))['export'](part,vert,names.index('Head'))
+runpy.run_path(str(Path(__file__).with_name('arena_helmet.py')))['export'](part,vert,names.index('Head'))
 
 # Regenerate motion after the rig and hand poses have been written.
 runpy.run_path(str(Path(__file__).with_name('animations.py')))['export'](Path.cwd())

@@ -20,7 +20,30 @@ static unsigned differences(SDL_Surface *a, SDL_Surface *b, SDL_Surface *sheet, 
     }
     return changed;
 }
-int main(void) {
+static void check_finishes(const char *path) {
+    SDL_Surface *png = SDL_LoadPNG(path);
+    assert(png);
+    SDL_Surface *baked = SDL_ConvertSurface(png, SDL_PIXELFORMAT_RGBA32);
+    SDL_DestroySurface(png);
+    SDL_Surface *live = wardrobe_finishes();
+    assert(live && baked && baked->w == live->w && baked->h == live->h);
+    for (int y = 0; y < live->h; ++y) {
+        for (int x = 0; x < live->w; ++x) {
+            const Uint8 *p = at(live, x, y);
+            assert(!memcmp(p, at(baked, x, y), 4));
+            bool metal = y == 0 && (x == 5 || x == 7 || x == 9);
+            assert(metal ? p[2] > 220 && p[1] < 80 : p[2] == 0 && p[1] > 100);
+        }
+    }
+    assert(at(live, 7, 0)[1] < at(live, 5, 0)[1]);
+    fw_vec3_t tint = world_color(0xff8000);
+    assert(tint.x == 1 && tint.y > .215f && tint.y < .217f && tint.z == 0);
+    SDL_DestroySurface(live);
+    SDL_DestroySurface(baked);
+}
+int main(int argc, char **argv) {
+    assert(argc == 2);
+    check_finishes(argv[1]);
     SDL_Surface *png = SDL_LoadPNG("assets/characters/faces/normal.png");
     assert(png);
     SDL_Surface *sheet = SDL_ConvertSurface(png, SDL_PIXELFORMAT_RGBA32);

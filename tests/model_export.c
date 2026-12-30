@@ -139,6 +139,26 @@ int main(int argc, char **argv) {
         }
         free(c.tracks);
     }
+    assert(humanoid_open(f.path));
+    for (int k = 3; k < argc; ++k) {
+        const Clip *baked = humanoid_clip_at(k - 3);
+        Clip source;
+        assert(baked && clip_load(&source, "original", baked->name, argv[k]));
+        assert(baked->frames == source.frames && baked->duration == source.duration &&
+               baked->count == source.count);
+        for (unsigned i = 0; i < source.count; ++i) {
+            const Track *a = source.tracks + i, *b = baked->tracks + i;
+            assert(!strcmp(a->name, b->name) && !strcmp(a->parent, b->parent) &&
+                   a->translation == b->translation);
+            for (unsigned j = 0; j < source.frames; ++j) {
+                for (int p = 0; p < 4; ++p) {
+                    assert(fabsf(a->q[j][p] - b->q[j][p]) < .0001f);
+                }
+            }
+        }
+        free(source.tracks);
+    }
+    humanoid_close();
     translation_guards(&f);
     model_close(&stale);
     model_close(&f);

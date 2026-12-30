@@ -1,0 +1,8 @@
+{
+  "manifestVersion": 1, "id": "presentation_ownership", "version": "1.0.0",
+  "title": "Presentation ownership", "instructions": "Five actors, two participants.",
+  "controls": "{press}", "min": 2, "max": 2, "distribution": "package",
+  "input": {"look": "off", "primary": "action"},
+  "cinematic": {"policy": "first_per_session"},
+  "requires": {"licornusApi": 5, "features": ["character.controller"]}
+}

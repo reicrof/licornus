@@ -4,15 +4,18 @@
   "version": "1.0.0",
   "title": "Ultimatron - Neon Rash",
   "instructions": "Last bike riding wins. Avoid light walls and bank charged discs. Three damage wrecks your bike.",
-  "controls": "Mouse aim   Hold LMB to charge   RMB recall   Shift boost   C guard",
+  "controls": "Mouse aim   Hold {primary} to charge   {secondary} recall   {sprint} boost   {block} guard",
   "min": 2,
   "max": 12,
   "distribution": "package",
   "requires": {
-    "licornusApi": 1,
+    "licornusApi": 5,
     "features": [
       "humanoid.hands",
       "trails"
+    ],
+    "parts": [
+      "bike0"
     ],
     "assets": [
       "characters.humanoid",
@@ -29,5 +32,65 @@
     "sound.launch",
     "sound.catch"
   ],
-  "preview": true
+  "preview": true,
+  "input": {
+    "look": "delta",
+    "primary": "throw",
+    "shift": "boost",
+    "secondary": "recall",
+    "middle": "guard",
+    "block": "guard"
+  },
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Last bike riding wins. Avoid light walls and bank charged discs. Three damage wrecks your bike.",
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "Controls"
+      },
+      {
+        "type": "control",
+        "binding": "{left} / {right}",
+        "text": "Steer",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{boost} / {sprint}",
+        "text": "Boost",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{action}",
+        "text": "Lift / spectate next rider",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{primary} / {throw}",
+        "text": "Charge, then release your disc",
+        "gesture": "release"
+      },
+      {
+        "type": "control",
+        "binding": "{secondary} / {recall}",
+        "text": "Recall the disc",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{guard} / {block} / {middle}",
+        "text": "Shield",
+        "gesture": "hold"
+      },
+      {
+        "type": "text",
+        "text": "Outlast the other riders. Manage energy, shield and your disc. Practice steering, charging a throw and recalling it before entering the arena."
+      }
+    ]
+  }
 }
