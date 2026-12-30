@@ -234,6 +234,10 @@ static void experiments(void) {
         LcScene s = {0};
         draw(&g, &r, &s);
         assert(s.sand.sequence == ((mask & 1) ? 2 : 0));
+        assert(s.marks.sequence == ((mask & 1) ? 0 : 1));
+        if (!(mask & 1)) {
+            assert(s.groundProp && s.marks.ring[0].kind == LC_SCORCH);
+        }
         if (mask & 1) {
             assert(!s.sand.contacts[0].impact && s.sand.contacts[1].impact);
         }

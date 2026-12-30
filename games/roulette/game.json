@@ -15,7 +15,11 @@
       "scene.sun",
       "round.stats",
       "canvas.center",
-      "canvas.tile"
+      "canvas.tile",
+      "scene.lights",
+      "scene.volumes",
+      "scene.particles",
+      "scene.bloom"
     ],
     "assets": [
       "props.cabin",

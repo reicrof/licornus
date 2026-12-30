@@ -13,7 +13,8 @@
     "features": [
       "round.stats",
       "canvas.plot",
-      "canvas.sectors"
+      "canvas.sectors",
+      "scene.particles", "scene.volumes"
     ],
     "parts": ["marble", "board"],
     "assets": [

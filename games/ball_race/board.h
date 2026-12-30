@@ -19,6 +19,15 @@ static void marble(LcScene *s, const Ball *b, const LcRound *r, unsigned i, floa
                      : sinf(r->time * 14) < 0 ? 0xff2222
                                               : 0xff8877;
     float stroke = fmaxf(.044f, zoom / 325);
+    if (lc_dot(b->velocity, b->velocity) > 2 && !(r->tick % 2)) {
+        lc_emit(s, lc_xyz(p, .31f), r->color[i], r->tick * 31 + i,
+                (LcParticles){.count = 1,
+                              .radius = .24f,
+                              .endRadius = .035f,
+                              .life = .29f,
+                              .velocity = {0, .16f, 0},
+                              .opacity = .68f});
+    }
     lc_band(s, (LcVec){p.x, .55f, p.z}, .55f + stroke * .35f, stroke, .055f, color, 16, 0, 0);
     lc_prop(s, "marble", p.x, .56f, p.z, 0, ball_radius, r->color[i]);
     if (!r->practice) {
@@ -64,17 +73,22 @@ static void draw(const void *state, const LcRound *r, LcScene *s) {
     if (r->practice) {
         lc_box(s, 0, -.25f, 0, 12.4f, .5f, 9.4f, 0x4a586c);
     } else {
-        lc_prop(s, "board", 0, 0, 0, 0, zoom - 4, 0x46566a);
+        lc_prop(s, "board", 0, 0, 0, 0, zoom - 4, 0x182e46);
     }
     lc_box(s, c->goal.x, .02f, c->goal.z, 2.3f, .04f, 2.3f, 0xe5ffe9);
     lc_box(s, c->goal.x, .05f, c->goal.z, 2, .05f, 2, 0x30ff68);
+    LcVec target = lc_xyz(c->goal, .33f);
+    float pulse = .5f + .5f * sinf(4 * r->time);
+    lc_halo(s, target, (LcVec){4, 1.25f, 4}, 0x11ed91, .29f + .13f * pulse);
+    lc_band(s, target, 1.82f + .19f * pulse, .086f, .018f, 0x65f9cf, 28, 7, 0xf4ffff);
+    lc_motes(s, target, (LcVec){1.15f, .1f, 1.15f}, r->tick, 0xb2ffce, .09f, .48f);
     // The board is orthographic. Stroke its collision segments at display
     // resolution so curves have analytic coverage even when only 2 px wide.
     float scale = 720 / zoom;
     for (unsigned i = 0; i < c->count; ++i) {
         Wall w = c->wall[i];
         lc_stroke(&s->plot, 640 + w.a.x * scale, 360 + w.a.z * scale, 640 + w.b.x * scale,
-                  360 + w.b.z * scale, thickness * scale, 0x8ebbd7, 255, 0);
+                  360 + w.b.z * scale, thickness * scale, 0x91cbea, 255, 0);
     }
     if (!r->practice) {
         s->plotSectors = m->sectors;

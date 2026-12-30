@@ -11,7 +11,8 @@
   "requires": {
     "licornusApi": 6,
     "features": [
-      "canvas.marker"
+      "canvas.marker",
+      "scene.particles", "scene.volumes"
     ],
     "assets": [
       "props.course",

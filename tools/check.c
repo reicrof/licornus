@@ -132,7 +132,7 @@ int main(int argc, char **argv) {
         Decals d;
         return decals_read(&d, argv[1]) ? 0 : 1;
     }
-    if (!strcmp(argv[2], "--warning") || !strcmp(argv[2], "--blood")) {
+    if (!strcmp(argv[2], "--warning") || !strcmp(argv[2], "--blood") || !strcmp(argv[2], "--impacts")) {
         return valid_effect_sheet(argv[1], argv[2] + 2) ? 0 : 1;
     }
     if (!strcmp(argv[2], "--logos")) {

@@ -14,7 +14,8 @@
       "humanoid.hands",
       "round.stats",
       "animation.blend",
-      "input.startHeld"
+      "input.startHeld",
+      "scene.volumes", "scene.sun", "scene.particles"
     ],
     "assets": [
       "characters.humanoid",

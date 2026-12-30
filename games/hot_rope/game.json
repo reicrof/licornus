@@ -20,7 +20,8 @@
       "scene.particles",
       "audio.loops",
       "canvas.center",
-      "round.stats"
+      "round.stats",
+      "scene.volumes"
     ],
     "assets": [
       "props.court",

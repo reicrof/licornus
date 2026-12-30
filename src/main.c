@@ -30,9 +30,9 @@ static bool init(fw_game_t *g) {
     a->rebind = -1;
     a->champion = -1;
     if (!a->testing || !getenv("LC_NO_TRACK")) {
-        a->track = fw_game_track_create(g, (fw_track_desc_t){sizeof(LcScene), 181});
+        a->track = fw_game_track_create(g, (fw_track_desc_t){sizeof(ReplayFrame), TRACK_TICKS});
         if (g->renderer && a->track) {
-            a->fallTrack = fw_game_track_create(g, (fw_track_desc_t){sizeof(FallFrame), 181});
+            a->fallTrack = fw_game_track_create(g, (fw_track_desc_t){sizeof(FallFrame), TRACK_TICKS});
         }
     }
     if (!history_init(g)) {

@@ -63,14 +63,24 @@ static void date_board(const Date *d, const LcRound *r, LcCanvas *c) {
     bool out = s->interest <= -50, lock = s->lock > r->time;
     const Prompt *p = prompts + s->deck[s->serial % QUESTIONS];
     float shake = lock ? 5 * sinf(44 * r->time) * (s->lock - r->time) : 0;
+    bool happy = s->reaction > r->time && !lock;
+    unsigned frame = lock ? 0xe53356 : happy ? 0xff89b3 : 0xb16086;
+    lc_panel(c, 17 + shake, 92, 376, 561, 3, frame, 210);
     portrait(c, d->variant,
              out || lock || s->interest < 0 ? "upset"
              : s->interest <= 50            ? "clothed"
                                             : "underwear",
              20 + shake, 95, 370, 555);
-    if (s->reaction > r->time && !lock) {
+    if (happy) {
+        float t = 1 - (s->reaction - r->time) / .75f;
+        for (int i = 0; i < 12; i++) {
+            float x = 205 + (74 + 98 * t) * cosf(i * 2.4f), y = 162 + 34 * sinf(i * 2.4f) - 69 * t;
+            float h = (3 + i % 4) * sinf(t * LC_PI);
+            lc_line(c, x - h, y, x + h, y, 2, 0xffd4e0, 210 * (1 - t));
+            lc_line(c, x, y - h, x, y + h, 2, 0xffe5c4, 210 * (1 - t));
+        }
         for (int n = 0; n < 3; ++n) {
-            float x = 139 + n * 66, y = 131 + 42 * (s->reaction - r->time);
+            float x = 139 + n * 66 + 8 * sinf(n * 3 + t * 5), y = 163 - 58 * t - 13 * (n % 2);
             lc_line(c, x - 9, y, x, y + 11, 19, 0xff338c, 245);
             lc_line(c, x + 9, y, x, y + 11, 19, 0xff338c, 245);
         }
@@ -96,11 +106,11 @@ static void date_board(const Date *d, const LcRound *r, LcCanvas *c) {
             LcRect b = choice_rect(j);
             bool over = !lock && hover(r->pointer) == j;
             bool rejected = lock && s->lastButton == j;
-            lc_panel(c, b.x, b.y, b.w, b.h, 4, over ? 0xffc4de : 0x84747c, 255);
+            lc_panel(c, b.x, b.y, b.w, b.h, 4, over ? 0xffc4de : 0x8a476e, 255);
             lc_panel(c, b.x + 1, b.y + 1, b.w - 2, b.h - 2, 3,
                      rejected ? 0xc71f29
-                     : over   ? 0x755266
-                              : 0x444044,
+                     : over   ? 0x89365c
+                              : 0x401f34,
                      255);
             lc_center(c, b.x + 9, b.y + 16, b.w - 18, 18, lock && !rejected ? 0xb3a5af : 0xfff9fd, "%s",
                       p->answers[topic(s, j)]);
@@ -183,6 +193,14 @@ static void draw(const void *state, const LcRound *r, LcScene *s) {
     lc_heading(s, "%s",
                d->racing ? "Swim with WASD. Space boosts." : "Choose an answer with 1-4 or click.");
     lc_panel(&s->canvas, 0, 0, 1280, 720, 0, 0x150610, 255);
+    if (!d->racing) {
+        for (int i = 0; i < 18; i++) {
+            float t = fmodf(i * .618f + r->time * .034f, 1);
+            float x = 12 + (i * 137) % 1260, y = 697 - t * 660;
+            float size = 9 + (i % 4) * 7;
+            lc_panel(&s->canvas, x, y, size, size, size * .5f, 0xef6c9d, 23 * sinf(LC_PI * t));
+        }
+    }
     if (d->racing) {
         final_race(d, r, &s->canvas);
     } else {

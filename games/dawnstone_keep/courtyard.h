@@ -38,6 +38,7 @@ static void draw_guard(const Race *c, LcScene *s, float time, float t) {
 static void showcase(Race *demo, float now) {
     demo->signal = RED;
     demo->bomb = (Point){3, 99};
+    const float detonation = -1.04f;
     demo->launch = -6.f + 1.16f * .37023926f;
     if (now >= -6) {
         demo->since = -6;
@@ -47,7 +48,7 @@ static void showcase(Race *demo, float now) {
     }
     if (now >= -4.04f) {
         demo->thrown = false;
-        demo->fuse = -1.04f;
+        demo->fuse = detonation;
     }
     if (now >= -3.95f) {
         demo->since = -3.95f;
@@ -61,19 +62,24 @@ static void showcase(Race *demo, float now) {
     // Intro draws can seek directly to any time, so reconstruct the whole skid.
     if (now >= demo->launch + touchdown) {
         float landed = fminf(now, demo->launch + flight);
-        bomb_contact(demo, 0, landed, flight, now >= -1.04f);
+        // The opening can seek past the detonation. Use the actual contact
+        // and fuse times rather than the frame being inspected.
+        bomb_contact(demo, (unsigned)floorf((landed + 10) * 60), landed, flight, false);
     }
-    if (now >= -1.04f) {
+    if (now >= detonation) {
         demo->fuse = 0;
-        demo->explosion = -1.04f;
+        demo->blast = (LcSandBlast){
+            {demo->bomb.x, 0, -demo->bomb.d}, blastRadius, (unsigned)ceilf((detonation + 10) * 60)};
     }
 }
 
 static void scenery(const Race *c, const LcRound *r, LcScene *s, float time) {
     // Stay below the 3 cm start line and the 5 cm finish tiles.
-    s->sand = c->sand;
-    s->sand.tick = r->tick;
+    lc_sand_surface(s, &c->sand, r->tick, 40, &c->blast);
     s->sandTracks = c->tracks;
+    lc_volume(s, (LcVolume){LC_MIST, {0, 1, -46}, {42, 4, 72}, 0xffce86, .0032f, .0012f});
+    lc_motes(s, (LcVec){c->runner[0].body.x, 1.1f, -c->runner[0].body.distance - 3}, (LcVec){6, 1, 6},
+             r->tick, 0xffdf94, .023f, .15f);
     s->sandCover = (LcSandCover){
         .width = 61.4f, .length = 127, .thickness = .021f, .loose = 0xe8d7af, .packed = 0xc3a271};
     if (lc_prop(s, "courtyard", 0, 0, 0, 0, 1, 0xffffff)) {
@@ -159,13 +165,31 @@ static void scenery(const Race *c, const LcRound *r, LcScene *s, float time) {
             }
         }
     }
-    if (c->explosion && time - c->explosion < .65f) {
-        float t = time - c->explosion;
-        if (t < r->dt * 1.5f) {
-            lc_burst(s, LC_BLAST, c->bomb.x, .85f, -c->bomb.d, 0xff952b, r->tick);
+    const LcSandBlast *blast = &c->blast;
+    unsigned age = r->tick - blast->tick;
+    if (blast->radius > 0 && age < 81) {
+        float t = age / 60.f;
+        float heat = 1 - lc_smooth(t / .58f);
+        float rise = lc_smooth(t / .42f);
+        float reach = blast->radius * (.24f + .76f * lc_smooth(t / .22f));
+        LcVec plume = lc_vadd(blast->at, (LcVec){0, 1.25f + rise * 1.65f + t, 0});
+        float smoke = 1 - lc_smooth((t - .34f) / 1.01f);
+        lc_volume(s, (LcVolume){LC_PLUME,
+                                plume,
+                                {3.1f + rise, 2.2f + rise * 2, 3.1f + rise},
+                                0x784f2d,
+                                smoke * .76f,
+                                .035f * smoke});
+        if (heat > 0) {
+            lc_halo(s, lc_vadd(blast->at, (LcVec){0, .75f, 0}), (LcVec){reach, 1.2f, reach}, 0xff9227,
+                    .76f * heat * heat);
+            lc_beacon(s, plume, 0xffab38, 2.65f, 1.53f * heat * heat);
         }
-        if (!(r->tick % 6)) {
-            lc_burst(s, LC_SMOKE, c->bomb.x, .91f, -c->bomb.d, 0x504836, r->tick);
+        if (!age) {
+            lc_burst(s, LC_BLAST, blast->at.x, .85f, blast->at.z, 0xff952b, blast->tick);
+        }
+        if (age < 30 && age % 6 == 0) {
+            lc_burst(s, LC_SMOKE, blast->at.x, 1.21f, blast->at.z, 0x725435, blast->tick + age);
         }
     }
     for (unsigned k = 0; k < c->waves; k++) {
@@ -236,6 +260,8 @@ static void lasers(const Race *c, const LcRound *r, LcScene *s, float time) {
         return;
     }
     lc_bloom(s, .46f, 1.2f);
+    lc_halo(s, source, (LcVec){1.9f, .88f, 1.2f}, 0xff140a, .85f * peak);
+    lc_halo(s, nearest, (LcVec){.82f, .82f, .82f}, 0xff3212, 1.6f * power);
     red_light(s, lc_vadd(source, (LcVec){0, 0, .65f}), 18 * peak, 5);
     unsigned samples = (unsigned)ceilf(lc_vlength(lc_vsub(nearest, source)) / 9.f);
     unsigned available = sizeof s->light / sizeof *s->light - s->lights;
@@ -426,6 +452,9 @@ static void intro_draw(const void *data, const LcPregameContext *c, const LcPres
     (void)o;
     LcRound cast = lc_pregame_round(c);
     cast.count = INTRO_CAST;
-    courtyard_draw(data, &cast, s, c->reduced_motion ? 9.99f : t->elapsed);
+    float elapsed = c->reduced_motion ? 9.99f : t->elapsed;
+    cast.tick = (unsigned)floorf(elapsed * 60 + .0001f);
+    courtyard_draw(data, &cast, s, elapsed);
+    s->volumeTime = elapsed;
     intro_audio(&s->audio, t);
 }

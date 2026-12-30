@@ -109,6 +109,8 @@ static void draw(const void *state, const LcRound *r, LcScene *s) {
         }
     }
     fire(s, g->n, g->tick, t);
+    lc_halo(s, rope_at(t), (LcVec){span(g->n) * 1.5f, .54f, .54f}, 0xff5814, .63f);
+    lc_volume(s, (LcVolume){LC_MIST, {0, .1f, 0}, {18, .8f, 12}, 0x5874ad, .055f, .023f});
     int alive = 0;
     for (int i = 0; i < g->n; i++) {
         avatar(s, g, r, i, t);

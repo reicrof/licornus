@@ -92,7 +92,7 @@ Run `zig build test-snapshots` for serializer-only checks of every game field, a
 * `game.c` is the one translation unit. Put helper code in local headers. Give internal functions static linkage. Include only the SDK and standard headers. Do not add an engine include, copy a rig, load a file, create threads, or reach into another game.
 * The host zeroes state for every ordinary practice and real round and calls `initialize(state, round, context)` before its first draw. Custom/no-practice games defer gameplay initialization until Start passes readiness. Initialize positions, random choices and rules there without advancing time or emitting effects. The countdown draws this initialized live state with simulation stopped. Use at most 32 MiB of plain state. In `step`, use `tick`, `dt` and `lc_rand`. Slot zero is local. Keep bot decisions separate from the rules consuming them so future network input can follow the same path. Inputs include `held`, `pressed`, `released` and aim according to the manifest input map. The host resets the round after practice. Avoid external side effects.
 * Live rewind works automatically for bundled and installed games. Keep all mutable simulation data in the supplied state block and `LcRound`. Use indices or IDs for references, including references within the block. Its address may change on restore. Globals, heap objects, wall clocks and external random generators cannot rewind with the game. There is no save callback, manifest entry or special rewind input to handle.
-* `draw` receives a fresh scene. It can run without advancing a tick. Leave simulation state alone. Return only values and asset IDs. All handles, clips, mixer voices and frame allocations belong to the host. Recording uses a fixed-size, pointer-free scene. A new persistent field in that scene increases the cost of every replay frame.
+* `draw` receives a fresh scene. It can run without advancing a tick. Leave simulation state alone. Return only values and asset IDs. All handles, clips, mixer voices and frame allocations belong to the host. The host records fixed presentation fields and a separate stream of sand changes. New fixed fields increase the cost of every replay frame.
 * Set `"preview": true` and supply `.preview` to draw an optional 3D preview. The host provides the saved character and orbit camera. Players cycle previews with **P** in Customize. Read `r->metal`, `r->logo` and `r->color`. Do not change the equipped outfit. The preview disappears with the game.
 
 | Task | SDK operations |
@@ -275,6 +275,21 @@ The shared body uses a skull-centered head sphere and mass concentrated in the t
 
 Games choose their hazards and damage rules. The controller supplies movement and recovery. The host simulates a flat floor at y = 0 and other active ragdolls in the same scene. Course props and animated runners have no bodies in this cosmetic simulation. Collision results never decide wins or damage. See the shared character controller for launch velocities and Dawnstone Keep’s injury rules for target selection. Model Studio uses the same command and solver for its Laser tool.
 
+### Local light, fog and particles
+
+Require `scene.volumes` in the game manifest. Submit up to ten volumes in priority order during draw. The host stores the descriptors and simulation time in the scene for replay. A volume uses world coordinates, radii in metres and an RGB tint. Use a small extinction per metre for a broad mist. Scatter sets how much sunlight reaches the camera.
+
+```c
+lc_volume(scene, (LcVolume){LC_MIST, {0, 1, 0}, {15, 3, 15}, 0xabc07c, .009f, .003f});
+lc_halo(scene, contact, (LcVec){.8f, .5f, .8f}, 0xffba43, .52f);
+```
+
+- `lc_halo` adds a soft, depth-tested glow. `lc_beacon` also lights nearby surfaces and requires `scene.lights`.
+- `lc_sunbeam` takes an opening position, vertical drop, width and strength. It follows a downward shadow-casting sun. Use `LC_PLUME` for rising smoke.
+- `lc_motes` emits one drifting particle per call. Use a simulation tick as the seed. Declare `scene.particles`. For a custom trail, use `lc_emit` and choose a short lifetime.
+- `lc_stage_lighting` combines a key, rim, shaft, pool of reflected color and dust for a floating table. Declare `scene.volumes`, `scene.sun`, `scene.lights`, `scene.bloom` and `scene.particles`.
+- Use `LC_REVIEW_EFFECTS=1` during an offscreen game capture to log the rendered and dropped volume counts, active decals and particles.
+
 ### Ground decals and cuts
 
 Declare `effects.blood` as an optional asset. Set `scene->bloodyCuts` for marks attached to the cut surfaces of hidden and separated regions. The host emits droplets, a trail and contact stains for physical cuts. After submitting a stationary ground prop, use `lc_ground_marks(scene, round->tick, NULL)` to receive the automatic marks. Pass your own mark ring in place of `NULL` to add more stamps.
@@ -282,6 +297,8 @@ Declare `effects.blood` as an optional asset. Set `scene->bloodyCuts` for marks 
 Keep a zero-initialized `LcMarks` in round state. During step call `lc_mark` with the round tick, kind, ground contact, radius in metres and rotation in radians. The kinds are `LC_BLOOD_SPRAY`, `LC_BLOOD_DROPS` and `LC_BLOOD_POOL`. Immediately after a successful `lc_prop` for a stationary floor, call `lc_ground_marks(scene, round->tick, &state->marks)` on every draw. Only that prop receives the upward-facing projections.
 
 The latest 128 stamps travel with the replay. They last up to 24 seconds, fading over the final four. Missing optional artwork disables the visuals and leaves the simulation intact.
+
+For impact marks, declare `effects.impacts` in `optionalAssets`. Use the same ring and prop registration. The receiver can include fixed walls. Use `LC_SCORCH` for blasts, `LC_TREAD` for tracks and `LC_DART` for floor hits. For `LC_DART_WALL`, pass `atan2f(normal.x, normal.z)` as the rotation. Stamp once at impact or after travelling a fixed distance. Treads and dart prints fade over 5.6 seconds and scorch marks last 18 seconds. The host uses one world decal sheet at a time. Scenes with `bloodyCuts` select the blood sheet. For deformable terrain, use sand contacts. Large blasts can use this sheet directly on the sand while character cuts use the blood sheet.
 
 ### Timed effects and dialogue
 
@@ -628,8 +645,17 @@ Declare each feature you use in `requires.features`. The host checks this before
 - **Tinted indicators** use `canvas.marker`. Give `lc_marker` the center, dimensions, RGB and byte opacity of a declared image. For an animated square sheet use `canvas.tile` and `lc_tile` with the top left, dimensions, grid width (2 to 16), zero-based row-major frame and opacity. Regenerate the current indicators with `python3 tools/hud_sprites.py` and pycairo.
 - **Neon trim** uses `props.gain`. Call `lc_prop_gain` immediately after a successful `lc_prop` to scale its linear tint. For orthographic full-screen line boards, finish the plot with `lc_neon_plot` before adding HUD text. Require `canvas.plot`, `canvas.neon`, `scene.emission` and `scene.bloom`. The plot owns the view and uses the scene box budget for glow. Use `LC_FLUSH_ENDS` for connected segments whose rounded caps would overlap.
 - **Static instances** use `props.scenery`. Set `.scenery` and `.sceneryCount` on the game descriptor to a table of up to 64 immutable `LcScenery` groups. Keep each group's declared part name and `LcPlacement` array alive for the module lifetime. The combined limit is 4,096 placements. Set `scene->scenery = true` on the frames where the batches should appear. Only this flag is recorded. Keep destructible objects separate. Tank Rumble's exporter shows how to leave non-uniform transforms in the level mesh.
-- **Deformable sand** uses `scene.sand`. Keep an `LcSand` in round state. Set its center and square width in metres (up to 500). Pass the previous and current XZ positions, one `LcGait` per runner and the ground contact flag to `lc_sand_step`. Call `lc_imprint` with the impact flag for a crater. Publish the patch to `scene->sand` and set its tick to the simulation clock. The host records physical contact from ragdolls and detached limbs automatically. Leave the width at zero for flat terrain.
-- **Shallow sand and trails** also require `scene.sandTracks`. Set `scene->sandCover` to the width and length of the existing floor within the patch, a thickness in metres and loose and packed sRGB colors. Leave this descriptor zero for a square bed above a recessed floor. Keep an `LcSandTracks` in round state and one zeroed unsigned cursor per sliding object. Call `lc_sand_track` for confirmed ground segments up to four metres long, reset the cursor on lift or teleport and copy the journal to `scene->sandTracks`. Licornus retains up to 320 stamps, 192 object strokes and 192 physical drag strokes per frame. The host reconstructs the surface on each seek. See Dawnstone Keep for bouncing shells and a bomb that lands, slides and explodes.
+
+### Client-side sand
+
+Require `scene.sand` and `scene.sandEvents` for round and practice play. Use `games/frontline_arcade/game.c` for the short form and `games/dawnstone_keep/game.c` for sliding objects and wide blasts. Games supply the current tick’s contacts. Licornus keeps the accumulated surface on the client. Treat these commands as local presentation output and exclude them from gameplay replication.
+
+1. Keep an `LcSand` for the patch and an `LcGait` per runner. Initialize the patch center and square width in metres, up to 500. A zero width disables the effect.
+2. At the start of each fixed step call `lc_sand_begin(&sand, NULL)`. It preserves the patch geometry. Call `lc_sand_step` with the previous and current positions and the ground contact flag. Use `lc_imprint` for small impacts. Licornus adds drag marks from ragdolls and detached limbs.
+3. During draw call `lc_sand_surface(scene, &sand, round->tick, 0, NULL)`. Repeat draws of a tick leave the surface unchanged. With default recovery the client retains up to 320 contacts. Require `scene.sandHistory` and supply a recovery time in seconds for up to 2,048 contacts. For explosions pass a pointer to the latest `LcSandBlast` with the impact location, radius and `lc_event_tick(round)` from the step. Two independent blast slots keep footsteps from erasing a crater. The depression spans up to four metres. The spray and optional `effects.impacts` scorch use the full blast radius.
+4. For a shallow layer and object trails, require `scene.sandTracks`. Set `scene->sandCover` to the floor width, length, thickness and loose and packed sRGB colors. Keep an `LcSandTracks` for this tick, pass its address as the second argument of `lc_sand_begin`, and copy it to `scene->sandTracks` during draw. Call `lc_sand_stroke` for grounded XZ segments up to four metres. Use a stable slot from 1 to 255 per object or zero for independent marks. The client merges connected strokes, retaining up to 192 object and 192 solver strokes.
+
+The host reconstructs the start of each highlight, then records only changes to contacts, blasts and strokes. The same code handles backward seeks and rewind branches. No game replay callback is required. Packages without `scene.sandEvents` can still submit assembled journals via the original SDK 6 layout. Cinematics that support arbitrary seeks should draw the surface for the requested time directly.
 
 ### Related games with a shared media collection
 

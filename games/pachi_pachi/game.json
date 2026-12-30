@@ -11,7 +11,12 @@
   "requires": {
     "licornusApi": 6,
     "features": [
-      "humanoid.hands"
+      "humanoid.hands",
+      "scene.sun",
+      "scene.lights",
+      "scene.volumes",
+      "scene.particles",
+      "scene.bloom"
     ],
     "assets": [
       "characters.humanoid",

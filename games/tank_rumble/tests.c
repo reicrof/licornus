@@ -198,6 +198,10 @@ static void rounds(void) {
             if (!(j % 240)) {
                 memset(&scene, 0, sizeof scene);
                 draw(&g, &r, &scene);
+                assert(scene.groundProp && scene.marks.sequence == g.tracks.sequence);
+                if (j >= 2400) {
+                    assert(scene.marks.sequence > 0);
+                }
                 assert(scene.props < 128 && scene.copies < 256 && scene.boxes < LC_BOXES);
             }
         }

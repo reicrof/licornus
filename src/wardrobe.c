@@ -306,7 +306,7 @@ bool prepare(fw_game_t *g, unsigned count) {
         uint64_t started = a->scripted && getenv("LC_REVIEW_PROFILE") ? SDL_GetTicksNS() : 0;
         bool valid = false;
         if (g->renderer) {
-            if (!entry->data && i->blood) {
+            if (!entry->data && (i->blood || i->impacts)) {
                 entry->data = fw_renderer_load_pickable_parts(g->renderer, entry->path);
             }
             if (!entry->data) {
@@ -546,7 +546,7 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
         }
         unsigned finish = (p->color & 0xffffffu) | ((unsigned)s->propGain[k] << 24);
         unsigned batch = out->parts.count;
-        bool ground = game->blood && s->groundProp == k + 1 && !out->layer_count;
+        bool ground = (game->blood || game->impacts) && s->groundProp == k + 1 && !out->layer_count;
         bool sky = s->skyProp == k + 1;
         if (!layers.count && !ground && !sky) {
             for (unsigned j = 0; j < batch; j++) {
@@ -1007,6 +1007,7 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         out->light_count = n;
     }
     out->environment = env;
+    draw_volumes(ctx, out, s);
     bool sandFloor = out->layer_count && s->groundProp && s->bloodyCuts && s->sandCover.thickness > 0;
     if (s->boxes || sandFloor) {
         unsigned first = s->radialFirst, count = s->radialLength, copies = s->radialCopies;

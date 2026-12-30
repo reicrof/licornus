@@ -18,7 +18,8 @@
       "canvas.center",
       "canvas.neon",
       "scene.bloom",
-      "scene.emission"
+      "scene.emission",
+      "scene.volumes", "scene.particles"
     ],
     "assets": [
       "bankImage.p00",

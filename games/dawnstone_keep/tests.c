@@ -75,7 +75,11 @@ static void check_sand(void) {
     assert(c.tracks.sequence == 3 && c.tracks.ring[2].kind == LC_TRACK_SKID);
     assert(c.tracks.ring[2].bx == 200 && c.tracks.ring[2].bz == 1400);
     bomb_contact(&c, 240, 4, r.dt, true);
-    assert(c.sand.sequence == steps + 1 && c.sand.contacts[steps].impact);
+    assert(c.sand.sequence == steps);
+    assert(c.blast.tick == 240 && c.blast.radius == blastRadius);
+    assert(c.blast.at.x == 2 && c.blast.at.z == -44);
+    r.tick = 240;
+    r.time = 4;
 
     LcScene s = {0};
     draw(&c, &r, &s);
@@ -95,6 +99,17 @@ static void check_sand(void) {
         }
     }
     assert(rocks == ROCKS);
+    assert(s.sandHistory.recovery == 40 && s.sand.sequence == steps && !s.sandHistory.count);
+    for (int t = 0; t < 3; t++) {
+        s = (LcScene){0};
+        r.tick = 240 + (t == 1);
+        draw(&c, &r, &s);
+        unsigned blasts = 0;
+        for (unsigned i = 0; i < s.burstCount; i++) {
+            blasts += s.bursts[i].kind == LC_BLAST;
+        }
+        assert(blasts == (r.tick == 240));
+    }
 }
 
 static void fall_bounds(void) {
@@ -248,6 +263,15 @@ static void check_audio(void) {
         memcpy(&context.round_info, &r, sizeof context.round_info);
         LcPresentationOverlay overlay = {0};
         intro_draw(&c, &context, &t, &frame, &overlay);
+        unsigned blasts = 0;
+        for (unsigned j = 0; j < frame.burstCount; j++) {
+            blasts += frame.bursts[j].kind == LC_BLAST;
+        }
+        assert(blasts == (i == 538));
+        if (i >= 538) {
+            assert(!frame.warning.radius && frame.sandHistory.blast[0].tick == 538);
+            assert(frame.sandHistory.blast[0].radius == blastRadius && frame.sand.tick == (unsigned)i);
+        }
         if (i == 54) {
             assert(frame.lights >= 3 && frame.bloomStrength > 0);
         }
@@ -664,11 +688,14 @@ int main(void) {
     test.time = 4;
     test.sound[0] = 0;
     step(&attack, &test);
-    assert(!attack.fuse && attack.explosion == 4 && attack.runner[0].respawn && !attack.runner[0].laser);
+    assert(!attack.fuse && attack.blast.tick == test.tick + 1 && attack.runner[0].respawn &&
+           !attack.runner[0].laser);
     assert(strstr(test.sound, "blast,impact") && !strstr(test.sound, "laser"));
     LcScene view = {0};
+    ++test.tick;
     draw(&attack, &test, &view);
-    assert(!view.warning.radius && view.sand.sequence == 1 && view.sand.contacts[0].impact);
+    assert(!view.warning.radius && view.sandHistory.blast[0].radius == danger.warning.radius);
+    assert(view.sandHistory.blast[0].at.z == danger.warning.at.z);
     assert(view.falling & 1);
     assert(view.hidden[0] == 15 && view.separation[0].regions == 15);
     assert(view.burstCount > 0);

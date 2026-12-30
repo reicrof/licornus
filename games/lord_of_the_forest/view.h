@@ -111,10 +111,20 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
              g->boom, 45 * LC_PI / 180);
     s->minimalHud = true;
     landscape(g, s);
+    lc_sunlight(s, (LcVec){.51f, -1, -.27f}, (LcVec){1.39f, 1.24f, .89f}, (LcVec){.46f, .56f, .56f});
+    lc_volume(s,
+              (LcVolume){LC_MIST, {0, 1, 0}, {g->half * 1.6f, 5, g->half * 1.6f}, 0xabc07c, .008f, .002f});
+    for (int i = -1; i <= 1; i++) {
+        lc_sunbeam(s, (LcVec){g->half * i * .54f - 4, 10, 3 - g->half * i * .34f}, 12, 3.5f, .018f);
+    }
+    lc_motes(s, (LcVec){b->at.x, 1.8f, b->at.z}, (LcVec){7, 1.8f, 7}, r->tick, 0xffdc6d, .032f, .13f);
     for (unsigned i = 0; i < g->cap; i++) {
         Seed a = g->seed[i];
         if (!a.present) {
             continue;
+        }
+        if (lc_dist(a.at, b->at) < 6) {
+            lc_beacon(s, lc_xyz(a.at, .33f), 0xffb326, .38f, .46f + .13f * sinf(r->time * 3 + i));
         }
         if (lc_prop(s, "acorn", a.at.x, .16f + sinf(r->time * 3 + i) * .035f, a.at.z,
                     r->time * .38f + i * .82f, 1,

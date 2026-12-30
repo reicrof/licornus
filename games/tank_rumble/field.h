@@ -61,6 +61,8 @@ typedef struct {
     float yaw, pitch, boom;
     unsigned audible;
     bool practice, playing;
+    LcMarks tracks;
+    float travel[N];
 } Match;
 typedef struct {
     float move, steer, aim;
@@ -133,6 +135,9 @@ static float trace(const Match *g, V start, V end, float height, int *wall) {
 }
 static void impact(Match *g, V pos, float y, LcEffect kind, unsigned color) {
     g->impact[g->fx++ % 64] = (Impact){pos, g->tick, y, kind, color};
+    if (kind == LC_BLAST) {
+        lc_mark(&g->tracks, g->tick, LC_SCORCH, lc_xyz(pos, 0), 2.65f, g->tick * .7f);
+    }
 }
 static void cue(LcRound *r, const char *id, V pos) { lc_sound_at(r, id, lc_xyz(pos, 1.4f), 11, 97); }
 static void deploy(Match *g, int i, int index) {

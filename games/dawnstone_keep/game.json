@@ -21,8 +21,12 @@
       "scene.emission",
       "scene.bloom",
       "scene.sand",
+      "scene.sandEvents",
       "props.copies",
-      "scene.sandTracks"
+      "scene.sandTracks",
+      "scene.sandHistory",
+      "scene.volumes",
+      "scene.particles"
     ],
     "parts": [
       "courtyard"
@@ -34,6 +38,7 @@
     ]
   },
   "optionalAssets": [
+    "effects.impacts",
     "sound.red",
     "sound.green",
     "sound.start",

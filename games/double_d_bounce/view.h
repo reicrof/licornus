@@ -44,6 +44,8 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     s->orthoHeight = r->practice ? 7 : 18;
     s->boardLight = 1.23f;
     s->boardView = s->minimalHud = s->blackStage = true;
+    lc_halo(s, (LcVec){cx - 10, cy + 6, -3}, (LcVec){18, 11, 2}, 0x7d316d, .071f);
+    lc_halo(s, (LcVec){cx + 11, cy - 6, -3}, (LcVec){18, 11, 2}, 0x732545, .067f);
     lc_box(s, cx, cy, -5.5f, 150, 90, .1f, 0x180f19);
     lc_prop(s, "backdrop", cx, cy, -5, 0, s->orthoHeight / 18, 0xffffff);
     const unsigned palette[] = {0xffd13f, 0xf5b232, 0xf5d69b, 0xd9b278, 0xa66b3b,
@@ -60,12 +62,15 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         ellipse(s, x + p->flex.x * .5f, y - depth * .5f, 0, .24f * (1 - p->flex.z), .18f * (1 + p->flex.z),
                 0xf73266);
         if (p->heart) {
+            lc_halo(s, (LcVec){x + p->hx, p->y + p->hy, .16f}, (LcVec){1.1f, 1.1f, .55f}, 0xff2461,
+                    .61f + .2f * sinf(5 * b->time + p->id));
             lc_prop(s, "heart", x + p->hx, p->y + p->hy + .08f * sinf(2 * b->time + p->id), .05f, 0, 1,
                     0xffffff);
         }
     }
     LcXZ bonus;
     if (extra(b, &bonus)) {
+        lc_halo(s, (LcVec){bonus.x, bonus.z, .2f}, (LcVec){1.18f, 1.18f, .5f}, 0xff3778, .9f);
         lc_prop(s, "heart", bonus.x, bonus.z, .1f, 0, 1, 0xffffff);
     }
     LcLabels labels = {0};
@@ -73,6 +78,17 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         unsigned i = (j + 1) % b->count;
         const Jumper *p = b->seat + i;
         float z = .15f + .08f * j;
+        if (p->vy > 4 && !(r->tick % 2)) {
+            lc_emit(s, (LcVec){p->x, p->y - .38f, z}, r->color[i], i + 17 * r->tick,
+                    (LcParticles){.count = 2,
+                                  .life = .25f,
+                                  .radius = .086f,
+                                  .endRadius = .012f,
+                                  .velocity = {-.72f, -.43f, 0},
+                                  .spread = 1.38f,
+                                  .gravity = 2,
+                                  .opacity = .83f});
+        }
         if (p->bubble) {
             lc_prop(s, "bubble", p->x, p->y, z, 0, 1, 0xffffff);
         }

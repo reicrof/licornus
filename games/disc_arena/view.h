@@ -206,6 +206,8 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
             float t = (r->tick - f.tick) / 24.f;
             float radius = .12f + 2.9f * (1 - (1 - t) * (1 - t));
             lc_ion_light(s, f.p, f.color, 65 * (1 - t) * (1 - t), 7);
+            float size = .45f + 1.7f * t;
+            lc_halo(s, f.p, (LcVec){size, size, size}, f.color, 1.9f * (1 - t) * (1 - t));
             if (lc_event_now(r, f.tick)) {
                 lc_emit(s, f.p, f.color, f.tick + i,
                         (LcParticles){.velocity = {0, 1, 0},

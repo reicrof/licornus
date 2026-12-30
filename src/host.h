@@ -1,6 +1,7 @@
 #pragma once
 #include <licornus/game.h>
 #include "camera_placement.h"
+#include "replay_scene.h"
 #include <fieldwork/game.h>
 #include <fieldwork/world.h>
 #include <fieldwork/picking.h>
@@ -45,7 +46,8 @@ typedef struct {
     int min, max;
     unsigned capabilities, studioTools;
     InputMap input;
-    bool dynamic, pool, played, sprint, blood, warning, skinHits, studio, humanoid, ion;
+    bool dynamic, pool, played, sprint, blood, impacts, warning, skinHits, studio, humanoid, ion,
+        sandEvents;
     Asset effects[MAX_MIXED_EFFECTS];
     int effectCount;
     unsigned partCount;
@@ -169,7 +171,8 @@ typedef struct {
     uint64_t first_sample;
     int copied;
     FallFrame *falls;
-    LcScene *frames;
+    ReplayFrame *frames;
+    SandClip *sand;
     char label[128];
 } Highlight;
 typedef struct {
@@ -261,6 +264,8 @@ typedef struct {
     void *state;
     LcScene scene;
     fw_simulation_track_t *track, *fallTrack;
+    ClientSand clientSand;
+    SandLog *sandLog;
     struct Falls *falls;
     FallFrame fallFrame;
     Highlight best, earlier[2], reel[3];
@@ -286,7 +291,8 @@ typedef struct {
     } goldButton[64];
     int nextHover;
     Orbit previewView;
-    const fw_sprite_atlas_t *blood, *warningAtlas;
+    const fw_sprite_atlas_t *blood, *warningAtlas, *impactAtlas;
+    fw_volume_shader_t halo;
     uint64_t *markTick;
     unsigned markSequence;
     uint64_t *effectTick;
@@ -402,7 +408,9 @@ void draw_avatar(const App *, const Avatar *, fw_scene_draw_t *, fw_alloc_t *, f
                  const fw_skin_pose_t *, const char *expression, const Decals *, int logo);
 fw_overlays_t ground_warning(const App *, fw_alloc_t *, const LcScene *, const fw_part_pose_t *,
                              fw_overlays_t);
+void draw_volumes(const fw_scene_context_t *, fw_scene_draw_t *, const LcScene *);
 void draw_sand(const fw_scene_context_t *, fw_scene_draw_t *, const LcScene *);
+void sand_spray(fw_game_t *, const LcScene *);
 void sand_receiver(fw_rigid_batch_t *, const fw_surface_layer_t *, fw_alloc_t *);
 void scene(const fw_scene_context_t *, fw_scene_draw_t *);
 void save(App *);

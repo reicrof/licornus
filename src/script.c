@@ -1134,7 +1134,11 @@ static int fixture_index(const App *a, const char *id) {
     return -1;
 }
 static void inspect_flow(fw_game_t *g) {
+    static LcSandTracks drag[3];
     App *a = g->state;
+    if (a->screen == LIVE) {
+        drag[a->roundTicks % 3] = a->scene.bodyTracks;
+    }
     LcRound *r = &a->round;
     bool ok = true;
     switch (a->clock) {
@@ -1284,8 +1288,7 @@ static void inspect_flow(fw_game_t *g) {
                 return fail(g, "missing replay pose or detached limb");
             }
             if (!a->scene.bodyTracks.sequence ||
-                memcmp(&a->scene.bodyTracks, &a->best.frames[a->frame - 1].bodyTracks,
-                       sizeof(LcSandTracks))) {
+                memcmp(&a->scene.bodyTracks, &drag[(a->best.tick - 2) % 3], sizeof(LcSandTracks))) {
                 return fail(g, "replayed sand contacts");
             }
             // Dawnstone keeps its seven-metre orbit. A sampled frame must
@@ -2555,24 +2558,39 @@ static void pause_test(fw_game_t *g) {
         if (a->best.frame_count != 65 || a->script != duration) {
             return fail(g, "replay length");
         }
+        static LcScene frame, prefix;
         for (int k = 0; k < 2; k++) {
             const Highlight *h = a->earlier + k;
             if (!h->frames || h->frame_count != 23 - 2 * k || h->copied != h->frame_count ||
-                memcmp(h->frames, a->best.frames, sizeof(LcScene) * h->frame_count)) {
+                memcmp(h->frames, a->best.frames, sizeof *h->frames * h->frame_count)) {
                 return fail(g, "incremental highlight changed across pause or replacement");
+            }
+            for (int j = h->frame_count - 1; j >= 0; --j) {
+                replay_scene(&prefix, h->frames, h->sand, j);
+                replay_scene(&frame, a->best.frames, a->best.sand, j);
+                if (memcmp(&frame, &prefix, sizeof frame)) {
+                    return fail(g, "earlier replay surface changed");
+                }
             }
         }
         for (int j = 0; j < 65; j++) {
-            if (!a->best.frames[j].boxes && !a->best.frames[j].props) {
+            replay_scene(&frame, a->best.frames, a->best.sand, j);
+            if (!frame.boxes && !frame.props) {
                 return fail(g, "empty scene in replay");
             }
         }
-        if (memcmp(&a->best.frames[64], &a->scene, sizeof a->scene)) {
+        if (memcmp(&frame, &a->scene, sizeof a->scene)) {
             return fail(g, "final frame");
         }
         const char *output = getenv("LC_RECORD");
         FILE *f = output ? fopen(output, "wb") : NULL;
-        if (!f || fwrite(a->best.frames, sizeof(LcScene), 65, f) != 65 || fclose(f)) {
+        size_t bytes = replay_sand_bytes(a->best.sand);
+        if (!f) {
+            return fail(g, "probe file");
+        }
+        bool wrote = fwrite(a->best.frames, sizeof *a->best.frames, 65, f) == 65 &&
+                     (!bytes || fwrite(a->best.sand, 1, bytes, f) == bytes);
+        if (fclose(f) || !wrote) {
             return fail(g, "probe output");
         }
         a->screen = LIVE;
@@ -3311,6 +3329,70 @@ static void rewind_test(fw_game_t *g, const char *id) {
     ++a->script;
 }
 
+// Exercise a real wrap of the recording ring, rewind through a blast and
+// nominate the re-simulated scene. Compare both sides of the cut to live data.
+static void sand_rewind_test(fw_game_t *g) {
+    App *a = g->state;
+    static LcScene *before, *after;
+    static unsigned impact, particles;
+    if (a->screen == LIVE) {
+        const LcScene *s = &a->scene;
+        if (!before) {
+            before = malloc(sizeof *before);
+            if (!before) {
+                return fail(g, "sand probe allocation");
+            }
+        }
+        if (!impact) {
+            if (!s->sandHistory.blast[0].radius) {
+                *before = *s;
+                return;
+            }
+            impact = s->sandHistory.blast[0].tick;
+        }
+        if (a->round.tick != impact + 7) {
+            return;
+        }
+        if (!after) {
+            after = malloc(sizeof *after);
+            if (!after) {
+                return fail(g, "sand probe allocation");
+            }
+            *after = *s;
+            particles = fw_particles_count(g->level);
+            if (impact <= TRACK_TICKS || !before->sandHistory.count || !before->warning.radius ||
+                fw_game_rewind_ticks(g, 8) != 8 || memcmp(s, before, sizeof *s)) {
+                return fail(g, "restoring sand before the blast");
+            }
+        } else {
+            if (memcmp(s, after, sizeof *s) || particles != fw_particles_count(g->level)) {
+                return fail(g, "sand or spray changed on resimulation");
+            }
+            lc_highlight(&a->round, 0, "Sand probe", 1000000);
+            lc_win(&a->round, 0);
+        }
+    } else if (a->screen == PLAYBACK) {
+        const Highlight *h = &a->best;
+        if (!after || h->copied != HIGHLIGHT_TICKS || !h->sand) {
+            return fail(g, "sand clip");
+        }
+        LcScene sample;
+        replay_scene(&sample, h->frames, h->sand, h->copied - 1);
+        if (memcmp(&sample, after, sizeof sample)) {
+            return fail(g, "recorded blast");
+        }
+        replay_scene(&sample, h->frames, h->sand, h->copied - 9);
+        if (memcmp(&sample, before, sizeof sample)) {
+            return fail(g, "future marks after seek");
+        }
+        printf("Sand rewind passed at tick %u with %u contacts and %zu bytes for %d frames\n", impact,
+               after->sandHistory.sequence, replay_sand_bytes(h->sand), h->copied);
+        free(before);
+        free(after);
+        fw_game_exit(g, 0);
+    }
+}
+
 void presented(fw_game_t *g, fw_frame_info_t info) {
     App *a = g->state;
     if (!a->scripted || !info.width || !info.height) {
@@ -3326,6 +3408,9 @@ void presented(fw_game_t *g, fw_frame_info_t info) {
         printf("present %d %.3f\n", a->clock, (SDL_GetTicksNS() - a->probeStart) * 1e-6);
     }
     if (getenv("LC_REVIEW_GAME")) {
+        if (getenv("LC_REVIEW_SAND_REWIND")) {
+            return sand_rewind_test(g);
+        }
         if (getenv("LC_REVIEW_PROFILE")) {
             uint64_t now = SDL_GetTicksNS();
             const fw_physics_timing_t *p = fw_game_physics_timing(g);
@@ -3358,6 +3443,11 @@ void presented(fw_game_t *g, fw_frame_info_t info) {
         }
         if (!ready) {
             return;
+        }
+        if (getenv("LC_REVIEW_EFFECTS")) {
+            printf("effects volumes=%u dropped=%u decals=%u particles=%u pending=%u\n", info.volumes_drawn,
+                   info.volumes_dropped, fw_decals_count(g->level), fw_particles_count(g->level),
+                   info.layer_pending);
         }
     }
     const char *path = getenv("LC_CAPTURE_DIR");

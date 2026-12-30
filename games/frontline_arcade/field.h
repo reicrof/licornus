@@ -9,7 +9,13 @@ static void ground(const Battle *g, LcScene *s, float now, float raise) {
     s->blackStage = true;
     lc_sunlight(s, (LcVec){-.56f, -1, .25f}, (LcVec){1.73f, 1.51f, 1.16f}, (LcVec){.68f, .69f, .78f});
     lc_prop(s, "earth", 0, s->sand.width ? -.12f : -.028f, 0, 0, 240, 0x4c3d26);
-    lc_prop(s, "earth", 0, s->sand.width ? -.085f : 0, 0, 0, 9 * g->radius, 0x705c3b);
+    if (lc_prop(s, "earth", 0, s->sand.width ? -.085f : 0, 0, 0, 9 * g->radius, 0x705c3b) &&
+        !s->sand.width) {
+        lc_ground_marks(s, g->tick, &g->scars);
+    }
+    lc_bloom(s, .22f, 1.21f);
+    lc_volume(
+        s, (LcVolume){LC_MIST, {0, 1, 0}, {g->radius * 1.5f, 2, g->radius * 1.5f}, 0xe5aa66, .014f, .007f});
     lc_prop(s, "line", 0, .016f, 0, 0, g->radius, 0xd3b273);
     unsigned seed = 4321;
     for (int i = 0; i < 190; i++) {
@@ -78,6 +84,7 @@ static void soldiers(const Battle *g, const LcRound *r, LcScene *s, float now, b
         if (p->flash > 0 && g->tick - p->flash < 4) {
             LcVec tip = to_world(p->pos, yaw, .16f, 1.22f, 1.25f);
             lc_box(s, tip.x, tip.y, tip.z, .24f, .25f, .25f, 0xffc331);
+            lc_beacon(s, tip, 0xffbe4d, .85f, .58f * (4 - (g->tick - p->flash)));
             if (g->tick == p->flash) {
                 lc_burst(s, LC_SPARK, tip.x, tip.y, tip.z, 0xffdc87, p->flash + i);
             }
@@ -162,11 +169,20 @@ static void ordnance(const Battle *g, LcScene *s) {
             }
         } else {
             lc_box(s, c->at.x, 1.9f, c->at.z, .095f, 3, .095f, GOLD);
+            lc_motes(s, lc_xyz(c->at, 1.15f), (LcVec){.66f, .33f, .66f}, g->tick + i, GOLD, .092f, .92f);
         }
     }
     for (int i = 0; i < 24; i++) {
         Smoke sm = g->smoke[i];
         int age = g->tick - sm.time;
+        if (sm.time && age >= 0 && age < 100) {
+            float life = 1 - age * .01f;
+            LcVec at = lc_xyz(sm.at, .74f + age * .019f);
+            lc_volume(s, (LcVolume){LC_PLUME, at, {1.6f, 1.95f, 1.6f}, 0x4c4339, life * .91f, .024f});
+            if (age < 17) {
+                lc_beacon(s, at, 0xff8329, 2.1f, (17 - age) * .12f);
+            }
+        }
         if (sm.time && age >= 0 && age < 54 && age % 8 == 0) {
             lc_burst(s, age ? LC_SMOKE : LC_BLAST, sm.at.x, .52f, sm.at.z, age ? 0x6d6557 : 0xff9913,
                      sm.time + i);

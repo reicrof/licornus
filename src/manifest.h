@@ -25,7 +25,7 @@ typedef struct {
     int min, max;
     unsigned capabilities, studioTools;
     InputMap input;
-    bool preview, sprint, skinHits, studio, ion;
+    bool preview, sprint, skinHits, studio, ion, sandEvents;
     unsigned assets, required;
     char ids[512][48];
     unsigned partCount;

@@ -154,6 +154,10 @@ static void handoff(const Table *t, LcScene *s, float a, float age) {
 static void present(const Table *t, const LcRound *r, LcScene *s) {
     float now = t->tick / 60.f, a = bearing(t, t->holder), age = t->tick - t->start;
     lodge(s, now);
+    lc_bloom(s, .18f, 1.2f);
+    lc_beacon(s, (LcVec){0, 3.4f, 0}, 0xffc179, 1.53f, .89f);
+    lc_volume(s, (LcVolume){LC_MIST, {0, 1.5f, 0}, {10, 3, 10}, 0x785e47, .009f, .003f});
+    lc_motes(s, (LcVec){0, 2, 0}, (LcVec){3, 1.4f, 3}, t->tick, 0xffc481, .009f, .035f);
     seats(t, s, now);
     lc_heading(s, "рулетка");
     lc_look_at(s, (LcVec){0, 1.85f, 0}, at(a, 0, 1.814f, -3.9f), closeFov);
@@ -178,6 +182,11 @@ static void present(const Table *t, const LcRound *r, LcScene *s) {
     float recoil = expf(-shot * .23f);
     if (shot < 39 && t->fatal) {
         float shock = lc_clamp(1 - shot / 39, 0, 1);
+        LcVec smoke = at(a, 0, 1.92f + .65f * (1 - shock), -3.55f);
+        lc_volume(s, (LcVolume){LC_PLUME, smoke, {.6f, .7f, .6f}, 0xc9bfb4, .69f * shock, .22f * shock});
+        if (shot < 5) {
+            lc_beacon(s, smoke, 0xff9c33, .65f, 4 * recoil);
+        }
         s->yaw += .0314f * sinf(5 * shot) * shock;
         s->pitch += .027f * cosf(7 * shot) * shock;
         s->eye.y += .025f * shock * sinf(4 * shot);

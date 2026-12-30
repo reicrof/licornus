@@ -103,6 +103,20 @@ typedef struct {
     unsigned sequence, tick;
     LcContact contacts[LC_CONTACTS];
 } LcSand;
+// Optional extended history for busy courses. Large detonations never
+// contend with footsteps for a slot. All coordinates are in world metres.
+typedef struct {
+    LcVec at;
+    float radius;
+    unsigned tick;
+} LcSandBlast;
+enum { LC_LONG_CONTACTS = 2048 };
+typedef struct {
+    LcContact contacts[LC_LONG_CONTACTS];
+    unsigned sequence, count;
+    float recovery;
+    LcSandBlast blast[2];
+} LcSandHistory;
 static inline void lc_imprint(LcSand *sand, unsigned tick, LcVec p, float heading, bool impact) {
     float x = p.x - sand->center.x, z = p.z - sand->center.z;
     if (!(sand->width > 0 && sand->width <= 500 && fabsf(x) < sand->width * .5f &&
@@ -124,7 +138,7 @@ typedef enum { LC_TRACK_SLIDE, LC_TRACK_DRAG, LC_TRACK_SKID } LcSandTrackKind;
 typedef struct {
     uint16_t tick;
     int16_t ax, az, bx, bz;
-    uint8_t kind;
+    uint8_t kind, source; // The final byte was padding in the original SDK 6 layout.
 } LcSandTrack;
 typedef struct {
     unsigned sequence;
@@ -133,7 +147,15 @@ typedef struct {
 // Ordered world stamps. Keep the ring in round state, then publish it with
 // the ground prop. A replay can begin after the original hit.
 enum { LC_MARKS = 128 };
-typedef enum { LC_BLOOD_POOL = 1, LC_BLOOD_SPRAY, LC_BLOOD_DROPS } LcMarkKind;
+typedef enum {
+    LC_BLOOD_POOL = 1,
+    LC_BLOOD_SPRAY,
+    LC_BLOOD_DROPS,
+    LC_SCORCH,
+    LC_TREAD,
+    LC_DART,
+    LC_DART_WALL
+} LcMarkKind;
 typedef struct {
     LcVec at;
     float radius, rotation;
@@ -154,6 +176,15 @@ typedef struct {
     unsigned seat; // one-based to keep ordinary props unbound
     char joint[32];
 } LcAttachment;
+// Local media use world metres. A shaft's position is its opening and its
+// size is the opening width, vertical drop and optional slot length.
+typedef enum { LC_MIST, LC_GLOW, LC_PLUME, LC_SHAFT } LcVolumeKind;
+typedef struct {
+    LcVolumeKind kind;
+    LcVec at, size;
+    unsigned color;
+    float density, scatter;
+} LcVolume;
 // A copy of this presentation is all a replay needs. No asset pointers.
 typedef struct {
     LcVec eye;
@@ -271,6 +302,10 @@ typedef struct {
     bool scenery; // Include the game’s immutable world placements in this frame.
     LcSandCover sandCover;
     LcSandTracks sandTracks, bodyTracks; // Host adds solver contacts after the game draws.
+    float volumeTime;
+    unsigned volumes;
+    LcVolume volume[10];
+    LcSandHistory sandHistory;
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -668,7 +703,7 @@ static inline void lc_beam(LcScene *s, float ax, float az, float bx, float bz, f
 static inline bool lc_mark(LcMarks *m, unsigned tick, LcMarkKind kind, LcVec at, float radius,
                            float rotation) {
     if (!(radius > 0) || !isfinite(radius) || !isfinite(rotation) || !isfinite(at.x) || !isfinite(at.y) ||
-        !isfinite(at.z) || kind < LC_BLOOD_POOL || kind > LC_BLOOD_DROPS ||
+        !isfinite(at.z) || kind < LC_BLOOD_POOL || kind > LC_DART_WALL ||
         (m->sequence && tick < m->ring[(m->sequence - 1) % LC_MARKS].tick)) {
         return false;
     }
@@ -970,6 +1005,7 @@ static inline void lc_bind_movement(LcBindings *b) {
 }
 #include "geometry.h"
 #include "sand.h"
+#include "atmosphere.h"
 #include "ion.h"
 #include "character.h"
 #include "camera.h"

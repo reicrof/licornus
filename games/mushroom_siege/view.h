@@ -34,6 +34,17 @@ static void scenery(const Siege *g, LcSprites *out) {
     } else {
         for (int x = 5; x < g->width; x += 9) {
             world(v, out, 128, x, 2, 2, 14, 0x172440, 255);
+            // Pixel-aligned sconces and embers live behind the platform tiles.
+            int y = 6 + x % 4;
+            float phase = ((g->tick + 7 * x) % 48) / 48.f;
+            float heat = .5f + .5f * sinf(.38f * g->tick + x);
+            world(v, out, 128, x, y - 1.3f, 3, 3, 0xff682d, 15 + 6 * heat);
+            world(v, out, 128, x, y - .63f, 1.6f, 1.6f, 0xff9221, 31 + 8 * heat);
+            world(v, out, 128, x, y - .5f, .24f, .55f, 0x9c573a, 255);
+            world(v, out, 128, x, y, .47f, .48f + .23f * heat, 0xff722e, 242);
+            world(v, out, 128, x, y, .24f, .35f + .13f * heat, 0xffdf57, 255);
+            world(v, out, 128, x + .26f * sinf(phase * 5), y + .9f + phase, .12f, .13f, 0xffd255,
+                  248 * (1 - phase));
             world(v, out, 4 * STAR, x + 3, 5 + x % 6, .2f, .25f, 0x5280ad, 115);
         }
     }
@@ -73,6 +84,10 @@ static void bodies(const Siege *g, const LcRound *r, LcScene *s) {
         int key = a->kind * 4 + (a->face < 0 ? 2 : 0) + (fabsf(a->v.x) > .1f ? g->tick * 9 / 60 % 2 : 0);
         int alpha = a->active > g->tick ? 87 : a->safe > g->tick && !(g->tick / 5 % 2) ? 128 : 255;
         unsigned tint = a->star > g->tick ? rainbow(g->tick) : a->power == 2 ? 0xffd1b8 : CREAM;
+        if (a->kind == COIN && (g->tick + 7 * j) % 60 < 14) {
+            world(v, out, 128, a->p.x + .27f, a->p.y + b.y - .06f, .49f, .11f, WHITE, alpha);
+            world(v, out, 128, a->p.x + .27f, a->p.y + b.y - .27f, .11f, .56f, WHITE, alpha);
+        }
         world(v, out, key, a->p.x, a->p.y, b.x, b.y, tint, alpha);
         for (int i = 0; i < flames(a->kind); i++) {
             Point p = firebar(a, g->tick, i);

@@ -36,6 +36,7 @@ typedef struct {
     Attack attack[SPECIALS];
     int tick, count, n, used, given, next, stock, added;
     unsigned id;
+    LcMarks prints;
 } Match;
 
 static LcXZ position(const Player *p) { return (LcXZ){p->body.x, -p->body.distance}; }

@@ -52,6 +52,7 @@ typedef struct {
     bool practice;
     bool ragdolls;
     LcSand sand;
+    LcMarks scars;
     LcGait gait[CAP + SLOTS];
     LcXZ focus, aim;
     Soldier p[CAP];

@@ -259,7 +259,14 @@ static void step(void *data, LcRound *r) {
         if (in.use) {
             power(g, r, i);
         }
+        V from = p->pos;
         drive(g, p, in);
+        float tread = .85f * spec[p->kind].radius;
+        g->travel[i] += lc_dist(from, p->pos);
+        if (g->travel[i] >= 1.65f * tread) {
+            g->travel[i] -= 1.65f * tread;
+            lc_mark(&g->tracks, g->tick, LC_TREAD, lc_xyz(p->pos, 0), tread, p->heading);
+        }
         if (in.fire) {
             shoot(g, r, i, false);
         }

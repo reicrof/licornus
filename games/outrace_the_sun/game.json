@@ -10,7 +10,7 @@
   "distribution": "bundled",
   "requires": {
     "licornusApi": 6,
-    "features": ["round.stats","audio.loops","scene.particles","scene.lights","scene.bloom","scene.emission","props.gain"],
+    "features": ["round.stats","audio.loops","scene.particles","scene.lights","scene.bloom","scene.emission","props.gain", "scene.volumes"],
     "assets": [
       "props.highway",
       "images.tutorial"

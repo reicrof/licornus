@@ -85,6 +85,7 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     const Table *t = data;
     float radius = fmaxf(2.6f, t->count * .31f);
     base(s);
+    lc_stage_lighting(s, radius, r->tick, 0x236e94);
     lc_look_at(s, (LcVec){0, radius * 1.6f + 2, radius * 1.8f + 2}, (LcVec){0, .7f, 0}, .85f);
     s->orthoHeight = 2 * (radius + 2);
     s->nameplates = true;
@@ -106,6 +107,7 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         }
         bool selected = t->phase == SELECTING && t->selector == 0 && i == t->choice;
         if (selected || ((t->phase == REACTING || t->phase == HOLDING) && i == t->target)) {
+            lc_beacon(s, (LcVec){x, 2.12f, z}, selected ? 0xffba1e : 0x3dff85, .7f, .75f);
             if (lc_prop(s, "pointer", x, 2.55f + .06f * sinf(r->time * 7), z, 0, 1,
                         selected ? 0xffba1e : 0x3dff85)) {
                 s->propTilt[s->props - 1] = s->pitch;
@@ -125,6 +127,7 @@ static void intro_draw(const void *data, const LcPregameContext *ctx, const LcPr
     (void)overlay;
     float age = t->elapsed;
     base(s);
+    lc_stage_lighting(s, 3, (unsigned)(age * 60), 0x236e94);
     lc_look_at(s, (LcVec){0, 4, 10}, (LcVec){0, .9f, -1.2f}, .85f);
     s->orthoHeight = 6.4f;
     lc_box(s, 0, 0, -24, 100, 80, .1f, 0x010101);

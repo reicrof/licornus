@@ -21,7 +21,8 @@
       "scene.lights",
       "scene.emission",
       "scene.bloom",
-      "scene.particles"
+      "scene.particles",
+      "scene.volumes"
     ],
     "parts": [
       "bike0",

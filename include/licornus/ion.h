@@ -16,6 +16,8 @@ static inline void lc_ion_light(LcScene *s, LcVec p, uint32_t color, float inten
 static inline void lc_ion_stage(LcScene *s, float beat) {
     s->blackStage = s->night = s->minimalHud = true;
     lc_bloom(s, .39f + .11f * beat, 1.08f);
+    lc_volume(s, (LcVolume){LC_MIST, {0, 1, 0}, {86, 3, 86}, 0x442586, .013f, .001f});
+    lc_halo(s, (LcVec){0, .8f, 0}, (LcVec){72, 2.2f, 72}, 0x6022ed, .012f + .004f * beat);
     lc_sunlight(s, (LcVec){-.48f, -1, .28f}, (LcVec){1.06f, 1.15f, 1.48f}, (LcVec){.41f, .44f, .63f});
 }
 static inline void lc_ion_trim(LcScene *s, const char *name, LcVec p, float yaw, float scale,
@@ -27,6 +29,7 @@ static inline void lc_ion_trim(LcScene *s, const char *name, LcVec p, float yaw,
 static inline void lc_ion_disc(LcScene *s, LcVec at, float angle, float scale, uint32_t color) {
     lc_prop(s, "disc0", at.x, at.y, at.z, angle, scale, 0xeeefff);
     lc_ion_trim(s, "disc1", at, angle, scale, color, 7);
+    lc_halo(s, at, (LcVec){scale, .38f * scale, scale}, color, .61f);
 }
 static inline unsigned lc_ion_glow(unsigned rgb, float level) {
     unsigned c = 0;

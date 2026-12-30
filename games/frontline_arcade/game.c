@@ -181,6 +181,7 @@ static int place(const Battle *g, int i) {
 }
 static void step(void *data, LcRound *r) {
     Battle *g = data;
+    lc_sand_begin(&g->sand, NULL);
     g->tick++;
     if (!g->practice && g->tick > LAST) {
         if (g->tick == LAST + SUMMARY) {
@@ -240,10 +241,7 @@ static void step(void *data, LcRound *r) {
 #include "hud.h"
 static void draw(const void *data, const LcRound *r, LcScene *s) {
     const Battle *g = data;
-    if (g->sand.width) {
-        s->sand = g->sand;
-        s->sand.tick = g->tick;
-    }
+    lc_sand_surface(s, &g->sand, g->tick, 0, NULL);
     battlefield(g, r, s, -1);
     display(g, r, s);
 }

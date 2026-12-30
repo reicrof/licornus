@@ -12,7 +12,12 @@
     "licornusApi": 6,
     "features": [
       "humanoid.hands",
-      "round.stats"
+      "round.stats",
+      "scene.sun",
+      "scene.lights",
+      "scene.volumes",
+      "scene.particles",
+      "scene.bloom"
     ],
     "parts": [
       "base",

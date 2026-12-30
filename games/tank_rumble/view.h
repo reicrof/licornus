@@ -93,7 +93,12 @@ static void forest(const Match *g, LcScene *s) {
     lc_heading(s, "Tank Rumble");
     lc_sunlight(s, (LcVec){.53f, -1, .36f}, (LcVec){1.04f, 1.01f, 1.04f}, (LcVec){.61f, .68f, .72f});
     lc_fog(s, (LcVec){.40f, .58f, .72f}, 9, 142, .81f);
-    lc_prop(s, "dirt", 0, 0, 0, 0, 1, 0xffffff);
+    if (lc_prop(s, "dirt", 0, 0, 0, 0, 1, 0xffffff)) {
+        lc_ground_marks(s, g->tick, &g->tracks);
+    }
+    lc_volume(s, (LcVolume){LC_MIST, {0, 4, 0}, {70, 9, 70}, 0xd4dcca, .004f, .0035f});
+    lc_sunbeam(s, (LcVec){-14, 15, 5}, 15, 5, .063f);
+    lc_sunbeam(s, (LcVec){11, 13, -17}, 13, 3, .09f);
     s->scenery = true;
     lc_prop(s, "woods", 0, 0, 0, 0, 1, 0xdde1ff);
     lc_bloom(s, .19f, 1.44f);
@@ -138,6 +143,17 @@ static void vehicle(const Match *g, LcScene *s, const LcRound *r, int i) {
                 lc_prop_angles(s, p->spin, 0, false);
             }
         }
+    }
+    if (fabsf(p->speed) > 3 && !((g->tick + i) % 4) && lc_dist(x, g->p->pos) < 34) {
+        V rear = offset(x, p->heading, -copysignf(spec[p->kind].radius, p->speed));
+        lc_emit(s, lc_xyz(rear, .26f), 0xe0b77f, g->tick * N + i,
+                (LcParticles){.velocity = {0, .82f, 0},
+                              .count = 4,
+                              .radius = .19f,
+                              .endRadius = .51f,
+                              .life = .5f,
+                              .spread = .85f,
+                              .opacity = .18f});
     }
     V mount = lc_add(x, lc_rotate(lc_xz(pivot[p->kind]), p->heading));
     if (p->flash > g->tick) {
@@ -185,6 +201,9 @@ static void effects(const Match *g, LcScene *s) {
         if (age < 150) {
             float heat = lc_clamp((150 - age) / 45.f, 0, 1);
             LcVec at = lc_xyz(w->pos, 1.05f);
+            LcVec smoke = lc_vadd(at, (LcVec){.5f, 1.9f, 0});
+            lc_volume(s, (LcVolume){LC_PLUME, smoke, {1.65f, 3, 1.65f}, 0x483e38, heat * 1.1f, .018f});
+            lc_halo(s, at, (LcVec){1.8f, 1.25f, 1.8f}, 0xff6a10, .4f * heat);
             lc_point_light(s, (LcPointLight){.at = at,
                                              .color = {1, .22f, .025f},
                                              .intensity = heat * (19 + 5 * sinf(age * 1.76f)),

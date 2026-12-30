@@ -24,7 +24,8 @@
       "scene.particles",
       "scene.lights",
       "scene.bloom",
-      "scene.emission"
+      "scene.emission",
+      "scene.volumes"
     ],
     "assets": [
       "props.arena",
@@ -91,6 +92,7 @@
     ]
   },
   "optionalAssets": [
+    "effects.impacts",
     "sound.light",
     "sound.medium",
     "sound.heavy",

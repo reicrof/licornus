@@ -94,6 +94,7 @@ static void rider(const LcRound *r, LcScene *s, unsigned i, const Rider *p) {
     if (lc_dist(lc_xz(s->eye), v) < 32) {
         lc_ion_light(s, lc_xyz(v, y + .38f), color, p->boost ? 10 : 5, 3.45f);
         lc_ion_light(s, lc_xyz(rear, y + .42f), color, 4, 2.2f);
+        lc_halo(s, lc_xyz(rear, y + .38f), (LcVec){1.f, .35f, 1.f}, color, p->boost ? .86f : .26f);
         if (!(r->tick % 2) && p->speed > 1) {
             lc_emit(s, lc_xyz(rear, y + .36f), color, r->tick * 17 + i,
                     (LcParticles){.count = 5,

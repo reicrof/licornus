@@ -357,7 +357,37 @@ static void touches(unsigned i) {
         assert(!hit.shove[i] && !hit.tackle[i]);
     }
 }
+static void effects(void) {
+    static LcScene scene;
+    LcVolume mist = {LC_MIST, {0, 1, 0}, {4, 2, 3}, 0x536078, .05f, .01f};
+    assert(!lc_volume(NULL, mist));
+    LcVolume invalid = mist;
+    invalid.at.z = NAN;
+    assert(!lc_volume(&scene, invalid));
+    invalid = mist;
+    invalid.size.y = 0;
+    assert(!lc_volume(&scene, invalid));
+    invalid = mist;
+    invalid.scatter = -1;
+    assert(!lc_volume(&scene, invalid));
+    lc_sunbeam(&scene, (LcVec){0, 3, 0}, 4, 2, .05f);
+    assert(scene.volumes == 1 && scene.volume[0].kind == LC_SHAFT);
+    unsigned capacity = sizeof scene.volume / sizeof *scene.volume;
+    for (unsigned i = 1; i < capacity; i++) {
+        assert(lc_volume(&scene, mist));
+    }
+    assert(!lc_volume(&scene, mist) && scene.volumes == capacity);
+    for (unsigned i = 0; i < 2; i++) {
+        lc_motes(&scene, (LcVec){0}, (LcVec){1, 1, 1}, 52, 0xaadeff, .03f, .25f);
+    }
+    assert(scene.burstCount == 2 && !memcmp(&scene.bursts[0].at, &scene.bursts[1].at, sizeof(LcVec)));
+    assert(lc_mark(&scene.marks, 20, LC_TREAD, (LcVec){0}, .8f, .2f));
+    assert(!lc_mark(&scene.marks, 10, LC_SCORCH, (LcVec){0}, .8f, .2f));
+    assert(!lc_mark(&scene.marks, 20, LC_DART_WALL + 1, (LcVec){0}, .8f, .2f));
+}
+
 int main(void) {
+    effects();
     LcRound results = {.count = 4};
     const float progress[LC_PLAYERS] = {9, 7, 9, 7};
     lc_rank_progress(&results, progress, -1);

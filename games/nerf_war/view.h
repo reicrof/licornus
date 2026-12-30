@@ -90,6 +90,10 @@ static void weapon(LcScene *s, const Match *g, int i) {
         lc_vadd(lc_vmul(dir, .6f - recoil), lc_vadd(lc_vmul(right, .23f), lc_vmul(up, -.24f - lower)));
     const float scale = .30f;
     LcVec at = lc_vadd(s->eye, lc_vmul(offset, scale));
+    if (recoil > 0) {
+        LcVec muzzle = lc_vadd(at, lc_vmul(dir, .075f));
+        lc_beacon(s, muzzle, 0xffb43f, .09f, recoil * 37);
+    }
     if (lc_prop(s, part, at.x, at.y, at.z, -s->yaw, .45f * scale, 0xffffff)) {
         lc_prop_angles(s, s->pitch + pitch, roll, true);
     }
@@ -99,15 +103,20 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     const Player *local = g->player;
     s->minimalHud = true;
     s->blackStage = true;
-    lc_sunlight(s, (LcVec){-.73f, -1, -.58f}, (LcVec){1.42f, 1.42f, 1.56f}, (LcVec){.68f, .72f, .83f});
+    lc_sunlight(s, (LcVec){-.73f, -1, -.58f}, (LcVec){1.21f, 1.16f, 1.09f}, (LcVec){.49f, .57f, .72f});
     lc_heading(s, "Nerf War");
     LcCameraProfile camera = lc_camera_profile(LC_FIRST_PERSON);
     camera.height = eyeHeight;
     camera.fov = 80 * LC_PI / 180;
     camera.yaw = local->initial;
     lc_character_view_profile(s, &local->body, 0, r, &camera);
-    lc_prop(s, "sky", 0, 0, 0, 0, 1, 0xffffff);
-    lc_prop(s, "court", 0, 0, 0, 0, 1, 0xffffff);
+    lc_sky(s, "sky", 1, 0xffffff);
+    if (lc_prop(s, "court", 0, 0, 0, 0, 1, 0xffffff)) {
+        lc_ground_marks(s, g->tick, &g->prints);
+    }
+    lc_bloom(s, .17f, 1.25f);
+    lc_fog(s, (LcVec){.56f, .71f, .83f}, 12, 40, .21f);
+    lc_volume(s, (LcVolume){LC_MIST, {0, 3, 0}, {22, 5, 22}, 0xe1f3ff, .0019f, .0009f});
     for (int i = 0; i < g->n; i++) {
         const Player *p = g->player + i;
         lc_prop(s, "start", p->spawn.x, 0, p->spawn.z, 0, 1, r->color[i]);
@@ -127,6 +136,11 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     float time = g->tick / 60.f;
     for (int i = 0; i < g->stock; i++) {
         Pickup power = g->pickup[i];
+        lc_beacon(s, lc_xyz(power.at, .65f), 0xffc03b, 1.05f, .86f);
+        if (!(g->tick % 4)) {
+            lc_motes(s, lc_xyz(power.at, .24f), (LcVec){.46f, .12f, .46f}, g->tick + i, 0xffdb54, .058f,
+                     .86f);
+        }
         lc_prop(s, "beacon", power.at.x, .09f, power.at.z, 0, 1, 0xffffff);
         lc_prop(s, model(power.weapon, false, false), power.at.x, .89f + .12f * sinf(time * 3), power.at.z,
                 -time * 65 * LC_PI / 180, 1, 0xffffff);
@@ -145,6 +159,10 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
                 lc_prop(s, "fuse", p.x, p.y + .18f, p.z, 0, .1f + .04f * blink, 0xffffff);
             }
         } else if (left > -15) {
+            if (!left) {
+                lc_burst(s, LC_SPARK, p.x, p.y, p.z, 0xffc75b, g->tick);
+            }
+            lc_beacon(s, p, 0xff7a18, 1.75f, (15 + left) * .15f);
             lc_prop(s, "burst", p.x, p.y, p.z, 0, .3f - .1f * left, 0xffffff);
         }
     }
@@ -152,6 +170,15 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     for (int j = 0; j < g->count; j++) {
         const Dart *d = g->darts + j;
         LcVec p = d->at;
+        if (d->spent && d->ready == g->tick + 30) {
+            lc_emit(s, p, 0xffb13a, d->id,
+                    (LcParticles){.life = .18f,
+                                  .radius = .029f,
+                                  .count = 6,
+                                  .spread = 1.6f,
+                                  .gravity = 5,
+                                  .opacity = .9f});
+        }
         float yaw = d->flying ? atan2f(-d->v.x, -d->v.z) : -(float)d->id * (137.5f * LC_PI / 180);
         float pitch = d->flying ? atan2f(d->v.y, lc_length(lc_xz(d->v))) : 0;
         if (d->spent && d->flying) {

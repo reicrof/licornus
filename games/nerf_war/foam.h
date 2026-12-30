@@ -74,6 +74,11 @@ static void flight(Match *g, LcRound *r, Dart *d, LcVec travel, bool moving) {
     }
     if (!d->spent) {
         d->ready = g->tick + 30;
+        if (victim < 0) {
+            bool wallHit = fabsf(n.y) < .2f;
+            lc_mark(&g->prints, g->tick, wallHit ? LC_DART_WALL : LC_DART, lc_vsub(d->at, lc_vmul(n, foam)),
+                    .147f, atan2f(n.x, n.z));
+        }
     }
     d->spent = true;
     float speed = fmaxf(0, -lc_vdot(d->v, n));
@@ -204,6 +209,7 @@ static void projectiles(Match *g, LcRound *r) {
             continue;
         }
         lc_sound_at(r, "boom", a->at, 2, 30);
+        lc_mark(&g->prints, g->tick, LC_SCORCH, lc_xyz(lc_xz(a->at), 0), 1.15f, a->fuse * .12f);
         g->added += 24;
         for (int k = 0; k < 24; k++) {
             float f = (k + .5f) / 24, angle = k * 137.50776f * LC_PI / 180;

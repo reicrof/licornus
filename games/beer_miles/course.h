@@ -92,6 +92,9 @@ static void runner(const Lane *l, const LcRound *r, unsigned i, float time, floa
 }
 static void street(const Mile *m, const LcRound *r, LcScene *s, float intro) {
     float t = intro < 0 ? r->time : intro;
+    lc_sunlight(s, (LcVec){-.46f, -1, .58f}, (LcVec){1.35f, 1.19f, 1.03f}, (LcVec){.61f, .67f, .79f});
+    lc_volume(s, (LcVolume){LC_MIST, {0, 2, -38}, {28, 7, 30}, 0xffe1bc, .005f, .002f});
+    lc_motes(s, (LcVec){0, 2, -41}, (LcVec){9, 2, 1}, r->tick, 0xffcf20, .07f, -.82f);
     lc_prop(s, "street", 0, 0, 0, 0, 1, 0xffffff);
     lc_prop(s, "street2", 0, 0, 0, 0, 1, 0xffffff);
     for (int k = 0; k < 4; k++) {
@@ -113,6 +116,14 @@ static void street(const Mile *m, const LcRound *r, LcScene *s, float intro) {
         lc_box(s, x, .38f, 5.67f, 1.48f, .05f, .025f, 0xffd044);
     }
     lc_box(s, 0, -.08f, -20, 23, .1f, 41, 0x292e33);
+    // Broken lane paint leaves the start, finish and spilled beer unobscured.
+    for (unsigned j = 0; j <= r->count; ++j) {
+        float x = lane_x(r, j) - .55f;
+        for (int k = 0; k < 16; k++) {
+            lc_box(s, x, -.024f, -1.25f - k * 2.5f, .034f, .003f, 1.36f,
+                   j == 0 || j == r->count ? 0xffba43 : 0xa5aaae);
+        }
+    }
     lc_box(s, 0, -.021f, 0, 23, .014f, .35f, 0xffffff);
     lc_box(s, 0, -.021f, -40, 23, .014f, .35f, 0x33ff59);
     for (unsigned i = 0; i < r->count; i++) {

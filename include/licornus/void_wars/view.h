@@ -202,6 +202,10 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         v.eye = advance(v.eye, unit(g->t * 2.37f), shake);
     }
     starfield(v);
+    // The plot covers 64 by 36 metres. Drift the nebulae slower than the star layer.
+    float dx = -.08f * v.eye.x, dz = -.05f * v.eye.z;
+    lc_halo(s, (LcVec){dx - 16, .4f, dz - 10}, (LcVec){32, 2.2f, 14}, 0x3855be, .067f);
+    lc_halo(s, (LcVec){dx + 19, .4f, dz + 8}, (LcVec){30, 2, 15}, g->teamMode ? 0xaf334e : 0x772887, .058f);
     ring(v, (LcXZ){0}, g->radius, 184, .075f, 0x4998cc, 170);
     stations(v, g);
     for (int i = 0; i < g->sides; i++) {
@@ -227,6 +231,19 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         }
         LcXZ q = screen(v, p->p);
         const Base *b = &g->base[side(g, i)];
+        LcXZ nozzle = screen(v, local(p, 0, -.64f));
+        LcVec at = {nozzle.x / 20 - 32, .35f, nozzle.z / 20 - 18};
+        if (squared(p->v) > 1) {
+            lc_halo(s, at, (LcVec){1.16f, .72f, 1.16f}, r->color[i], .32f);
+            lc_emit(s, at, r->color[i], g->t * 31u + i,
+                    (LcParticles){.count = 2,
+                                  .radius = .075f,
+                                  .endRadius = .004f,
+                                  .life = .23f,
+                                  .opacity = .76f,
+                                  .velocity = {(nozzle.x - q.x) * .27f, 0, (nozzle.z - q.z) * .27f},
+                                  .spread = .79f});
+        }
         float dy = b->hp && lc_dist(b->at, p->p) < 3.1f ? fmaxf(29, screen(v, b->at).z - q.z + 51) : 29;
         if (g->teamMode) {
             for (int j = 0; j < i; j++) {

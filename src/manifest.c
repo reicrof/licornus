@@ -14,7 +14,9 @@ bool valid_audio(const char *path) {
 }
 
 bool valid_effect_sheet(const char *path, const char *name) {
-    int width = !strcmp(name, "warning") ? 1024 : !strcmp(name, "blood") ? 512 : 0;
+    int width = !strcmp(name, "warning")                               ? 1024
+                : (!strcmp(name, "blood") || !strcmp(name, "impacts")) ? 512
+                                                                       : 0;
     SDL_Surface *png = SDL_LoadPNG(path);
     bool valid = png && png->w == width && png->h == 512;
     SDL_DestroySurface(png);
@@ -66,7 +68,8 @@ static bool feature(const char *name) {
            !strcmp(name, "audio.spatial") || !strcmp(name, "scene.bloom") ||
            !strcmp(name, "scene.lights") || !strcmp(name, "scene.emission") ||
            !strcmp(name, "animation.upperBody") || !strcmp(name, "scene.sand") ||
-           !strcmp(name, "scene.sandTracks") || !strcmp(name, "props.scenery") ||
+           !strcmp(name, "scene.sandTracks") || !strcmp(name, "scene.sandHistory") ||
+           !strcmp(name, "scene.volumes") || !strcmp(name, "props.scenery") ||
            !strcmp(name, "props.gain") || !strcmp(name, "canvas.neon") || !strcmp(name, "canvas.tile") ||
            !strcmp(name, "canvas.marker") || !strcmp(name, "scene.groundWarning") ||
            !strcmp(name, "scene.particles") || !strcmp(name, "scene.sun") ||
@@ -85,7 +88,7 @@ static AssetKind kind(const char *id) {
         return KINDS;
     }
     const char *name = dot + 1;
-    if (!strcmp(id, "effects.blood") || !strcmp(id, "effects.warning")) {
+    if (!strcmp(id, "effects.blood") || !strcmp(id, "effects.warning") || !strcmp(id, "effects.impacts")) {
         return EFFECT_SHEET;
     }
     if (!strncmp(id, "faces.", 6)) {
@@ -391,7 +394,7 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
         m->preview = v->text[t->begin] == 't';
     }
     const unsigned limits[KINDS] = {512,       MAX_CLIPS, MAX_LIBRARIES, MAX_EFFECTS,
-                                    MAX_FACES, 2,         MAX_IMAGES,    16};
+                                    MAX_FACES, 3,         MAX_IMAGES,    16};
     unsigned counts[KINDS] = {0};
     const char *fields[] = {"features", "assets", "optionalAssets"};
     for (int k = 0; k < 3; k++) {
@@ -418,6 +421,9 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
                     m->skinHits = true;
                 }
                 bool known = feature(id);
+                if (!strcmp(id, "scene.sandEvents")) {
+                    m->sandEvents = known = true;
+                }
                 if (!strcmp(id, "uniform.ion")) {
                     m->ion = known = true;
                 }

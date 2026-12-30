@@ -17,7 +17,12 @@
       "scene.sun",
       "round.stats",
       "canvas.center",
-      "scene.sand"
+      "scene.sand",
+      "scene.sandEvents",
+      "scene.volumes",
+      "scene.particles",
+      "scene.bloom",
+      "scene.lights"
     ],
     "assets": [
       "props.kit",
@@ -51,6 +56,7 @@
     ]
   },
   "optionalAssets": [
+    "effects.impacts",
     "sound.rifleplayer0",
     "sound.rifleplayer1",
     "sound.rifleplayer2",

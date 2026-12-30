@@ -42,14 +42,13 @@ typedef struct {
     Point at, dir;
     float since, dive;
     unsigned owner, target, hit, bounces;
-    unsigned trail;
     bool clear;
 } Object;
 typedef struct {
     unsigned shotSeed;
     LcSand sand;
+    LcSandBlast blast;
     LcSandTracks tracks;
-    unsigned skid;
     Prize prizes[PRIZES];
     Object objects[OBJECTS];
     unsigned itemSeed;
@@ -57,7 +56,7 @@ typedef struct {
     Wall walls[WALLS];
     unsigned wallCount, waves;
     enum Attack attack;
-    float launch, explosion, impact, feint;
+    float launch, impact, feint;
     int nextBeep;
     bool thrown, feintRight, flip, clockwise;
     RaceAudio audio;
@@ -416,16 +415,17 @@ static LcXZ bomb_position(const Race *c, float elapsed) {
 static void bomb_contact(Race *c, unsigned tick, float time, float dt, bool blast) {
     float elapsed = time - c->launch;
     if (elapsed >= touchdown && elapsed - dt < flight) {
-        lc_sand_track(&c->sand, &c->tracks, &c->skid, tick, LC_TRACK_SKID, bomb_position(c, elapsed - dt),
-                      bomb_position(c, elapsed));
+        lc_sand_stroke(&c->sand, &c->tracks, OBJECTS + 1, tick, LC_TRACK_SKID,
+                       bomb_position(c, elapsed - dt), bomb_position(c, elapsed));
     }
     if (blast) {
-        lc_imprint(&c->sand, tick, (LcVec){c->bomb.x, 0, -c->bomb.d}, 0, true);
+        c->blast = (LcSandBlast){{c->bomb.x, 0, -c->bomb.d}, blastRadius, tick};
     }
 }
 
 static void step(void *data, LcRound *r) {
     Race *c = data;
+    lc_sand_begin(&c->sand, &c->tracks);
     c->audio.out.count = 0;
     if (!r->tick) {
         if (!r->practice) {
@@ -436,7 +436,7 @@ static void step(void *data, LcRound *r) {
     signal_step(c, r);
     bool blast = c->fuse > 0 && r->time >= c->fuse;
     if (c->thrown || c->fuse) {
-        bomb_contact(c, r->tick, r->time, r->dt, blast);
+        bomb_contact(c, lc_event_tick(r), r->time, r->dt, blast);
     }
     if (blast) {
         lc_sound(r, "blast");
@@ -463,7 +463,6 @@ static void step(void *data, LcRound *r) {
     }
     items(c, r);
     if (blast) {
-        c->explosion = r->time;
         for (unsigned j = 0; j < c->wallCount; j++) {
             Wall *w = c->walls + j;
             if (!w->broken &&

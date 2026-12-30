@@ -16,7 +16,13 @@
       "props.copies",
       "audio.spatial",
       "scene.sun",
-      "round.stats"
+      "round.stats",
+      "scene.volumes",
+      "scene.particles",
+      "scene.bloom",
+      "scene.lights",
+      "scene.sky",
+      "scene.fog"
     ],
     "assets": [
       "props.court",
@@ -47,6 +53,7 @@
     ]
   },
   "optionalAssets": [
+    "effects.impacts",
     "sound.shot",
     "sound.rare",
     "sound.hitmarker",

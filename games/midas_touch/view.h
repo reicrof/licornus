@@ -56,6 +56,9 @@ static void treasure(LcScene *s, const Garden *g, int k, bool select) {
         return;
     }
     if (!gold(o) && o->ticks) {
+        LcVec seam = lc_xyz(v, o->lift + size * (float)o->ticks / duration(o));
+        lc_beacon(s, seam, 0xffb433, size * .94f, .93f);
+        lc_motes(s, seam, (LcVec){size * .41f, .12f, size * .41f}, g->tick + k, 0xffdf5d, .036f, .66f);
         meter(s, o, .45f + size * ((float[]){.725f, .56f, .68f, .55f, .575f, 1.03f})[type]);
     }
     float x, y;
@@ -162,6 +165,8 @@ static void draw(const void *state, const LcRound *r, LcScene *s) {
     lc_sunlight(s, (LcVec){-.38f, -.74f, -.55f}, (LcVec){1.45f, 1.42f, 1.36f}, (LcVec){.68f, .73f, .72f});
     lc_fog(s, (LcVec){.6f, .8f, 1}, 0, 220, 0);
     lc_sky(s, "sky", 135, 0xf0fcff);
+    lc_volume(s, (LcVolume){LC_MIST, {0, .3f, 0}, {50, 4, 50}, 0xffd69c, .007f, .0028f});
+    lc_motes(s, g->focus, (LcVec){9, 2.4f, 9}, r->tick, 0xffdc4c, .038f, .35f);
     lc_prop(s, "garden", 0, 0, 0, 0, 1, 0xffffff);
     int target = g->p->load >= 0 ? g->p->load : g->p->touch >= 0 ? g->p->touch : nearest(g, g->p);
     for (int k = 0; k < COUNT; k++) {

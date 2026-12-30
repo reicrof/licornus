@@ -259,8 +259,8 @@ static void items(Race *c, LcRound *r) {
         Point prior = o->at;
         bool bounced = o->kind == SHELL && advance_shell(c, o, r->dt);
         if (o->kind == SHELL) {
-            lc_sand_track(&c->sand, &c->tracks, &o->trail, r->tick, LC_TRACK_SLIDE,
-                          (LcXZ){prior.x, -prior.d}, (LcXZ){o->at.x, -o->at.d});
+            lc_sand_stroke(&c->sand, &c->tracks, i + 1, r->tick, LC_TRACK_SLIDE, (LcXZ){prior.x, -prior.d},
+                           (LcXZ){o->at.x, -o->at.d});
         }
         if (bounced) {
             if (++o->bounces > 5) {

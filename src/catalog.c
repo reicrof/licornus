@@ -85,11 +85,15 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
             return false;
         }
     } else if (ref.kind == EFFECT_SHEET) {
-        bool blood = !strcmp(ref.name, "blood");
+        bool blood = !strcmp(ref.name, "blood"), impacts = !strcmp(ref.name, "impacts");
         bool available = a->headless ? valid_effect_sheet(path, name)
-                                     : file_ok(path) && (blood ? a->blood : a->warningAtlas);
+                                     : file_ok(path) && (blood     ? a->blood
+                                                         : impacts ? a->impactAtlas
+                                                                   : a->warningAtlas);
         if (blood) {
             i->blood = available;
+        } else if (impacts) {
+            i->impacts = available;
         } else {
             i->warning = available;
         }
@@ -197,6 +201,7 @@ static void read_item(App *a, Item *i, const char *folder) {
     i->studioTools = m.studioTools;
     i->skinHits = m.skinHits;
     i->ion = m.ion;
+    i->sandEvents = m.sandEvents;
     i->studio = m.studio;
     i->capabilities = m.capabilities;
     i->input = m.input;

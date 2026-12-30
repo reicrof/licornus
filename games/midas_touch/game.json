@@ -18,7 +18,8 @@
       "scene.bloom",
       "scene.sky",
       "scene.fog",
-      "audio.spatial"
+      "audio.spatial",
+      "scene.volumes", "scene.particles", "scene.lights"
     ],
     "assets": [
       "props.garden",

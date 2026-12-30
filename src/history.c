@@ -105,6 +105,7 @@ void history_restore(fw_game_t *g, void *root) {
     a->roundTicks = w->roundTicks;
     a->round = w->round;
     a->scene = w->scene;
+    sand_restore(&a->clientSand, &a->scene);
     audio_stop_tracks(a);
     memcpy(a->trackPlan, w->trackPlan, sizeof a->trackPlan);
     memcpy(a->trackFinished, w->trackFinished, sizeof a->trackFinished);

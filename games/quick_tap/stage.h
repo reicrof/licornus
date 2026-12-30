@@ -27,6 +27,7 @@ static void stage_draw(const void *data, const LcRound *r, LcScene *s, float sto
         }
     }
     s->blackStage = true;
+    lc_stage_lighting(s, radius, r->tick, 0x7654bf);
     s->nameplates = victory < 0 && story < 0;
     lc_box(s, 0, -15, 0, 240, .1f, 240, 0x010101);
     float age = c->hits ? r->time - c->player[c->last].press : 2;
@@ -36,6 +37,9 @@ static void stage_draw(const void *data, const LcRound *r, LcScene *s, float sto
     float height = 1.025f - .05f * travel - close * 1.75f;
     s->clickCenter = (LcVec){0, height + .12f, 0};
     s->clickRadius = edge;
+    if (c->capOwner && age >= 0 && age < .2f) {
+        lc_beacon(s, s->clickCenter, r->color[c->capOwner - 1], edge, 1.65f * (1 - 5 * age));
+    }
     lc_radial_prop(s, "base", -close * 1.75f, edge / 1.6f, 0xbd802e);
     lc_radial_prop(s, "cap", height, edge / 1.6f, c->capOwner ? r->color[c->capOwner - 1] : 0xcb8b30);
     for (unsigned i = 0; i < r->count; i++) {

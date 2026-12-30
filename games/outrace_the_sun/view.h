@@ -74,6 +74,10 @@ static void car(const Race *g, const LcRound *r, LcScene *s, int i) {
         LcVec end = lc_vadd(pipe, local(tilted((LcVec){k * .08f, 0, .08f}, pitch, roll), yaw));
         bar(s, pipe, end, .115f, trail ? glow : 0xff2654);
         lc_emission(s, trail ? 9 : 4);
+        if (i == 0) {
+            lc_halo(s, small(end), (LcVec){.155f, .155f, .22f}, trail ? glow : 0xff1854,
+                    trail ? 3.2f : 1.8f);
+        }
         if (trail) {
             LcVec plume = local(tilted((LcVec){0, .15f, 2.8f}, pitch, roll), yaw);
             lc_emit(s, small(end), glow, t * 43 + i * 3 + k,
@@ -139,6 +143,9 @@ static void course(const Race *g, LcScene *s) {
     float z = g->car[0].p.z;
     LcVec sun = lc_vadd(g->eye, lc_vmul(forward(z + 140), 1500));
     sun.y += 222;
+    // Warm band at the horizon, with a tighter corona over the striped disc.
+    lc_halo(s, small(sun), (LcVec){162, 69, 79}, 0xff4024, .004f);
+    lc_halo(s, small(sun), (LcVec){68, 68, 50}, 0xffb22f, .007f);
     part(s, "sun", sun, -heading(z + 140), .94f, 0xffffff);
     part(s, "sun_bands", sun, -heading(z + 140), .92f, 0xffffff);
     part(s, "peaks", (LcVec){0}, 0, 1, 0xffffff);

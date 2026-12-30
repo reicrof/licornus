@@ -80,6 +80,7 @@ void reset_round(fw_game_t *g, bool practice, unsigned seed) {
     a->round.logo = a->profile.value[LOGO];
     a->orbitDrag = false;
     a->roundTicks = 0;
+    a->clientSand = (ClientSand){0};
     controls_clear(a);
     if (practice && i->game->practice.mode != LC_GAME_PRACTICE) {
         a->scene = (LcScene){0};
@@ -344,6 +345,9 @@ void after(App *a) {
 void draw_round(App *a) {
     memset(&a->scene, 0, sizeof a->scene);
     draw_with_falls(current(a)->game, a->state, &a->round, &a->scene, fall_motion(a));
+    if (current(a)->sandEvents) {
+        sand_present(&a->clientSand, &a->scene);
+    }
     if (a->scene.boxes > LC_BOXES) {
         a->scene.boxes = LC_BOXES;
     }
@@ -453,7 +457,7 @@ void update(fw_game_t *g, bool paused) {
             } else {
                 memset(&a->fallFrame, 0, sizeof a->fallFrame);
             }
-            a->scene = h->frames[a->frame++];
+            replay_scene(&a->scene, h->frames, h->sand, a->frame++);
             break;
         }
         if (a->play >= 0 && a->play < 2 && a->reel[a->play + 1].frames) {

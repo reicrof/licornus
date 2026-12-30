@@ -21,7 +21,8 @@
       "scene.sun",
       "canvas.center",
       "animation.upperBody",
-      "scene.particles"
+      "scene.particles",
+      "scene.volumes"
     ],
     "assets": [
       "props.parkour",

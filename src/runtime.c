@@ -131,6 +131,9 @@ void draw_with_falls(const LcGame *game, const void *state, const LcRound *r, Lc
     CharacterFrame saved = frame;
     frame = (CharacterFrame){.scene = s, .motion = motion};
     game->draw(state, r, s);
+    if (s->volumes) {
+        s->volumeTime = r->time;
+    }
     frame = saved;
 }
 
@@ -634,9 +637,21 @@ void lc_floor(LcScene *s, float size) {
     if (s->boxes || !isfinite(size) || size < 2 || size > 300) {
         return;
     }
-    lc_box(s, 0, -.1f, 0, size, .2f, size, 0x788797);
+    lc_box(s, 0, -.1f, 0, size, .2f, size, 0x53677b);
     s->floorMarks = s->bloodyCuts = true;
-    lc_grid(s, size, 2, .019f, .002f, 0x8796a5, 0xa1b1c0);
+    lc_grid(s, size, 2, .026f, .002f, 0x657c91, 0xa7ccdd);
+    if (size >= 8) {
+        float edge = size * .5f - 1;
+        for (int i = -1; i <= 1; i += 2) {
+            lc_box(s, edge * i, .004f, 0, .12f, .002f, 2 * edge, 0xffbf56);
+            lc_box(s, 0, .004f, edge * i, 2 * edge + .12f, .002f, .12f, 0xffbf56);
+            for (int j = -1; j <= 1; j += 2) {
+                lc_box(s, (edge - .35f) * i, .004f, (edge - 1.29f) * j, .09f, .002f, 2, 0xe8f4ff);
+                lc_box(s, (edge - 1.34f) * i, .004f, (edge - .34f) * j, 1.89f, .002f, .09f, 0xe8f4ff);
+            }
+        }
+        lc_volume(s, (LcVolume){LC_MIST, {0, 1, 0}, {size, 3, size}, 0x8cadcf, .009f, .0035f});
+    }
 }
 void lc_grid(LcScene *s, float size, float spacing, float width, float height, unsigned color,
              unsigned axis) {

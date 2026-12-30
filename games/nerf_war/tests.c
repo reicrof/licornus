@@ -47,6 +47,8 @@ static void movement(void) {
         rebound |= g.darts->v.y > 0 && g.darts->at.y < .1f;
     }
     assert(rebound && !g.darts->flying && g.darts->at.x < 15.9f);
+    assert(g.prints.sequence == 1 && g.prints.ring[0].kind == LC_DART_WALL);
+    assert(fabsf(g.prints.ring[0].at.x - 16) < .002f && sinf(g.prints.ring[0].rotation) < -.99f);
     LcVec relative = {.6f, .9f, 0};
     assert(lc_cast_capsule(relative, (LcVec){-1, 0, 0}, .405f, .35f, 1.45f) < .2f);
     assert(lc_cast_capsule((LcVec){0, 1.9f, 0}, (LcVec){0, -.2f, 0}, .405f, .35f, 1.45f) < .23f);
