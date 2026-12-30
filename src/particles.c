@@ -162,6 +162,21 @@ void particle_frame(fw_game_t *g) {
         const LcBurst *b = s->bursts + i;
         fw_particle_burst_t effect;
         switch (b->kind) {
+        case LC_CUSTOM_BURST: {
+            const LcParticles *p = &s->particle[i];
+            if (!p->count || p->count > 256 || !(p->life > 0 && p->life <= 30)) {
+                continue;
+            }
+            effect = (fw_particle_burst_t){.count = p->count,
+                                           .lifetime_ms = (unsigned)fmaxf(1, p->life * 1000 + .5f),
+                                           .radius = p->radius,
+                                           .end_radius = p->endRadius,
+                                           .velocity = {p->velocity.x, p->velocity.y, p->velocity.z},
+                                           .spread = p->spread,
+                                           .gravity = p->gravity,
+                                           .opacity = p->opacity};
+            break;
+        }
         case LC_SPARK:
             effect = (fw_particle_burst_t){.count = 16,
                                            .lifetime_ms = 320,

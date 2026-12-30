@@ -601,3 +601,13 @@ For games with captured look, require `input.cursor` and call `lc_free_cursor(sc
 Require `scene.sky` for a camera-centered inward-facing background. Call `lc_sky(scene, name, radius, tint)` after setting the camera. The host excludes this one prop from shadow casting, capture probes, picking and decals. For time-based overlays, save the canvas count before adding commands, then use `lc_canvas_fade(canvas, first, factor)` to fade that group.
 
 For repeatable offscreen checks, `LC_REVIEW_STEPS` takes comma-separated `tick:held[:dx:dy:wheel]` samples. The mask uses the game's logical input bits. It persists to the next sample, and the host derives press and release edges. Mouse deltas and wheel apply once. For example, `LC_REVIEW_STEPS=0:8,90:1,390:0` holds forward for 90 steps, then Action for 300, then releases.
+
+### World lighting and particles
+
+The scene owns these effects for the current frame. Opt in via manifest features.
+
+- `scene.lights` enables up to eight `lc_point_light` submissions. Colors are linear RGB. Reserve shadow casting for important lights.
+- `scene.emission` enables `lc_emission` after a successful box or segment draw. This gives the geometry a glowing surface without blocking its own lights. Submit lights separately for illumination.
+- `scene.bloom` enables `lc_bloom(scene, strength, threshold)`. The host restores its normal HDR settings when leaving the scene.
+- `scene.particles` enables `lc_emit` with a seed, lifetime in seconds and a velocity vector. It shares the frame's 32 burst slots. Use `lc_burst` for the standard presets.
+- `lc_project` supports both perspective and orthographic 16:9 views. Place the camera before projecting labels.

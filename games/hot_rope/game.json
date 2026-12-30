@@ -1,0 +1,76 @@
+{
+  "manifestVersion": 1,
+  "id": "hot_rope",
+  "version": "1.0.0",
+  "title": "This is not a rip off",
+  "instructions": "Jump the flaming rope. Its speed rises for 45 seconds. The last survivor wins. If the last jumpers fall together, they share the victory.",
+  "controls": "Tap Space or left click to jump. Release before the next jump. Press R to restart practice.",
+  "min": 2,
+  "max": 10,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "humanoid.hands",
+      "scene.sun",
+      "scene.bloom",
+      "scene.fog",
+      "scene.lights",
+      "scene.emission",
+      "scene.particles",
+      "audio.loops",
+      "canvas.center",
+      "round.stats"
+    ],
+    "assets": [
+      "props.court",
+      "characters.humanoid",
+      "animations.idle",
+      "local.skip",
+      "images.tutorial"
+    ],
+    "parts": [
+      "courtyard",
+      "pillar",
+      "tower",
+      "ring"
+    ]
+  },
+  "optionalAssets": [
+    "sound.jump",
+    "sound.land",
+    "sound.whoosh",
+    "sound.crackle",
+    "sound.burn",
+    "sound.victory"
+  ],
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Jump the flaming rope. Its speed rises for 45 seconds. The last survivor wins. If the last jumpers fall together, they share the victory.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "jump",
+        "text": "Tap just before the rope reaches your feet.",
+        "gesture": "press"
+      },
+      {
+        "type": "text",
+        "text": "Watch the red-hot line. Sparks cannot hurt you. Airborne taps are discarded."
+      },
+      {
+        "type": "control",
+        "binding": "reset",
+        "text": "Restart practice.",
+        "gesture": "press"
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "This is not a rip off"
+      }
+    ]
+  }
+}

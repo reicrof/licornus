@@ -308,6 +308,7 @@ typedef struct {
     const fw_audio_clip_t *tracks[LC_MUSIC_SILENT - 1];
     unsigned loadedTracks, musicSlot;
     bool spatialAudio;
+    float bloomStrength, bloomThreshold;
     struct {
         fw_audio_playback_t voice;
         int clip;

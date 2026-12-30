@@ -100,12 +100,23 @@ static void shutdown_app(fw_game_t *g) {
     }
     fw_text_edit_clear(&a->text);
 }
+// PBR is chosen once. The current frame owns any optional post-processing.
+static const fw_hdr_t hdr = {.pbr = true, .exposure_ev = -.55f};
 static fw_camera_t camera(const fw_game_t *g, float alpha) {
     (void)alpha;
     App *a = g->state;
     preparation_surface(g);
     preparation_draw(a);
     const LcScene *s = &a->scene;
+    if (g->renderer &&
+        (a->bloomStrength != s->bloomStrength || a->bloomThreshold != s->bloomThreshold)) {
+        fw_hdr_t current = hdr;
+        current.bloom_strength = a->bloomStrength = s->bloomStrength;
+        current.bloom_threshold = a->bloomThreshold = s->bloomThreshold;
+        if (!fw_renderer_set_hdr(g->renderer, current)) {
+            fprintf(stderr, "Could not change bloom. %s\n", SDL_GetError());
+        }
+    }
     return (fw_camera_t){.eye = {s->eye.x, s->eye.y, s->eye.z},
                          .yaw = s->yaw,
                          .pitch = s->pitch,
@@ -136,7 +147,6 @@ int main(int argc, char **argv) {
                           .sample_track = record,
                           .network_sample = lic_network_sample};
     // Fieldwork selects the material pipeline once, before loading any rigs or props.
-    const fw_hdr_t hdr = {.pbr = true, .exposure_ev = -.55f};
     fw_game_config_t config = {.hdr = &hdr,
                                .title = "Licornus",
                                .input = {.actions = controls, .count = KEY_COUNT},

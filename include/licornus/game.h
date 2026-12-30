@@ -48,11 +48,22 @@ typedef struct {
     float yaw, scale, time;
     char clip[32];
 } LcActor;
-typedef enum { LC_SPARK, LC_FIRE, LC_SMOKE, LC_BLAST, LC_DUST, LC_BLOOD } LcEffect;
+typedef enum { LC_SPARK, LC_FIRE, LC_SMOKE, LC_BLAST, LC_DUST, LC_BLOOD, LC_CUSTOM_BURST } LcEffect;
 typedef struct {
     LcVec at;
     unsigned kind, color, seed;
 } LcBurst;
+typedef struct {
+    LcVec at, color;
+    float intensity, radius;
+    bool shadow;
+} LcPointLight;
+// A seeded transient, with lifetime in seconds and velocity in world units per second.
+typedef struct {
+    LcVec velocity;
+    float life, radius, endRadius, spread, gravity, opacity;
+    unsigned count;
+} LcParticles;
 // Timed one-shots. Dialogue shares one voice, independent of simultaneous effects.
 typedef enum { LC_EFFECT, LC_VOICE, LC_ANNOUNCEMENT } LcCueKind;
 enum { LC_CUES = 6 };
@@ -195,6 +206,11 @@ typedef struct {
     float fogStart, fogEnd, fogStrength;
     LcVec fogColor;
     unsigned skyProp;
+    unsigned lights;
+    LcPointLight light[8];
+    uint8_t radiance[LC_BOXES]; // sixteenths of linear RGB
+    LcParticles particle[32];
+    float bloomStrength, bloomThreshold;
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -649,6 +665,41 @@ static inline bool lc_sky(LcScene *s, const char *name, float radius, unsigned c
         return false;
     }
     s->skyProp = s->props;
+    return true;
+}
+static inline void lc_bloom(LcScene *s, float strength, float threshold) {
+    if (s && strength >= 0 && threshold >= 0 && isfinite(strength + threshold)) {
+        s->bloomStrength = strength;
+        s->bloomThreshold = threshold;
+    }
+}
+static inline bool lc_point_light(LcScene *s, LcPointLight light) {
+    if (!s || s->lights >= 8 || !(light.intensity > 0 && light.radius > 0) ||
+        !isfinite(light.at.x + light.at.y + light.at.z + light.color.x + light.color.y + light.color.z +
+                  light.intensity + light.radius)) {
+        return false;
+    }
+    s->light[s->lights++] = light;
+    return true;
+}
+// Give the most recently submitted box or segment an unshadowed emissive surface.
+static inline bool lc_emission(LcScene *s, float intensity) {
+    if (!s || !s->boxes || s->boxes > LC_BOXES || !(intensity > 0) || !isfinite(intensity)) {
+        return false;
+    }
+    s->radiance[s->boxes - 1] = (uint8_t)lc_clamp(intensity * 16 + .5f, 1, 255);
+    return true;
+}
+static inline bool lc_emit(LcScene *s, LcVec at, unsigned color, unsigned seed, LcParticles p) {
+    if (!s || s->burstCount >= 32 || !p.count || p.count > 256 ||
+        !(p.life > 0 && p.life <= 30 && p.radius > 0 && p.endRadius >= 0 && p.opacity >= 0 &&
+          p.opacity <= 1 && p.spread >= 0) ||
+        !isfinite(p.velocity.x + p.velocity.y + p.velocity.z + p.radius + p.endRadius + p.gravity +
+                  p.spread + at.x + at.y + at.z)) {
+        return false;
+    }
+    s->particle[s->burstCount] = p;
+    lc_burst(s, LC_CUSTOM_BURST, at.x, at.y, at.z, color, seed);
     return true;
 }
 static inline void lc_ion_wrist(LcScene *s, unsigned seat, float scale, unsigned color) {

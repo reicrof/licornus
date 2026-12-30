@@ -83,6 +83,15 @@ static inline float lc_disk_exit(LcXZ at, LcXZ delta, float radius) {
     float a = lc_dot(delta, delta), b = lc_dot(at, delta);
     return a > 1e-12f ? lc_clamp((sqrtf(fmaxf(0, b * b - a * c)) - b) / a, 0, 1) : 1;
 }
+static inline unsigned lc_mix(unsigned a, unsigned b, float t) {
+    t = lc_clamp(t, 0, 1);
+    unsigned color = 0;
+    for (int shift = 0; shift < 24; shift += 8) {
+        float x = (a >> shift) & 255, y = (b >> shift) & 255;
+        color |= (unsigned)(x + (y - x) * t + .5f) << shift;
+    }
+    return color;
+}
 static inline float lc_approach(float current, float target, float change) {
     return current + lc_clamp(target - current, -change, change);
 }
@@ -201,9 +210,9 @@ static inline LcVec lc_ray(LcVec forward, float verticalFov, float aspect, LcPoi
     return lc_vunit(lc_vadd(forward, lc_vadd(lc_vmul(right, (2 * pointer.x - 1) * tangent * aspect),
                                              lc_vmul(up, (1 - 2 * pointer.y) * tangent))));
 }
-// Project a point onto the logical 16:9 canvas of a perspective scene.
+// Project a point onto the logical 16:9 canvas of a perspective or orthographic scene.
 static inline bool lc_project(const LcScene *s, LcVec point, float *x, float *y) {
-    if (!s || !x || !y || s->orthoHeight > 0 || !(s->fov > 0 && s->fov < LC_PI)) {
+    if (!s || !x || !y || !(s->orthoHeight > 0 || (s->fov > 0 && s->fov < LC_PI))) {
         return false;
     }
     LcVec v = lc_vsub(point, s->eye), forward = lc_aim(s->yaw, s->pitch);
@@ -212,7 +221,7 @@ static inline bool lc_project(const LcScene *s, LcVec point, float *x, float *y)
     if (!(distance > .00001f)) {
         return false;
     }
-    float factor = 360.f / (distance * tanf(s->fov * .5f));
+    float factor = s->orthoHeight > 0 ? 720.f / s->orthoHeight : 360.f / (distance * tanf(s->fov * .5f));
     *x = 640 + lc_vdot(v, right) * factor;
     *y = 360 - lc_vdot(v, lc_vcross(right, forward)) * factor;
     return *x >= 0 && *x < 1280 && *y >= 0 && *y < 720;

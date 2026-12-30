@@ -158,6 +158,7 @@ static void draw(const void *state, const LcRound *r, LcScene *s) {
     }
     s->minimalHud = true;
     lc_orbit(s, g->focus, g->yaw, -g->pitch, g->zoom, 58 * deg);
+    lc_bloom(s, .12f, 1.25f);
     lc_sunlight(s, (LcVec){-.38f, -.74f, -.55f}, (LcVec){1.45f, 1.42f, 1.36f}, (LcVec){.68f, .73f, .72f});
     lc_fog(s, (LcVec){.6f, .8f, 1}, 0, 220, 0);
     lc_sky(s, "sky", 135, 0xf0fcff);

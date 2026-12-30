@@ -917,6 +917,21 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         env->fog_color = vec(s->fogColor);
         env->fog_strength = s->fogStrength;
     }
+    if (s->lights && a->screen != STUDIO) {
+        unsigned n = s->lights < ARRAY(s->light) ? s->lights : ARRAY(s->light);
+        fw_light_t *points = fw_alloc_push_struct_array(f, fw_light_t, n);
+        for (unsigned i = 0; i < n; i++) {
+            const LcPointLight *p = s->light + i;
+            points[i] = (fw_light_t){.type = FW_LIGHT_POINT,
+                                     .position = vec(p->at),
+                                     .color = vec(p->color),
+                                     .intensity = p->intensity,
+                                     .radius = p->radius,
+                                     .cast_shadows = p->shadow};
+        }
+        out->lights = points;
+        out->light_count = n;
+    }
     out->environment = env;
     if (s->boxes) {
         unsigned first = s->radialFirst, count = s->radialLength, copies = s->radialCopies;
@@ -933,6 +948,10 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
                                        .yaw = b->yaw,
                                        .tilt = b->tilt,
                                        .tint = world_color(b->color)};
+            if (s->radiance[i]) {
+                boxes[i].tile = FW_SIGNAL;
+                boxes[i].tint = fw_scale(boxes[i].tint, s->radiance[i] / 16.f);
+            }
         }
         for (unsigned k = 1; k < copies; ++k) {
             float angle = 2 * LC_PI * k / copies, cs = cosf(angle), sn = sinf(angle);
@@ -948,14 +967,33 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         // Only the stationary floor receives marks. The camera backdrop
         // and optional grid stay out of Fieldwork's decal receiver geometry.
         bool floor = (a->screen == STUDIO || s->floorMarks) && s->bloodyCuts;
-        fw_rigid_batch_t *batch = fw_scene_rigid_batches(out, f, floor ? 2 : 1);
+        // Separate glowing geometry so a flame or beam cannot eclipse its own lights.
+        unsigned solid = total;
+        for (unsigned k = floor; k < solid;) {
+            if (boxes[k].tile == FW_SIGNAL) {
+                fw_instance_t swap = boxes[--solid];
+                boxes[solid] = boxes[k];
+                boxes[k] = swap;
+            } else {
+                k++;
+            }
+        }
+        unsigned batches = floor + (solid > floor) + (solid < total);
+        fw_rigid_batch_t *batch = fw_scene_rigid_batches(out, f, batches);
         if (floor) {
             *batch = fw_rigid_boxes(boxes, 1);
             batch->geometry = fw_geometry_static();
             batch++;
         }
-        *batch = fw_rigid_boxes(boxes + floor, total - floor);
-        batch->geometry.disable = FW_GEOMETRY_DECALS;
+        if (solid > floor) {
+            *batch = fw_rigid_boxes(boxes + floor, solid - floor);
+            batch->geometry.disable = FW_GEOMETRY_DECALS;
+            batch++;
+        }
+        if (solid < total) {
+            *batch = fw_rigid_boxes(boxes + solid, total - solid);
+            batch->geometry.disable = FW_GEOMETRY_CAST_SHADOW | FW_GEOMETRY_DECALS;
+        }
     }
     if (a->screen == STUDIO) {
         studio_scene(a, out, f);

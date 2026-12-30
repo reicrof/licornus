@@ -15,6 +15,7 @@
       "canvas.center",
       "round.stats",
       "scene.sun",
+      "scene.bloom",
       "scene.sky",
       "scene.fog",
       "audio.spatial"

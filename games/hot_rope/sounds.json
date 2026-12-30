@@ -1,0 +1,19 @@
+{
+  "source": "HotRope",
+  "effects": {
+    "jump": "Audio/Jump.wav",
+    "land": "Audio/Land.wav",
+    "burn": "Audio/Scorched.wav",
+    "whoosh": "Audio/Rope whoosh.wav",
+    "crackle": "Audio/Fire crackle.wav",
+    "victory": "Audio/Victory.wav"
+  },
+  "gain_db": {
+    "jump": -7.6,
+    "land": -9.4,
+    "burn": -4.4,
+    "whoosh": -6.9,
+    "crackle": 0,
+    "victory": -5.5
+  }
+}

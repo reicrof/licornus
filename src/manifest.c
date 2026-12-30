@@ -52,7 +52,9 @@ static bool feature(const char *name) {
            !strcmp(name, "canvas.center") || !strcmp(name, "canvas.plot") || !strcmp(name, "round.stats") ||
            !strcmp(name, "input.cursor") || !strcmp(name, "scene.fog") || !strcmp(name, "scene.sky") ||
            !strcmp(name, "scene.extras") || !strcmp(name, "props.copies") || !strcmp(name, "audio.loops") ||
-           !strcmp(name, "audio.spatial") || !strcmp(name, "scene.sun");
+           !strcmp(name, "audio.spatial") || !strcmp(name, "scene.bloom") ||
+           !strcmp(name, "scene.lights") || !strcmp(name, "scene.emission") ||
+           !strcmp(name, "scene.particles") || !strcmp(name, "scene.sun");
 }
 bool manifest_id(const char *id) {
     return id && id[0] >= 'a' && id[0] <= 'z' && strlen(id) <= 43 &&
