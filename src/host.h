@@ -45,7 +45,7 @@ typedef struct {
     int min, max;
     unsigned capabilities, studioTools;
     InputMap input;
-    bool dynamic, pool, played, sprint, blood, skinHits, studio;
+    bool dynamic, pool, played, sprint, blood, skinHits, studio, humanoid;
     Asset effects[MAX_MIXED_EFFECTS];
     int effectCount;
     unsigned partCount;

@@ -1116,6 +1116,14 @@ static float camera_miss(const LcScene *s, float distance, float x, float z) {
     return hypotf(s->eye.x + radius * sinf(s->yaw) - x, s->eye.z - radius * cosf(s->yaw) - z);
 }
 
+static int fixture_index(const App *a, const char *id) {
+    for (int i = 0; i < a->total; ++i) {
+        if (!strcmp(a->items[i].id, id)) {
+            return i;
+        }
+    }
+    return -1;
+}
 static void inspect_flow(fw_game_t *g) {
     App *a = g->state;
     // Hold the scripted click while normal preparation keeps advancing.
@@ -1158,10 +1166,13 @@ static void inspect_flow(fw_game_t *g) {
         break;
     case 8:
         ok = a->screen == HOME && menu_click(g, 640, 215);
+        a->page = fixture_index(a, "dawnstone_keep") / 6;
         break;
-    case 9:
-        ok = a->screen == BROWSE && menu_click(g, 122, 190);
+    case 9: {
+        int slot = fixture_index(a, "dawnstone_keep") % 6;
+        ok = a->screen == BROWSE && slot >= 0 && menu_click(g, 122 + slot % 2 * 602, 190 + slot / 2 * 155);
         break;
+    }
     case 10:
         ok = a->screen == HOW && effects_ready(a) && r->count == 4 && menu_click(g, 253, 124);
         break;
@@ -1294,7 +1305,11 @@ static void inspect_flow(fw_game_t *g) {
                 return fail(g, "rewind retained later stains");
             }
             leave(g);
-            start(g, 1);
+            int tap = fixture_index(a, "quick_tap");
+            if (tap < 0) {
+                return fail(g, "missing tap fixture");
+            }
+            start(g, tap);
             a->script++;
         } else if (a->script == 13) {
             if (a->screen != HOW || !effects_ready(a) ||

@@ -339,6 +339,11 @@ bool prepare(fw_game_t *g, unsigned count) {
         fprintf(stderr, "%s: missing required prop part %s\n", i->id, i->parts[p]);
 #endif
     }
+    // Token and vehicle-only games still validate all props, but need no fitted skinned meshes.
+    if (i && !i->humanoid && !i->clip_count && !i->skinHits && !i->faces.count) {
+        i->checked = true;
+        return true;
+    }
     for (unsigned j = 0; j < count; j++) {
         Avatar *v = &a->avatar[j];
         a->avatars++;
@@ -757,9 +762,19 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         env->sun.direction = fw_vec3(-.3f, -1.f, .35f);
         env->sun.cast_shadows = true;
     }
+    if (s->boardView) {
+        env->sun.cast_shadows = false;
+        env->fog_strength = 0;
+    }
     out->environment = env;
     if (s->boxes) {
-        fw_instance_t *boxes = fw_alloc_push_struct_array(f, fw_instance_t, s->boxes);
+        unsigned first = s->radialFirst, count = s->radialLength, copies = s->radialCopies;
+        if (first >= s->boxes || !count || count > s->boxes - first || copies < 2 || copies > 32 ||
+            count * copies > LC_RADIAL_LIMIT) {
+            copies = 1;
+        }
+        unsigned total = s->boxes + count * (copies - 1);
+        fw_instance_t *boxes = fw_alloc_push_struct_array(f, fw_instance_t, total);
         for (unsigned i = 0; i < s->boxes; i++) {
             const LcBox *b = s->box + i;
             boxes[i] = (fw_instance_t){.center = vec(b->at),
@@ -767,6 +782,17 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
                                        .yaw = b->yaw,
                                        .tilt = b->tilt,
                                        .tint = world_color(b->color)};
+        }
+        for (unsigned k = 1; k < copies; ++k) {
+            float angle = 2 * LC_PI * k / copies, cs = cosf(angle), sn = sinf(angle);
+            for (unsigned i = 0; i < count; ++i) {
+                fw_instance_t b = boxes[first + i];
+                float x = b.center.x, z = b.center.z;
+                b.center.x = cs * x + sn * z;
+                b.center.z = cs * z - sn * x;
+                b.yaw += angle;
+                boxes[s->boxes + (k - 1) * count + i] = b;
+            }
         }
         // Only the stationary floor receives marks. The camera backdrop
         // and optional grid stay out of Fieldwork's decal receiver geometry.
@@ -777,7 +803,7 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
             batch->geometry = fw_geometry_static();
             batch++;
         }
-        *batch = fw_rigid_boxes(boxes + floor, s->boxes - floor);
+        *batch = fw_rigid_boxes(boxes + floor, total - floor);
         batch->geometry.disable = FW_GEOMETRY_DECALS;
     }
     if (a->screen == STUDIO) {

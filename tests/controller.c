@@ -344,6 +344,16 @@ static void touches(unsigned i) {
     }
 }
 int main(void) {
+    LcScene board = {0};
+    assert(!lc_radial_copies(&board, 0, 6));
+    lc_box(&board, 2, 0, 0, 1, 1, 1, 0xffffff);
+    assert(!lc_radial_copies(&board, 0, 33));
+    assert(lc_radial_copies(&board, 0, 6));
+    assert(!lc_radial_copies(&board, 0, 3));
+    assert(board.radialLength == 1 && board.radialCopies == 6);
+    lc_player_label(&board, 1, (LcVec){3, 4, 5});
+    assert(board.nameplates && board.labelOnly == 2 && board.actor[1].at.z == 5 && !board.actor[1].scale);
+
     LcRound r = {.pressed = ACTION | THROW | RECALL};
     LcInput local = lc_input(&r);
     assert(lc_take_press(&local, THROW | RECALL) && !lc_take_press(&local, THROW));

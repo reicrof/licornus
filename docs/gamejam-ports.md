@@ -22,3 +22,13 @@ Reused the host's offscreen test path, timed events, wardrobe, camera, input and
 Checked charge exhaustion, timeout, winner locking, tap and scream timing, the last door at 12 players, the crown and the composed 12-player view. The pitch reaction uses the shared actor pose. Unity's legacy loose limb pivots and exact audio panning differ. The host uses a fresh seed each round and has no previous-target field for repeat suppression.
 
 Review found that simultaneous contacts could recolor the cap in seat order. The accepted sequence now breaks the tie, covered by a two-seat test. Frame capture lives in the common host test runner. No game API or engine change was required.
+
+## Ball Race
+
+Reconstructed the 4 × 3 practice board and the live three-column sectors from BallRacePracticeActor and BallRaceMaze. Each match searches odd sizes from 7 to 15 rows for a clean 42-second route. The 60-second tiebreaker uses remaining corridor length with millimeter rounding. Balls pass through one another. The damage timer, moving scrapes, third-hit break, 1.25-second respawn, five-second repairs, 7-unit speed limit, acceleration, braking and impact push use the Unity values.
+
+The course shares its 0.7-unit chords between drawing and fixed-step collision. Licornus handles radial instance expansion, labels, compact board presentation and skipping unused avatar loads. The imported project supplies the thumbnail, tutorial still, five PCM cues and Pixelated Peaks. Rebuild the sphere and media with games/ball_race/export.py and the source project path.
+
+The generator uses the Licornus random stream, so a seed does not reproduce .NET's exact layout. The C solver uses segment contacts and a bounded velocity step in place of PhysX. The glass cracks and zap use standard geometry and particles. Measured all roster sizes from 2 through 12 in rule tests, including timeout, restart, repair, practice and navigation. Checked full rounds with 1 and 11 bots and compared overhead captures to BallRace.png.
+
+Review caught a boundary supplied visually by the next sector that also needs collision from the near side. A regression now checks both seams at every supported roster size. Raising the host instance capacity through the existing SDK resolved a 12-seat overflow. The procedural maze and tiebreaker remain game rules. The generic media importer, label anchors and cyclic scenery are host tools. No Fieldwork files changed.

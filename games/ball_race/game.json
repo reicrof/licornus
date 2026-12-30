@@ -1,0 +1,54 @@
+{
+  "manifestVersion": 1,
+  "id": "ball_race",
+  "version": "1.0.0",
+  "title": "Ball Race",
+  "instructions": "Roll to the green goal at the center. At 60 seconds, the shortest remaining route wins.",
+  "controls": "WASD or arrows to roll. Release to brake.",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [],
+    "parts": ["marble", "board"],
+    "assets": [
+      "props.marble",
+      "images.tutorial"
+    ]
+  },
+  "optionalAssets": [
+    "sound.knock",
+    "sound.zap",
+    "sound.shatter",
+    "sound.regen",
+    "sound.ting"
+  ],
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Roll to the green goal at the center. At 60 seconds, the shortest remaining route wins.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{boost} {left} {guard} {right}",
+        "text": "Roll your marble. You can also use the arrows.",
+        "gesture": "hold"
+      },
+      {
+        "type": "text",
+        "text": "Release to brake. Hold still for five seconds to repair one crack."
+      },
+      {
+        "type": "text",
+        "text": "Three wall hits shatter your ball and return it to the start. Other players pass through you."
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Ball Race"
+      }
+    ]
+  }
+}

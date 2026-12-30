@@ -13,6 +13,7 @@
 #define LC_PLAYERS 12
 #define LC_PI 3.14159265f
 #define LC_BOXES 768
+#define LC_RADIAL_LIMIT 6144
 enum {
     ACTION = 1,
     LEFT = 2,
@@ -156,7 +157,31 @@ typedef struct {
     // Recovery is presentation, with an explicit game-owned clock. Append only.
     unsigned recovering;
     float recoveryTime[LC_PLAYERS];
+    // Compact cyclic scenery and non-humanoid player labels. Older modules
+    // leave this tail zeroed, so their scenes retain their original layout.
+    unsigned radialFirst, radialLength, radialCopies, labelOnly;
+    bool boardView;
 } LcScene;
+
+// Repeat the most recently submitted group of boxes about the world Y axis.
+// A replay stores one sector and the count, independent of rendering density.
+static inline bool lc_radial_copies(LcScene *s, unsigned first, unsigned count) {
+    if (!s || first >= s->boxes || count < 2 || count > 32 || s->radialCopies ||
+        (s->boxes - first) * count > LC_RADIAL_LIMIT) {
+        return false;
+    }
+    s->radialFirst = first;
+    s->radialLength = s->boxes - first;
+    s->radialCopies = count;
+    return true;
+}
+static inline void lc_player_label(LcScene *s, unsigned seat, LcVec at) {
+    if (s && seat < LC_PLAYERS) {
+        s->nameplates = true;
+        s->labelOnly |= 1u << seat;
+        s->actor[seat] = (LcActor){.at = at};
+    }
+}
 typedef struct {
     unsigned count, tick, seed, held, pressed, released;
     float dt, time, aimX, aimY;

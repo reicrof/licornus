@@ -145,7 +145,7 @@ int main(int argc, char **argv) {
                                .threaded_physics = true,
                                .rewind_bytes = FW_GAME_REWIND_DEFAULT_BYTES,
                                .threaded_rewind = true,
-                               .instance_capacity = 2048,
+                               .instance_capacity = LC_RADIAL_LIMIT + 2048,
                                .resizable = true,
                                .player_names = true,
                                .ui_artwork = {.width = 192, .height = 6 * 108},

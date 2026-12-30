@@ -623,7 +623,8 @@ static void play_labels(App *a, const fw_view_t *v, float factor) {
         for (unsigned p = 0; p < a->round.count && p < LC_PLAYERS; p++) {
             const LcActor *actor = &s->actor[p];
             fw_vec3_t at;
-            if ((s->hiddenActors & (1u << p)) || actor->scale <= 0 || actor->at.y < -.3f ||
+            bool marker = s->labelOnly & (1u << p);
+            if ((s->hiddenActors & (1u << p)) || (!marker && (actor->scale <= 0 || actor->at.y < -.3f)) ||
                 !fw_view_project(v, fw_vec3(actor->at.x, actor->at.y + 1.96f * actor->scale, actor->at.z),
                                  &at)) {
                 continue;
@@ -647,6 +648,10 @@ static void play_labels(App *a, const fw_view_t *v, float factor) {
                 continue;
             }
             drawn[count++] = (fw_ui_rect_t){x, y, w, 24};
+            if (marker) {
+                label(a, x + 11, y + 2, w - 11, 15, a->colors[p], "%s", name);
+                continue;
+            }
             rect(a, x, y, w, 24, 5, T.top, 217);
             rect(a, x + 6, y + 8, 8, 8, 4, a->colors[p], 255);
             label(a, x + 18, y + 2, w - 23, 15, WHITE, "%s", name);
@@ -1032,12 +1037,13 @@ static void screens(App *a) {
             break;
         }
         if (!a->scene.minimalHud || a->showStatus) {
-            rect(a, 25, 23, 444, 78, 8, T.top, 226);
-            label(a, 43, 28, 408, 23, WHITE, "%s", a->scene.hud);
-            label(a, 44, 59, 402, 16, T.second, "%s", a->scene.detail);
-            rect(a, 44, 88, 405, 4, 2, T.panel, 255);
+            float w = a->scene.boardView ? 219 : 405;
+            rect(a, 25, 23, w + 39, 78, 8, T.top, 226);
+            label(a, 43, 28, w + 3, 23, WHITE, "%s", a->scene.hud);
+            label(a, 44, 59, w - 3, 16, T.second, "%s", a->scene.detail);
+            rect(a, 44, 88, w, 4, 2, T.panel, 255);
             if (a->scene.meter > 0) {
-                rect(a, 44, 88, a->scene.meter * 405, 4, 2, T.accent, 255);
+                rect(a, 44, 88, a->scene.meter * w, 4, 2, T.accent, 255);
             }
         }
         if (*a->scene.vitalityLabel) {

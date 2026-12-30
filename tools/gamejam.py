@@ -1,0 +1,33 @@
+"""Build a game folder's menu image, tutorial reference, PCM cues and optional local music."""
+from pathlib import Path
+import json
+import subprocess
+import sys
+
+from sounds import convert
+
+
+def import_media(folder, project):
+    assets = folder / 'assets'
+    media = json.loads((folder / 'media.json').read_text())
+    if 'screenshot' in media:
+        source = project / 'Assets' / media['screenshot']
+        images = assets / 'images'
+        images.mkdir(exist_ok=True, parents=True)
+        ff = ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', source]
+        subprocess.run([*ff, '-vf', 'scale=192:108:flags=lanczos', '-pix_fmt', 'gray',
+                        '-f', 'rawvideo', '-frames:v', '1', assets/'cover.r8'], check=True)
+        subprocess.run([*ff, '-vf', 'scale=min(960\\,iw):-2', '-frames:v', '1',
+                        images/'tutorial.png'], check=True)
+    if (folder/'sounds.json').is_file():
+        convert(folder, project)
+    if 'music' in media:
+        audio = assets / 'audio'
+        audio.mkdir(exist_ok=True, parents=True)
+        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', project/'Assets'/media['music'],
+                        '-vn', '-ar', '48000', '-ac', '2', '-c:a', 'libvorbis', '-q:a', '4',
+                        audio/'music.ogg'], check=True)
+
+
+if __name__ == '__main__':
+    import_media(Path(sys.argv[1]), Path(sys.argv[2]))

@@ -515,3 +515,11 @@ The exported checker and the catalog use the same metadata parser. To diagnose a
 1. Include deterministic rule tests in `tests.c` beside `game.c`. Define a local `LC_ENTRY` and include `"game.c"` as the other examples do. Exercise practice, normal play, a draw or timeout, bot decisions, the award and an unusual edge case.
 2. Check the header and sibling implementations for repetition. When a second game needs a behavior, move it into Licornus, update both callers, add shared coverage and document the small new operation. Keep art and rules specific to a single game inside its folder.
 3. Validate the package with the target app. Remove the game, rebuild and make sure other games and old saves work. Run `zig build test-conformance -Drender` against a native release. This suite derives the lineup from manifests and exercises installed runtime compatibility. Use offscreen tests. The repository's `tests/discovery.zig` demonstrates this workflow in disposable copies.
+
+## Overhead boards and repeated scenery
+
+Set `scene->boardView` to keep the status panel in the side margin and disable cast shadows and distance fog. Use `lc_player_label(scene, seat, position)` for a named marble, pawn or vehicle. This reserves the seat's actor slot for the anchor. A game with no humanoid model, clips, faces or skin hits can skip the wardrobe entirely.
+
+For a circular stage, remember `unsigned first = scene->boxes`, submit one sector with normal box helpers and call `lc_radial_copies(scene, first, sectors)` before drawing anything else. It returns false for invalid ranges, counts outside 2–32, more than 6,144 instances or a second group in the same scene. The count includes the original. Replays store the source sector. Collisions and any sector-specific gameplay stay in the game.
+
+Use `python3 tools/gamejam.py games/ball_race /path/to/GameJam2026` to refresh a port's cover, tutorial image and optional audio from its media.json and sounds.json. Paths in media.json are relative to the original Assets directory.

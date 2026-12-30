@@ -67,6 +67,7 @@ static bool available(const char *id, const char *type) {
 static bool asset(App *a, Item *i, const char *id, bool required) {
     char path[720];
     Asset ref = resolve_asset(id, i->dir, required);
+    i->humanoid |= !strcmp(id, "characters.humanoid");
     const char *name = ref.name;
     asset_path(path, sizeof path, &ref, i->dir);
     if (ref.kind == IMAGE) {
