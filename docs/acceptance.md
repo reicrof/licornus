@@ -42,3 +42,22 @@ Reproduce the relevant checks with `python3 build.py --release`, `python3 tests/
 The [known-gap description](pregame-gaps.md) separates missing capabilities, intentional limits, unverified behavior and unnecessary complexity. It includes the narrower scope of independent cast allocation and the original portrait-rendering requirement.
 
 Custom practice continues simulation while input is inactive; a full inactive-scene pause policy is not supplied. There are twelve total scene actor slots, one local human with bots, no network transport and one rendering surface. Synchronized audio uses mixed source timestamps and four managed slots; full-clip decoding and bounded preparation polling are intentional contracts. Exact GameJam keycap/grid layouts remain separate UI work. Passing these contract fixtures does not establish complete native ports of every Unity game.
+
+## Fieldwork review follow-up
+
+| Item | Engine contract and regression |
+| --- | --- |
+| E01: disabling active rewind | Uses normal release before clearing history; the recorded branch, callback and retained track agree after playback (`test-rewind-policy`). |
+| E02: disabled rewind input | Paused menus receive both events and held-action state; the rewind binding is not captured (`test-rewind-policy`). |
+| E03: HDR relief normals | UI samples raw RGBA independently of world sprite sRGB; GPU readbacks agree with SDR (`test-ui-render`). |
+| E04: scaled UI lighting | Relief dimensions and light offsets use the same logical canvas units; GPU readbacks agree at 1x/3x (`test-ui-render`). |
+| S02: audio options | Named schedule fields, default unit pitch and explicit zero gain; exact mixer timing, late catch-up and seeks retained (`test-spatial`, Licornus audio adapter tests). |
+| S03: transactional pose capture | Optional initial target captured atomically with source/velocity; invalid targets preserve all destination bytes (`test-ragdoll`, Licornus recovery checks). |
+
+The consolidated source is Fieldwork main commit `830acb937053913d60389735e8f1d344e90c8971`, retained locally at `../Fieldwork-licornus-consolidated` on `feature/licornus-engine-consolidated`. The engine owns these generic primitives and their resource lifetimes. Licornus retains phase, track, UI composition and recovery policy; minigame contracts remain unchanged.
+
+Validation for this follow-up passed: 25 focused Fieldwork targets; four additional match/recording/UI/core targets; five targeted ASan/UBSan/LSan targets; standalone native SDK packaging; Licornus release build, reference suite, pregame rendering in both themes, SDK conformance with rendering, discovery, extracted archives, audio-adapter UBSan and published recovery through rewind. All rendering was offscreen with worker physics. Each of the four defects was temporarily reintroduced in isolation and its new regression failed; the fixes were restored before final validation.
+
+The initial sanitizer run completed its assertions but reported shutdown leaks in system graphics libraries. Restricting Vulkan to `/usr/share/vulkan/icd.d/lvp_icd.json` passed all five targets with leak detection enabled and no suppressions. Ordinary GPU regressions passed on NVIDIA. The Windows SDK was not rebuilt. Logs and exact source fingerprints are retained in `build/test-logs/engine-consolidation/verification.json`; the complete engine handoff is in `build/fieldwork-baseline/consolidated.patch` with `consolidated.json`.
+
+Pre-merge native CI passed after moving async decode request storage to Fieldwork’s platform allocator. The allocation audit and audio regressions cover rejected paths, repeated status polling, busy requests and shutdown while pending. Targeted audio sanitizers, the native SDK, Licornus release/reference/pregame checks and release archives were rebuilt and revalidated. The pre-merge logs are in `../Fieldwork-licornus-consolidated/build/test-logs/publish-allocation-fix/`.

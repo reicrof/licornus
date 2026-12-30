@@ -150,7 +150,7 @@ python3 build.py --release
 python3 tools/archives.py build/linux-x64-release
 ```
 
-For fresh offline SDKs, set `FIELDWORK_TREE` to the absolute path of the separate Fieldwork worktree containing the integration and audio changes (`../Fieldwork-synchronized-audio` locally). Run from the Licornus checkout.
+For fresh offline SDKs, set `FIELDWORK_TREE` to the absolute path of the separate Fieldwork worktree containing the integration and audio changes (`../Fieldwork-licornus-consolidated` locally). Run from the Licornus checkout.
 
 ```sh
 export FW_OUTPUT="$PWD/build"

@@ -151,11 +151,21 @@ static bool recovery_choices(App *a, fw_alloc_t *scratch) {
                           fw_sub(choice.entry.position, root.position)) < 1e-8f);
             VERIFY(recovery_choose(&choice, clips, source, root, 1u << LC_LEFT_ARM, scratch));
             VERIFY(choice.clip == i + 1);
+            CharacterRecovery transition = {0}, saved;
+            VERIFY(recovery_capture(&transition, source, NULL, source, NULL, 0, 0, choice));
+            VERIFY(transition.transition.anchored);
+            memcpy(&saved, &transition, sizeof saved);
+            VERIFY(!recovery_capture(&transition, source, NULL, NULL, NULL, 0, 0, choice));
+            VERIFY(!memcmp(&transition, &saved, sizeof saved));
+            fw_pose_t *invalid = fw_pose_copy(source, scratch, NULL);
+            VERIFY(invalid && fw_pose_collapse(invalid, 0, false));
+            VERIFY(!recovery_capture(&transition, source, NULL, invalid, NULL, 0, 0, choice));
+            VERIFY(!memcmp(&transition, &saved, sizeof saved));
             const Binding *missing[RECOVERY_CLIPS] = {0};
             VERIFY(!recovery_choose(&choice, missing, source, root, 0, scratch) && !choice.clip);
         }
     }
-    puts("Recovery selection: all four entries, facing changes, missing arm and missing library passed");
+    puts("Recovery selection: all four entries, facing changes, missing arm, missing library and transactional capture passed");
     return true;
 }
 

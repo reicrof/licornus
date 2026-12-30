@@ -13,7 +13,7 @@ typedef struct {
     bool active, loop;
     unsigned bus;
     double start, offset, duration;
-    float pitch;
+    float pitch, gain;
 } TestVoice;
 struct fw_audio_t {
     double clock[TEST_BUSES];
@@ -72,10 +72,11 @@ void fw_audio_bus_gain(fw_audio_t *a, unsigned bus, float gain) {
 }
 bool fw_audio_voice_gain(fw_audio_t *a, fw_audio_playback_t id, float gain, unsigned ms) {
     (void)a;
-    (void)gain;
     (void)ms;
     ++writes;
-    return voice(id) != NULL;
+    TestVoice *v = voice(id);
+    if (v) v->gain = gain;
+    return v != NULL;
 }
 bool fw_audio_voice_pitch(fw_audio_t *a, fw_audio_playback_t id, float pitch, unsigned ms) {
     (void)a;
@@ -108,16 +109,17 @@ void fw_audio_stop_bus(fw_audio_t *a, unsigned bus) {
 }
 bool fw_audio_playing(fw_audio_t *a, fw_audio_playback_t id) { return a && voice(id); }
 fw_audio_playback_t fw_audio_play_scheduled(fw_audio_t *a, unsigned bus, const fw_audio_clip_t *clip,
-                                            float gain, float pitch, bool loop, double start,
-                                            double offset) {
-    (void)gain;
+                                            fw_audio_schedule_t schedule) {
+    double start = schedule.start, offset = schedule.offset;
+    float pitch = schedule.pitch ? schedule.pitch : 1;
+    bool loop = schedule.loop;
     ++writes;
     if (!a || !clip || clip->state != FW_AUDIO_READY) {
         return 0;
     }
     assert(++mixer.next < TEST_VOICES);
     fw_audio_playback_t id = mixer.next;
-    mixer.voices[id] = (TestVoice){true, loop, bus, start, offset, clip->duration, pitch};
+    mixer.voices[id] = (TestVoice){true, loop, bus, start, offset, clip->duration, pitch, schedule.gain};
     if (++plays == 1) {
         advance(after_first_play);
     }
@@ -125,7 +127,7 @@ fw_audio_playback_t fw_audio_play_scheduled(fw_audio_t *a, unsigned bus, const f
 }
 fw_audio_playback_t fw_audio_play(fw_audio_t *a, unsigned bus, const fw_audio_clip_t *clip, float gain,
                                   bool loop) {
-    return fw_audio_play_scheduled(a, bus, clip, gain, 1, loop, mixer.clock[bus], 0);
+    return fw_audio_play_scheduled(a, bus, clip, (fw_audio_schedule_t){.gain = gain, .loop = loop, .start = mixer.clock[bus]});
 }
 double fw_audio_clip_duration(const fw_audio_clip_t *clip) {
     return clip && clip->state == FW_AUDIO_READY ? clip->duration : 0;
@@ -307,12 +309,15 @@ static void scheduling(void) {
         c.start = 1 + future * .1;
         c.rate = .5f;
         c.offset = .25;
+        c.gain = future ? 0 : .25f;
         app->scene.tracks[0] = app->scene.tracks[1] = c;
         after_clock = .01;
         after_first_play = .02;
         audio_submit(app);
         TestVoice *a = voice(app->trackVoice[0]), *b = voice(app->trackVoice[1]);
         assert(a && b && a->start == b->start && fabs(position(a) - position(b)) < 1e-9);
+        assert(a->gain == c.gain && b->gain == c.gain && a->pitch == c.rate && a->loop == c.loop);
+        assert(a->offset == c.offset && a->start == 10 + future * .1);
         assert(!seeks); // Do not erase the engine's late catch-up with an initial seek.
         after_clock = after_first_play = 0;
         pause_audio(app, true);
@@ -333,7 +338,7 @@ static void scheduling(void) {
         app->scene.tracks[0] = c;
         app->scene.tracks[0].gain = .5f;
         audio_submit(app);
-        assert(writes > before && !seeks && voice(app->trackVoice[0]) == a);
+        assert(writes > before && !seeks && voice(app->trackVoice[0]) == a && a->gain == .5f);
     }
     puts("PASS common deadlines, late pitched starts, grouped pause, and unchanged PLAY without mixer "
          "writes");

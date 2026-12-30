@@ -343,8 +343,9 @@ void audio_reconcile(App *a, unsigned seek_mask) {
         } else if (clip) {
             // Publish offset and rate atomically. Do not seek a new voice back
             // over the engine's catch-up if the callback has passed the deadline.
-            a->trackVoice[k] = fw_audio_play_scheduled(a->localAudio, TRACK_BUS + k, clip, c->gain, c->rate,
-                                                       c->loop, mixer_clock + delay, target);
+            a->trackVoice[k] = fw_audio_play_scheduled(a->localAudio, TRACK_BUS + k, clip,
+                (fw_audio_schedule_t){.gain = c->gain, .pitch = c->rate, .loop = c->loop,
+                                      .start = mixer_clock + delay, .offset = target});
         }
         if (fw_audio_playhead(a->localAudio, a->trackVoice[k], &head)) {
             out->position = head.position;

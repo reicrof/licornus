@@ -67,10 +67,10 @@ bool recovery_capture(CharacterRecovery *r, const fw_pose_t *source, const fw_po
                       const fw_pose_t *target, const fw_ragdoll_rig_t *support, float dt, float start,
                       RecoveryChoice choice) {
     CharacterRecovery next = {0};
-    if (!r || !isfinite(start) || start < 0 || start >= LC_RECOVERY_SECONDS ||
-        !fw_pose_transition_capture(&next.transition, next.joints, JOINTS, source, previous, dt,
-                                    fminf(choice.clip ? .32f : .55f, LC_RECOVERY_SECONDS - start)) ||
-        !fw_pose_transition_anchor(&next.transition, next.joints, JOINTS, target)) {
+    if (!r || !target || !isfinite(start) || start < 0 || start >= LC_RECOVERY_SECONDS ||
+        !fw_pose_transition_capture(&next.transition, next.joints, JOINTS,
+            (fw_pose_transition_desc_t){.source = source, .previous = previous, .target = target, .dt = dt,
+                .duration = fminf(choice.clip ? .32f : .55f, LC_RECOVERY_SECONDS - start)})) {
         return false;
     }
     next.sourceFloor = support ? doll_pose_floor(support, source) : 0;
