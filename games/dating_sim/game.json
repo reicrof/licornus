@@ -10,7 +10,10 @@
   "distribution": "bundled",
   "requires": {
     "licornusApi": 6,
-    "features": [],
+    "features": [
+      "round.stats",
+      "canvas.center"
+    ],
     "assets": [
       "images.girl1_clothed",
       "images.girl1_upset",

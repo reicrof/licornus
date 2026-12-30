@@ -22,6 +22,7 @@ typedef struct {
 typedef struct {
     LcXZ pos, dir;
     int type, death, target, flash;
+    int body; // One-based actor slot until the corpse expires.
     bool smg, aggressive, assault;
     float maxSpeed, speed, range, retarget, wander, angle, edge, fire;
 } Enemy;
@@ -49,6 +50,9 @@ typedef struct {
     unsigned fx;
     float radius, spawn, shell;
     bool practice;
+    bool ragdolls;
+    LcSand sand;
+    LcGait gait[CAP + SLOTS];
     LcXZ focus, aim;
     Soldier p[CAP];
     Enemy enemy[SLOTS];
@@ -108,6 +112,21 @@ static void kill_enemy(Battle *g, LcRound *r, Enemy *e, int owner, bool melee) {
         return;
     }
     e->death = g->tick;
+    // Keep a stable slot until despawn. Excess deaths retain the animated fall.
+    if (g->ragdolls) {
+        unsigned occupied = 0;
+        for (int j = 0; j < g->slots; j++) {
+            if (g->enemy[j].body) {
+                occupied |= 1u << (g->enemy[j].body - 1);
+            }
+        }
+        for (int k = g->n; k < LC_PLAYERS && k < g->n + 5; k++) {
+            if (!(occupied & (1u << k))) {
+                e->body = k + 1;
+                break;
+            }
+        }
+    }
     e->speed = 0;
     if (lc_dist(g->p->pos, e->pos) < 18) {
         sound(g, r, "botdown", 2);

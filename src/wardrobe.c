@@ -86,7 +86,9 @@ static unsigned char *assemble(Avatar *actor, const Appearance *profile, uint32_
     if (v[HAT] == 1) {
         piece(&parts[2], "body6_0", 0, 0);
     } else if (v[HAT] == 3) {
-        piece(&parts[2], "helmet", 0, 0);
+        if (v[OUTFIT] != 7 || !piece(&parts[2], "ion_guard", 0, 0)) {
+            piece(&parts[2], "helmet", 0, 0);
+        }
     } else if (v[HAT] == 0 && (v[OUTFIT] == 3 || v[OUTFIT] == 4)) {
         piece(&parts[2], "hat%d_%d", v[OUTFIT], fit);
     } else if (v[HAT] != 2 && v[HAIR]) {
@@ -301,6 +303,7 @@ bool prepare(fw_game_t *g, unsigned count) {
     bool found[MAX_REQUIRED_PARTS] = {0};
     for (unsigned lib = 0; i && lib < i->libraries; lib++) {
         PropLibrary *entry = i->props + lib;
+        uint64_t started = a->scripted && getenv("LC_REVIEW_PROFILE") ? SDL_GetTicksNS() : 0;
         bool valid = false;
         if (g->renderer) {
             if (!entry->data && i->blood) {
@@ -327,6 +330,9 @@ bool prepare(fw_game_t *g, unsigned count) {
             }
             fw_alloc_release(scratch);
             free(glb);
+        }
+        if (started) {
+            printf("library %s %.3f\n", entry->path, (SDL_GetTicksNS() - started) * 1e-6);
         }
         if (!valid && !entry->optional) {
             report(a, i, "Cannot load props %.130s", entry->path);
@@ -463,7 +469,11 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
     const Item *game = &a->items[a->current];
     const LcScene *s = &a->scene;
     unsigned count = s->props < ARRAY(s->prop) ? s->props : ARRAY(s->prop);
-    fw_part_batch_t *parts = fw_alloc_push_struct_array(f, fw_part_batch_t, count);
+    const LcGame *g = game->game;
+    unsigned sets = s->scenery && g && g->size == sizeof *g && g->scenery && g->sceneryCount <= 64
+                        ? g->sceneryCount
+                        : 0;
+    fw_part_batch_t *parts = fw_alloc_push_struct_array(f, fw_part_batch_t, count + sets);
     unsigned copies = s->copies <= ARRAY(s->copy) ? s->copies : 0;
     fw_part_pose_t *poses = fw_alloc_push_struct_array(f, fw_part_pose_t, count + copies);
     fw_part_pose_t transforms[ARRAY(s->prop)];
@@ -531,12 +541,16 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
             continue;
         }
         fw_overlays_t layers = wardrobe_prop_logo(a, f, s, k);
+        if (game->warning && s->groundProp == k + 1 && s->warning.radius > 0) {
+            layers = ground_warning(a, f, s, pose, layers);
+        }
+        unsigned finish = (p->color & 0xffffffu) | ((unsigned)s->propGain[k] << 24);
         unsigned batch = out->parts.count;
-        bool ground = game->blood && s->groundProp == k + 1;
+        bool ground = game->blood && s->groundProp == k + 1 && !out->layer_count;
         bool sky = s->skyProp == k + 1;
         if (!layers.count && !ground && !sky) {
             for (unsigned j = 0; j < batch; j++) {
-                if (parts[j].part == part && color[j] == p->color && !parts[j].overlays.count &&
+                if (parts[j].part == part && color[j] == finish && !parts[j].overlays.count &&
                     parts[j].geometry.mobility != FW_GEOMETRY_STATIC && !parts[j].geometry.disable) {
                     batch = j;
                     break;
@@ -553,7 +567,10 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
                 parts[batch].geometry.disable = FW_GEOMETRY_CAST_SHADOW | FW_GEOMETRY_CAPTURE |
                                                 FW_GEOMETRY_PICK | FW_GEOMETRY_DECALS;
             }
-            color[batch] = p->color;
+            color[batch] = finish;
+            if (s->propGain[k]) {
+                parts[batch].tint = fw_scale(parts[batch].tint, s->propGain[k] / 16.f);
+            }
             out->parts.count++;
         }
         group[k] = batch;
@@ -593,6 +610,38 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
             .size = {p->scale, s->propHeight[k] > 0 ? s->propHeight[k] : p->scale, p->scale},
             .yaw = s->copy[j].yaw,
             .tilt = s->copy[j].pitch});
+    }
+    unsigned remaining = 4096;
+    for (unsigned j = 0; j < sets; j++) {
+        const LcScenery *set = g->scenery + j;
+        if (!set->count || set->count > remaining || !set->placements || !set->part) {
+            continue;
+        }
+        const fw_part_t *part = NULL;
+        for (unsigned k = 0; k < game->libraries && !part; k++) {
+            if (game->props[k].data) {
+                part = fw_part_find(game->props[k].data, set->part);
+            }
+        }
+        if (!part) {
+            missing_query(a, "scenery", set->part);
+            continue;
+        }
+        remaining -= set->count;
+        fw_part_pose_t *instances = fw_alloc_push_struct_array(f, fw_part_pose_t, set->count);
+        unsigned n = 0;
+        for (unsigned k = 0; k < set->count; k++) {
+            const LcPlacement *p = set->placements + k;
+            float d = p->scale;
+            if (d > 0 && isfinite(d + p->yaw + p->at.x + p->at.y + p->at.z)) {
+                instances[n++] =
+                    fw_box_pose((fw_instance_t){.center = vec(p->at), .size = {d, d, d}, .yaw = p->yaw});
+            }
+        }
+        if (n) {
+            parts[out->parts.count++] = (fw_part_batch_t){
+                .part = part, .poses = instances, .count = n, .tint = world_color(set->color)};
+        }
     }
 }
 // Layer the same cut across both sides of a separation. Projecting on the
@@ -646,10 +695,34 @@ static const fw_skin_pose_t *actor_pose(const App *a, unsigned i, const Binding 
     unsigned hide = a->scene.hidden[i];
     if (!p) {
         float tilt = a->scene.actorPitch[i];
-        if (!hide && !tilt && !solved) {
+        float weight = a->scene.blend[i].weight;
+        if (!hide && !tilt && !solved && !(weight > 0)) {
             return clip_sample(b, time, *inst, scratch);
         }
-        p = avatar_pose(b, time, *inst, tilt, scratch);
+        bool upper = a->scene.upperBody & (1u << i);
+        if (upper && weight > 0 && weight <= 1 && memchr(a->scene.blend[i].clip, 0, 32)) {
+            const Binding *action = avatar_binding(a->avatar + i, a->scene.blend[i].clip);
+            p = upper_pose(b, time, action, a->scene.blend[i].time, weight, *inst, scratch);
+            if (!p) {
+                missing_query(a, "upper body", a->scene.blend[i].clip);
+            } else if (tilt && !fw_pose_transform(p, pitch_basis(tilt))) {
+                p = NULL;
+            }
+        }
+        if (!p) {
+            p = avatar_pose(b, time, *inst, tilt, scratch);
+        }
+        if (!upper && p && weight > 0 && weight <= 1 && memchr(a->scene.blend[i].clip, 0, 32)) {
+            const Binding *other = avatar_binding(a->avatar + i, a->scene.blend[i].clip);
+            if (other) {
+                fw_pose_t *target = avatar_pose(other, a->scene.blend[i].time, *inst, tilt, scratch);
+                if (target) {
+                    fw_ragdoll_recover(p, target, weight);
+                }
+            } else {
+                missing_query(a, "blend clip", a->scene.blend[i].clip);
+            }
+        }
     }
     if (p && hide) {
         avatar_hide(p, a->avatar + i, hide);
@@ -833,6 +906,7 @@ static void extras(const App *a, fw_scene_draw_t *out, fw_alloc_t *f) {
 void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
     const App *a = ctx->state;
     const LcScene *s = &a->scene;
+    draw_sand(ctx, out, s);
     fw_alloc_t *f = ctx->frame;
     fw_environment_t *env = fw_alloc_push_struct(f, fw_environment_t);
     *env = fw_scene_daylight();
@@ -933,7 +1007,8 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         out->light_count = n;
     }
     out->environment = env;
-    if (s->boxes) {
+    bool sandFloor = out->layer_count && s->groundProp && s->bloodyCuts && s->sandCover.thickness > 0;
+    if (s->boxes || sandFloor) {
         unsigned first = s->radialFirst, count = s->radialLength, copies = s->radialCopies;
         if (first >= s->boxes || !count || count > s->boxes - first || copies < 2 || copies > 32 ||
             count * copies > LC_RADIAL_LIMIT) {
@@ -978,8 +1053,12 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
                 k++;
             }
         }
-        unsigned batches = floor + (solid > floor) + (solid < total);
+        unsigned batches = sandFloor + floor + (solid > floor) + (solid < total);
         fw_rigid_batch_t *batch = fw_scene_rigid_batches(out, f, batches);
+        if (sandFloor) {
+            sand_receiver(batch, out->layers, f);
+            batch++;
+        }
         if (floor) {
             *batch = fw_rigid_boxes(boxes, 1);
             batch->geometry = fw_geometry_static();
@@ -1021,7 +1100,7 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         wounds(a, v, out, f, first, s->hidden[i]);
     }
     extras(a, out, f);
-    if (a->current >= 0 && a->current <= STUDIO_SLOT && s->props) {
+    if (a->current >= 0 && a->current <= STUDIO_SLOT && (s->props || s->scenery)) {
         uint64_t begin = a->measuring ? SDL_GetTicksNS() : 0;
         submit_props(a, out, f, actors);
         if (a->measuring) {

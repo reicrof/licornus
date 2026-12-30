@@ -154,6 +154,9 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         LcVec p = d->at;
         float yaw = d->flying ? atan2f(-d->v.x, -d->v.z) : -(float)d->id * (137.5f * LC_PI / 180);
         float pitch = d->flying ? atan2f(d->v.y, lc_length(lc_xz(d->v))) : 0;
+        if (d->spent && d->flying) {
+            pitch += d->tumble * lc_clamp((p.y - foam) * 4, 0, 1);
+        }
         lc_repeat(s, &darts[d->flying], d->flying ? "dart_flying" : "dart", p, yaw, pitch, 1, 0xffffff);
     }
     hud(g, r, &s->canvas);

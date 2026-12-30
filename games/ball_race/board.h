@@ -20,15 +20,27 @@ static void marble(LcScene *s, const Ball *b, const LcRound *r, unsigned i, floa
                                               : 0xff8877;
     float stroke = fmaxf(.044f, zoom / 325);
     lc_band(s, (LcVec){p.x, .55f, p.z}, .55f + stroke * .35f, stroke, .055f, color, 16, 0, 0);
-    lc_prop(s, "marble", p.x, .56f, p.z, b->spin, ball_radius, r->color[i]);
+    lc_prop(s, "marble", p.x, .56f, p.z, 0, ball_radius, r->color[i]);
     if (!r->practice) {
         lc_player_label(s, i, (LcVec){p.x, 1.2f, p.z});
     }
+    // Geodesic cracks follow the same material points around the marble.
+    // The sphere depth-tests their far side. Branch in opposite hemispheres
+    // on the second impact so damage remains legible while rolling.
+    LcVec forward = lc_vcross(b->right, b->up);
     for (int j = 0; j < b->hits * 2; ++j) {
-        LcXZ a = lc_add(p, lc_mul(lc_forward(j * 1.82f + b->spin), .46f));
-        LcXZ mid = lc_add(p, lc_mul(lc_forward(j * 1.82f + b->spin + .48f), .29f));
-        lc_beam(s, a.x, a.z, mid.x, mid.z, 1.12f, .064f, .02f, 0x14202c);
-        lc_beam(s, mid.x, mid.z, p.x, p.z, 1.12f, .064f, .02f, 0x14202c);
+        LcVec last = {0};
+        for (int k = 0; k <= 6; k++) {
+            float arc = .22f * k, turn = j * 2.59f + (k % 2 ? .13f : -.07f);
+            LcVec tangent = lc_vadd(lc_vmul(b->right, cosf(turn)), lc_vmul(forward, sinf(turn)));
+            LcVec d = lc_vadd(lc_vmul(b->up, (j < 2 ? 1 : -1) * cosf(arc)), lc_vmul(tangent, sinf(arc)));
+            LcXZ xz = lc_rotate((LcXZ){d.x, d.z}, angle);
+            LcVec at = {p.x + xz.x * ball_radius, .56f + d.y * ball_radius, p.z + xz.z * ball_radius};
+            if (k) {
+                lc_segment(s, last, at, .062f - .003f * k, 0x14202c);
+            }
+            last = at;
+        }
     }
     if (age < .18f) {
         lc_band(s, (LcVec){p.x, .8f, p.z}, .8f + age * 3, .10f, .05f, 0x2fffff, 12, 2, 0xffffff);
@@ -56,13 +68,16 @@ static void draw(const void *state, const LcRound *r, LcScene *s) {
     }
     lc_box(s, c->goal.x, .02f, c->goal.z, 2.3f, .04f, 2.3f, 0xe5ffe9);
     lc_box(s, c->goal.x, .05f, c->goal.z, 2, .05f, 2, 0x30ff68);
-    unsigned first = s->boxes;
+    // The board is orthographic. Stroke its collision segments at display
+    // resolution so curves have analytic coverage even when only 2 px wide.
+    float scale = 720 / zoom;
     for (unsigned i = 0; i < c->count; ++i) {
         Wall w = c->wall[i];
-        lc_beam(s, w.a.x, w.a.z, w.b.x, w.b.z, .7f, thickness, 1.4f, 0x89b9de);
+        lc_stroke(&s->plot, 640 + w.a.x * scale, 360 + w.a.z * scale, 640 + w.b.x * scale,
+                  360 + w.b.z * scale, thickness * scale, 0x8ebbd7, 255, 0);
     }
     if (!r->practice) {
-        lc_radial_copies(s, first, m->sectors);
+        s->plotSectors = m->sectors;
     }
     unsigned players = r->practice ? 1 : r->count;
     for (unsigned i = 0; i < players; ++i) {

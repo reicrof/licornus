@@ -8,7 +8,7 @@ enum {
     MAX_IMAGES = 24,
     MAX_EFFECTS = 96,
     MAX_MIXED_EFFECTS = MAX_EFFECTS + 32,
-    MAX_REQUIRED_PARTS = 32,
+    MAX_REQUIRED_PARTS = 64,
     MAX_LIBRARIES = 8,
     MAX_FACES = 29
 };
@@ -43,6 +43,7 @@ void asset_path(char *path, size_t capacity, const Asset *, const char *folder);
 
 // A NULL platform accepts source metadata. Installed packages require an exact platform.
 bool valid_audio(const char *path);
+bool valid_effect_sheet(const char *path, const char *name);
 bool manifest_id(const char *);
 bool manifest_read(Manifest *, const char *path, const char *folder, const char *platform, char *error,
                    size_t capacity);

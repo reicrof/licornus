@@ -11,7 +11,7 @@
   "mediaCollection": "void_wars",
   "requires": {
     "licornusApi": 6,
-    "features": ["canvas.plot", "media.collections"],
+    "features": ["canvas.plot", "canvas.neon", "scene.bloom", "scene.emission", "media.collections"],
     "assets": [
       "bankImage.p00",
       "bankImage.p01",

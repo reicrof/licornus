@@ -126,29 +126,23 @@ def highway():
     for d in range(8,length,22):
         for lane in [-.5,0,.5]:
             dash.bar(pos(d,lane*width(d),.025),pos(d+5,lane*width(d+5),.025),.09)
-    for d in range(-60,800,12):
-        z=-d
-        ground.poly((-1250,-.245,z),(1250,-.245,z),(1250,-.245,z-12),(-1250,-.245,z-12))
-        grid.poly((-1200,-.155,z),(1200,-.155,z),(1200,-.155,z-.6),(-1200,-.155,z-.6))
-    for x in range(-900,900,12):
-        grid.poly((x,-.155,60),(x+.192,-.155,60),(x+.192,-.155,-800),(x,-.155,-800))
-    # Uniform world-space grid crossing the highway, clipped at the edges.
-    faint=Surface()
-    for k in range(len(centers)-1):
-        d=k*ds;e=d+ds
-        x,_,z=centers[k];u,_,v=centers[k+1]
-        for col in range(ceil((min(x,u)-21)/12)*12,int(max(x,u)+21),12):
-            if abs(x-col)>width(d) or abs(u-col)>width(e):continue
-            faint.poly((col,.011,z),(col+.115,.011,z),(col+.115,.011,v),(col,.011,v))
-        if int(-z/12)!=int(-v/12):
-            row=int(-v/12)*12
-            at=d+ds*(-row-z)/(v-z)
-            a=pos(at)[0];w=width(at)/cos(heading(at))
-            faint.poly((a-w,.012,-row),(a+w,.012,-row),(a+w,.012,-row-.28),(a-w,.012,-row-.28))
-    for mesh,c in [(road,0x341d46),(rails,0x3b1755),(edge,0x40ecff),(pink,0xff25ba),(dash,0x16879e),(faint,0x1b667a)]:
+    ground.poly((-1250,-.245,72),(1250,-.245,72),(1250,-.245,-900),(-1250,-.245,-900))
+    # Strips stay on the same 12 m world grid when the camera crosses a cell.
+    # Prefilter the subpixel rows by widening the footprint and reducing contrast.
+    for start,end,thickness,color in [(-60,84,.56,0x22bbdf),(84,132,.82,0x217d9d),
+                                      (132,192,1.22,0x214968),(192,276,1.9,0x212749)]:
+        grid=Surface()
+        for d in range(start,end,12):
+            z=-d
+            grid.poly((-520,-.15,z),(520,-.15,z),(520,-.15,z-thickness),(-520,-.15,z-thickness))
+        for x in range(-480,481,12):
+            w=thickness*.37
+            grid.poly((x,-.15,-start),(x+w,-.15,-start),(x+w,-.15,-end),(x,-.15,-end))
+        grid.save('floor',color)
+    for mesh,c in [(road,0x341d46),(rails,0x3b1755),(edge,0x40ecff),(pink,0xff25ba),(dash,0x16879e)]:
         mesh.save('highway',c)
     ground.save('floor',0x220f34)
-    grid.save('floor',0x24c4ea)
+
 
 
 def legacy_random(seed):
@@ -203,8 +197,8 @@ def skyline():
     # Sun shader sampled into strips. The spaces between them expose the sky.
     back = Surface()
     back.poly((-3600,-2400,-275),(3600,-2400,-275),(3600,2400,-275),(-3600,2400,-275))
-    back.save("sun",0x100618)
-    for j,c in enumerate([0x130419,0x1d061a,0x260520,0x330924]):
+    back.save("sun",0x211131)
+    for j,c in enumerate([0x29102e,0x360d2b,0x43092e,0x570c32]):
         halo=Surface()
         reach=550-50*j
         halo.poly(*[(reach*cos(k*tau/96),reach*sin(k*tau/96),-190+42*j) for k in range(96)])
@@ -286,7 +280,7 @@ def effects():
             sample=sin(phase)
             if style==1:sample=.7*(sample+.35*sin(phase*1.5))
             if style==2:
-                amp=.12*min(1,u*80,(1-u)*80)
+                amp=1
                 sample=.55*(sample+.42*sin(phase*2)+.22*sin(phase*3))
             if style==3:
                 noise=(1664525*noise+1013904223)&0xffffffff
@@ -297,9 +291,8 @@ def effects():
     for name,params in re.findall(r'(\w+)Clip=Tone\("[^"]+",([^)]*)\)',text):
         duration,a,b,gain,style=map(float,params.replace('f','').split(','))
         if name=='engine':
-            for i in range(5):
-                pitch=a*(.7+i*.85/4)
-                write(f'motor{i}',waveform(1,pitch,pitch,gain,style))
+            # Unity changes pitch on a single continuously looping 55 Hz source.
+            write('motor',waveform(duration,a,b,gain,style))
         else:
             write(name.lower(),waveform(duration,a,b,gain,style))
     def horn():
@@ -310,6 +303,10 @@ def effects():
             yield samples*.32*(u*u*(3-2*u))*min(1,(.38-t)/.045)
     write('horn',horn())
 
+
+if "--audio" in sys.argv:
+    effects()
+    sys.exit()
 
 car()
 highway()

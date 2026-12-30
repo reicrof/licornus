@@ -10,9 +10,14 @@
   "distribution": "bundled",
   "requires": {
     "licornusApi": 6,
-    "features": [],
+    "features": [
+      "canvas.marker"
+    ],
     "assets": [
       "props.forest",
+      "images.seed",
+      "images.husk",
+      "images.ring",
       "images.tutorial"
     ],
     "parts": [
@@ -87,6 +92,6 @@
     ]
   },
   "input": {
-    "look": "free"
+    "look": "captured"
   }
 }

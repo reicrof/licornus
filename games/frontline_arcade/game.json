@@ -16,7 +16,8 @@
       "scene.extras",
       "scene.sun",
       "round.stats",
-      "canvas.center"
+      "canvas.center",
+      "scene.sand"
     ],
     "assets": [
       "props.kit",

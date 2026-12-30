@@ -24,12 +24,12 @@ static void arc(View v, LcXZ p, float rad, float start, float angle, int steps, 
     LcXZ a = advance(p, unit(start), rad);
     for (int j = 1; j <= steps; j++) {
         LcXZ b = advance(p, unit(start + angle * j / steps), rad);
-        neon(v, a, b, w, rgb, alpha, halo);
+        neon(v, a, b, w, rgb | LC_FLUSH_ENDS, alpha, halo);
         a = b;
     }
 }
 static void ring(View v, LcXZ p, float rad, int n, float w, unsigned rgb, int alpha) {
-    arc(v, p, rad, 0, 2 * LC_PI, n, w, rgb, alpha, w > .05f ? alpha / 4 : 0);
+    arc(v, p, rad, 0, 2 * LC_PI, n, w, rgb, alpha, w > .05f ? alpha / 5 : 0);
 }
 static void starfield(View v) {
     v.plot->background = 0x090a0f;
@@ -61,9 +61,9 @@ static void base(View v, const Base *p, int t, unsigned c) {
             continue;
         }
         float a = LC_PI * .5f - k * (2 * LC_PI / 30);
-        unsigned tint = k + 30 < bars || flash ? 0xffffff : c;
-        neon(v, advance(h, unit(a), 2.75f), advance(h, unit(a + 7 * LC_PI / 180), 2.75f), .115f, tint, 255,
-             93);
+        unsigned tint = flash ? 0xffffff : c;
+        neon(v, advance(h, unit(a), 2.75f), advance(h, unit(a + 7 * LC_PI / 180), 2.75f), .12f,
+             tint | LC_FLUSH_ENDS, 255, 93);
     }
 }
 static LcXZ local(const Pilot *p, float x, float y) {
@@ -86,10 +86,18 @@ static void ship(View v, const Pilot *p, int t, unsigned c) {
     }
     if (p->beamEnd > t) {
         float fade = (p->beamEnd - t) / 90.f;
-        LcXZ a = advance(h, p->beam, .8f), b = advance(h, p->beam, 50.8f);
-        neon(v, a, b, 3, c, 120 * fade, 24);
-        neon(v, a, b, 2, c, 210 * fade, 40);
-        neon(v, a, b, .54f, 0xfff8d4, 255 * sqrtf(fade), 65);
+        LcXZ a = local(p, 0, .9f), b = local(p, 0, 50.8f);
+        float flux = (.86f + .14f * cosf(t * 1.8f)) * sqrtf(fade);
+        // Flat start cap keeps the three-unit damage envelope ahead of the nose.
+        neon(v, a, b, 3, c | LC_FLUSH_ENDS, 62 * fade, 17);
+        for (int side = -1; side <= 1; side += 2) {
+            float w = side * 1.42f;
+            neon(v, local(p, 0, .9f), local(p, w, 2.4f), .08f, c, 220 * flux, 78);
+            neon(v, local(p, w, 2.4f), local(p, w, 50), .065f, c, 186 * flux, 53);
+        }
+        neon(v, a, b, .78f * flux, c | LC_FLUSH_ENDS, 249 * flux, 192 * flux);
+        neon(v, a, b, .23f * flux, 0xf6ffff, 255 * sqrtf(flux), 84 * flux);
+        ring(v, a, .33f * flux, 12, .115f, 0xffffff, 205 * flux);
     }
     if (p->waveEnd > t) {
         ring(v, p->wave, (25 + t - p->waveEnd) * .5f, 48, .13f, c, 235);

@@ -10,9 +10,12 @@
   "distribution": "bundled",
   "requires": {
     "licornusApi": 6,
-    "features": [],
+    "features": [
+      "canvas.marker"
+    ],
     "assets": [
       "props.course",
+      "images.aura",
       "images.tutorial"
     ],
     "parts": [

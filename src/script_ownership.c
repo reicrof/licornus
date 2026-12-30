@@ -297,7 +297,7 @@ bool ownership_presented(fw_game_t *g, fw_frame_info_t info) {
     bool ok = true;
     if (bit == 1) {
         unsigned number = 0, selected = 0;
-        fw_ui_rect_t n = {100, 250, 170, 40}, s = {35, 340, 300, 42};
+        fw_ui_rect_t n = {100, 241, 170, 40}, s = {35, 331, 300, 42};
         for (unsigned k = 0; k < a->ui.count; ++k) {
             fw_ui_rect_t r = a->ui.quads[k].rect;
             number += inside(r, n);

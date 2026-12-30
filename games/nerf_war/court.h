@@ -17,7 +17,8 @@ typedef struct {
     LcVec at, v;
     int owner, attack, ready;
     unsigned id;
-    bool flying;
+    bool flying, spent;
+    float tumble;
 } Dart;
 typedef struct {
     LcVec at, v;
@@ -115,26 +116,6 @@ static LcXZ safe_ground(Match *g, LcRound *r) {
     }
     return (LcXZ){0};
 }
-static LcXZ scatter(LcRound *r, LcXZ center, bool solid) {
-    center = recover(center, 15.449f, .551f);
-    for (int j = 0; j < 16; j++) {
-        LcXZ d = lc_forward(unit(r) * 2 * LC_PI);
-        LcXZ p = lc_add(center, lc_mul(d, sqrtf(solid ? 9 + 27 * unit(r) : .5625f * unit(r))));
-        if (clear(p, .55f)) {
-            return p;
-        }
-    }
-    if (solid) {
-        for (int j = 0; j < 192; j++) {
-            LcXZ p = lc_add(center, lc_mul(lc_forward(j * LC_PI / 32), 3 + 1.5f * (j / 64)));
-            if (clear(p, .55f)) {
-                return p;
-            }
-        }
-    }
-    return center;
-}
-
 enum { NONE, FLOOR, WALL, COVER };
 typedef struct {
     float time;

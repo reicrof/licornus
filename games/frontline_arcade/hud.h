@@ -44,40 +44,48 @@ static void display(const Battle *g, const LcRound *r, LcScene *s) {
             lc_center(c, 552, 80, 176, 18, DANGER, "FINAL ASSAULT");
         }
     }
-    lc_panel(c, 16, 16, 230, 134, 8, INK, 216);
-    lc_text(c, 34, 30, 167, 16, PAPER, "POINTS");
-    lc_text(c, 33, 52, 186, 40, GOLD, "%d", p->points);
+    // Separate the score from the loadout and keep the centre of the field clear.
+    lc_panel(c, 22, 20, 242, 84, 5, INK, 224);
+    lc_panel(c, 22, 20, 4, 84, 1, GOLD, 255);
+    lc_text(c, 40, 31, 98, 13, 0xe5daca, "POINTS");
+    lc_text(c, 39, 50, 104, 29, PAPER, "%d", p->points);
     int next = p->streak < 5 ? 5 : p->streak < 10 ? 10 : 20;
-    lc_text(c, 34, 111, 110, 18, PAPER, "Combo x%d", combo(p->streak));
+    lc_text(c, 148, 31, 104, 14, GOLD, "COMBO  x%d", combo(p->streak));
+    gauge(c, 148, 56, 98, (float)p->streak / next, GOLD);
     if (p->streak >= 20) {
-        lc_text(c, 160, 112, 75, 17, GOLD, "MAX");
+        lc_text(c, 148, 70, 98, 13, PAPER, "MAX");
     } else {
-        lc_text(c, 160, 112, 75, 17, GOLD, "%d / %d", p->streak, next);
+        lc_text(c, 148, 70, 98, 13, PAPER, "%d / %d", p->streak, next);
     }
-    lc_panel(c, 16, 479, 253, 178, 8, INK, 222);
+    lc_panel(c, 22, 602, 268, 96, 6, INK, 226);
     for (int k = 0; k < 5; k++) {
-        lc_panel(c, 36 + 45 * k, 496, 38, 14, 3, k < p->hp ? p->hp < 3 ? DANGER : 0x96cb68 : 0x494636, 255);
+        unsigned col = k < p->hp ? p->hp < 3 ? DANGER : 0x99df86 : 0x525548;
+        lc_panel(c, 40 + 48 * k, 618, 44, 9, 1, col, 255);
     }
+    lc_text(c, 40, 643, 111, 20, PAPER, "%s", names[p->gun]);
     if (p->gun) {
-        lc_text(c, 35, 524, 219, 21, GOLD, "%s   x2    %d s", names[p->gun], (p->power + 59) / 60);
+        lc_text(c, 162, 646, 105, 16, GOLD, "x2    %d s", (p->power + 59) / 60);
     } else if (p->reload) {
-        lc_text(c, 35, 524, 219, 20, PAPER, "RELOAD     %.1f s", p->reload * dt);
+        lc_text(c, 155, 646, 119, 15, GOLD, "RELOAD  %.1f", p->reload * dt);
     } else {
-        lc_text(c, 35, 524, 219, 21, PAPER, "RIFLE     %d / 5", p->mag);
+        for (int k = 0; k < 5; k++) {
+            unsigned col = k < p->mag ? GOLD : 0x524e40;
+            lc_panel(c, 179 + 19 * k, 642, 10, 17, 5, col, 255);
+            lc_panel(c, 179 + 19 * k, 655, 10, 9, 0, col, 255);
+            lc_panel(c, 178 + 19 * k, 665, 12, 2, 0, col, 255);
+        }
     }
     if (p->reload || p->bolt) {
-        gauge(c, 36, 552, 217, p->reload ? 1 - p->reload / (p->clip ? 120.f : 51.f) : 1 - p->bolt / 57.f,
+        gauge(c, 40, 679, 236, p->reload ? 1 - p->reload / (p->clip ? 120.f : 51.f) : 1 - p->bolt / 57.f,
               GOLD);
     }
-    lc_text(c, 35, 568, 140, 16, PAPER, "GRENADES   G");
-    for (int j = 0; j < 2; j++) {
-        unsigned col = j < p->grenades ? 0x9fb660 : 0x515545;
-        lc_panel(c, 199 + j * 31, 566, 17, 21, 7, col, 255);
-        lc_panel(c, 204 + j * 31, 562, 11, 5, 1, col, 255);
-    }
-    gauge(c, 36, 592, 217, p->grenades == 2 ? 1 : p->regen / 600.f, 0xa9b86a);
-    lc_text(c, 35, 608, 204, 16, PAPER, "DODGE     SPACE");
-    gauge(c, 36, 635, 217, 1 - p->recover / 120.f, GOLD);
+    lc_panel(c, 977, 612, 280, 86, 6, INK, 226);
+    lc_text(c, 996, 625, 157, 15, PAPER, "GRENADES    %d / 2", p->grenades);
+    lc_text(c, 1187, 625, 52, 14, GOLD, "G");
+    gauge(c, 996, 647, 240, p->grenades == 2 ? 1 : p->regen / 600.f, 0x99df86);
+    lc_text(c, 996, 665, 92, 15, PAPER, "DODGE");
+    gauge(c, 1075, 672, 97, 1 - p->recover / 120.f, GOLD);
+    lc_text(c, 1187, 665, 63, 14, GOLD, "SPACE");
     for (int i = 0; i < g->n; i++) {
         float x, y;
         const Soldier *soldier = g->p + i;

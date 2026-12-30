@@ -137,7 +137,7 @@ static void signal_step(Race *c, LcRound *r) {
         c->waves = 0;
         c->feint = 0;
         if (c->attack == THROW_BOMB && c->thrown) {
-            c->fuse = r->time + 3;
+            c->fuse = r->time + fuseSeconds;
             c->thrown = false;
         }
         unsigned pick = lc_rand(r, 1000);

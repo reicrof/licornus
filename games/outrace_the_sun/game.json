@@ -10,7 +10,7 @@
   "distribution": "bundled",
   "requires": {
     "licornusApi": 6,
-    "features": ["round.stats"],
+    "features": ["round.stats","audio.loops","scene.particles","scene.lights","scene.bloom","scene.emission","props.gain"],
     "assets": [
       "props.highway",
       "images.tutorial"
@@ -33,11 +33,8 @@
     ]
   },
   "optionalAssets": [
-    "sound.motor0",
-    "sound.motor1",
-    "sound.motor2",
-    "sound.motor3",
-    "sound.motor4",
+    "sound.motor",
+    "sound.boost",
     "sound.field",
     "sound.fieldoff",
     "sound.jump",

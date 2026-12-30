@@ -28,9 +28,16 @@ static void lodge(LcScene *s, float now) {
         for (int i = 0; i < 160; i++) {
             float x = lc_draw(&seed, 1200) * .01f - 6, y = lc_draw(&seed, 560) * .01f,
                   z = 8 + lc_draw(&seed, 250) * .01f;
-            float age = fmodf(y + .7f * now, 5.6f), size = .025f + .001f * lc_draw(&seed, 41);
-            LcVec p = at(a, x + age * .17f, 5.35f - age, z);
-            lc_box(s, p.x, p.y, p.z, size, size, size, 0xdde5ef);
+            float layer = lc_draw(&seed, 1000) * .001f;
+            float age = fmodf(y + (.35f + .58f * layer) * now, 5.6f);
+            float sway = .21f * sinf(now * (.66f + layer) + 2 * x) + .08f * cosf(2 * age + z);
+            float size = .012f + .027f * layer;
+            LcVec p = at(a, x + age * .12f + sway, 5.35f - age, z + .22f * cosf(age + x));
+            float drift = .54f * cosf(now + x) + .34f;
+            lc_segment(s, p, lc_vadd(p, at(a, size * drift, -size * (.8f + layer), 0)), size,
+                       layer > .7f   ? 0xf5f8ff
+                       : layer > .3f ? 0xb7ccdd
+                                     : 0x8395ab);
         }
     }
 }
@@ -101,6 +108,20 @@ static void revolver(LcScene *s, LcVec p, float yaw, float roll, float pitch) {
 }
 static LcVec table_grip(float angle) { return at(angle, -.41f, 1.043f, -2.93f); }
 static LcVec grip(float angle) { return at(angle, -.624f, 1.777f, -3.77f); }
+static void held(LcScene *s, int seat, float lower, float pitch, float tremor) {
+    if (!lc_attach(s, seat, "LeftHand", "gun", (LcVec){-.066f, .008f, .024f}, 0, .59f, 0xffffff)) {
+        return;
+    }
+    float z = (84 - 166 * lower) * LC_PI / 360;
+    float y = (1.68f - 30 * LC_PI / 180) * (1 - lower) * .5f + tremor * .5f;
+    float x = pitch * .5f, cz = cosf(z), sz = sinf(z), cy = cosf(y), sy = sinf(y), cx = cosf(x),
+          sx = sinf(x);
+    float *q = s->propRotation[s->props - 1];
+    q[0] = cz * cy * sx - sz * sy * cx;
+    q[1] = cz * sy * cx + sz * cy * sx;
+    q[2] = sz * cy * cx - cz * sy * sx;
+    q[3] = cz * cy * cx + sz * sy * sx;
+}
 static void handoff(const Table *t, LcScene *s, float a, float age) {
     LcVec pos;
     if (t->previous < 0) {
@@ -113,23 +134,29 @@ static void handoff(const Table *t, LcScene *s, float a, float age) {
     float b = bearing(t, t->previous), delta = turn(t, a, b);
     float slide = lc_smooth((age - 24) / 48), pick = lc_smooth((age - 72) / 48);
     bool drop = t->p[t->previous].eliminated;
-    float down = lc_smooth(age / (drop ? 24 : 18));
+    float down = drop ? 1 : lc_smooth(age / 21);
     float push = drop ? 0 : -.05236f * down * (1 - lc_smooth((age - 18) / 6));
     float yaw = b + delta * slide + push, flat = down - pick;
     pos = lc_vlerp(grip(b), table_grip(yaw), down);
     pos = lc_vlerp(pos, grip(a), pick);
     pos.y += sinf(pick * LC_PI) * .08f;
-    revolver(s, pos, yaw + 1.68f * (1 - flat), flat * LC_PI * .5f, 0);
+    if (!drop && age < 21) {
+        held(s, t->previous, down, 0, 0);
+    } else if (age >= 72) {
+        held(s, t->holder, 1 - pick, 0, 0);
+    } else {
+        revolver(s, pos, yaw + 1.68f * (1 - flat), flat * LC_PI * .5f, 0);
+    }
     float cam = b + delta * lc_smooth((age - 10) / 94), wide = lc_smooth(age / 24) * (1 - pick);
-    lc_look_at(s, (LcVec){0, 1.85f, 0}, at(cam, -.34f * wide, 2.06f - .85f * wide, -3.9f + .99f * wide),
+    lc_look_at(s, (LcVec){0, 1.85f, 0}, at(cam, -.34f * wide, 1.814f - .62f * wide, -3.9f + .99f * wide),
                closeFov + .214f * wide);
 }
 static void present(const Table *t, const LcRound *r, LcScene *s) {
     float now = t->tick / 60.f, a = bearing(t, t->holder), age = t->tick - t->start;
     lodge(s, now);
     seats(t, s, now);
-    lc_heading(s, "Roulette");
-    lc_look_at(s, (LcVec){0, 1.85f, 0}, at(a, 0, 2.06f, -3.9f), closeFov);
+    lc_heading(s, "рулетка");
+    lc_look_at(s, (LcVec){0, 1.85f, 0}, at(a, 0, 1.814f, -3.9f), closeFov);
     if (t->phase == DRAFT) {
         revolver(s, (LcVec){0, 1.05f, -.25f}, -.436f, LC_PI * .5f, 0);
         return;
@@ -141,7 +168,8 @@ static void present(const Table *t, const LcRound *r, LcScene *s) {
     if (t->phase == FINISH && age >= 72) {
         float f = lc_smooth((age - 72) / 84);
         float newAngle = a + remainderf(bearing(t, t->winner) - a, LC_PI * 2) * f;
-        lc_look_at(s, at(newAngle, 0, 1.85f + .12f * f, .45f * f), at(newAngle, 0, 2.06f - .29f * f, -3.9f),
+        lc_look_at(s, at(newAngle, 0, 1.85f + .12f * f, .45f * f),
+                   at(newAngle, 0, 1.814f - .15f * f, -3.9f),
                    closeFov + f * (.90757f - closeFov) + sinf(f * LC_PI) * .31416f);
         revolver(s, (LcVec){0, 1.05f, -.25f}, -.436f, LC_PI * .5f, 0);
         return;
@@ -154,10 +182,13 @@ static void present(const Table *t, const LcRound *r, LcScene *s) {
         s->pitch += .027f * cosf(7 * shot) * shock;
         s->eye.y += .025f * shock * sinf(4 * shot);
     }
-    LcVec pos = grip(a);
-    pos.y += .2f * panic * sinf(now * 34);
-    revolver(s, pos, a + 1.68f + panic * cosf(now * 41), 0,
-             panic * sinf(now * 32) - recoil * (t->fatal ? .46f : .09f));
+    float lower = t->fatal ? lc_smooth(shot / 40) : 0;
+    if (t->fatal && shot > 39) {
+        revolver(s, table_grip(a), a, LC_PI * .5f, 0);
+    } else {
+        held(s, t->holder, lower, panic * sinf(now * 32) - recoil * (t->fatal ? .46f : .09f),
+             panic * cosf(now * 41));
+    }
     (void)r;
 }
 static LcPregameTiming intro_timing(const LcPregameContext *c) {

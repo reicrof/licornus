@@ -20,8 +20,13 @@ int main(void) {
         while (d.likes & (1u << topic(s, wrong))) {
             ++wrong;
         }
+        LcRect hit = choice_rect(wrong);
         r.pointer = (LcPointer){
-            .x = (480 + 405 * (wrong % 2)) / 1280.f, .y = (303 + 69 * (wrong / 2)) / 720.f, .inside = true};
+            .x = (hit.x + hit.w / 2) / 1280.f, .y = (hit.y + hit.h / 2) / 720.f, .inside = true};
+        assert(hover(r.pointer) == wrong);
+        LcScene board = {0};
+        draw(&d, &r, &board);
+        assert(board.canvas.count < 256 && board.canvas.images && board.canvas.used < 2048);
         r.pressed = THROW;
         step(&d, &r);
         assert(s->interest == -20 && s->lock == 2);

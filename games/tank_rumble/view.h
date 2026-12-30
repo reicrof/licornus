@@ -45,34 +45,36 @@ static void hud(const Match *g, LcScene *s) {
             lead = i;
         }
     }
-    panel(c, 513, 16, 254, 89);
-    lc_text(c, 554, 28, 64, 32, paper, "%d", p->score);
-    lc_text(c, 604, 45, 151, 14, paper, "/ 10 ELIMINATIONS");
-    lc_text(c, 536, 79, 62, 14, paper, "Leader");
-    lc_name(c, 600, 79, 115, 14, paper, lead);
-    lc_text(c, 723, 79, 39, 14, paper, "%d", g->p[lead].score);
+    panel(c, 466, 16, 348, 64);
+    lc_center(c, 478, 31, 62, 26, gold, "%d", p->score);
+    lc_text(c, 540, 28, 110, 13, paper, "OF 10 KILLS");
+    lc_name(c, 540, 49, 108, 14, 0xd7dbda, lead);
+    lc_text(c, 644, 49, 45, 14, gold, "%d", g->p[lead].score);
+    lc_panel(c, 692, 27, 1, 42, 0, 0xb4a391, 122);
     if (!g->practice) {
         int left = (DURATION - g->tick + 59) / 60;
-        panel(c, 779, 22, 90, 40);
-        lc_center(c, 779, 30, 90, 20, left <= 10 ? 0xff755a : paper, "%d:%02d", left / 60, left % 60);
-    }
-    panel(c, 16, 16, 112, 119);
-    if (p->held) {
-        lc_image(c, powers[p->held], 42, 25, 60, 60, 255);
-        lc_center(c, 16, 90, 112, 15, paper, "%s",
-                  p->held == SHIELD    ? "SHIELD"
-                  : p->held == MINE    ? "MINES"
-                  : p->held == MISSILE ? "MISSILES"
-                                       : "TURBO");
-        lc_center(c, 16, 110, 112, 14, gold, "x%d", p->charges);
+        lc_center(c, 699, 33, 108, 23, left <= 10 ? 0xff755a : paper, "%d:%02d", left / 60, left % 60);
     } else {
-        lc_center(c, 16, 101, 112, 13, paper, "NO POWER-UP");
+        lc_center(c, 699, 38, 108, 14, gold, "PRACTICE");
+    }
+    if (p->held) {
+        panel(c, 24, 624, 182, 77);
+        lc_marker(c, "ring", 62, 662, 64, 64, gold, 220);
+        lc_image(c, powers[p->held], 40, 640, 44, 44, 255);
+        lc_text(c, 105, 642, 92, 15, paper, "%s",
+                p->held == SHIELD    ? "SHIELD"
+                : p->held == MINE    ? "MINES"
+                : p->held == MISSILE ? "MISSILES"
+                                     : "TURBO");
+        lc_text(c, 105, 667, 93, 14, gold, "x%d", p->charges);
     }
     if (!p->hp) {
         select_tank(g, s);
         return;
     }
-    lc_reticle(s, .5f, .5f);
+    lc_marker(c, "ring", 640, 360, 37, 37, ink, 190);
+    lc_marker(c, "ring", 640, 360, 32, 32, paper, 240);
+    lc_panel(c, 638, 358, 4, 4, 2, paper, 255);
     int max = spec[p->kind].hp / 10;
     panel(c, 562, 651, 156, 52);
     lc_center(c, 562, 660, 156, 13, paper, "HP  %g / %d", p->hp * .1, max);
@@ -92,11 +94,9 @@ static void forest(const Match *g, LcScene *s) {
     lc_sunlight(s, (LcVec){.53f, -1, .36f}, (LcVec){1.04f, 1.01f, 1.04f}, (LcVec){.61f, .68f, .72f});
     lc_fog(s, (LcVec){.40f, .58f, .72f}, 9, 142, .81f);
     lc_prop(s, "dirt", 0, 0, 0, 0, 1, 0xffffff);
-    for (int j = 0; j < 9; j++) {
-        char name[24];
-        snprintf(name, sizeof name, "woods%d", j);
-        lc_prop(s, name, 0, 0, 0, 0, 1, 0xdde1ff);
-    }
+    s->scenery = true;
+    lc_prop(s, "woods", 0, 0, 0, 0, 1, 0xdde1ff);
+    lc_bloom(s, .19f, 1.44f);
     for (int i = 0; i < WALLS; i++) {
         const Block *b = cover + SOLID + i;
         lc_prop(s, g->wall[i] ? "logs" : "rubble", b->center.x, 0, b->center.z, lc_bearing(b->axis), 1,
@@ -155,7 +155,17 @@ static void vehicle(const Match *g, LcScene *s, const LcRound *r, int i) {
     }
     if (p->flash > g->tick) {
         V at = offset(x, p->gun, spec[p->kind].muzzle);
-        lc_box(s, at.x, spec[p->kind].barrel, at.z, .27f, .29f, .27f, 0xffbb42);
+        LcVec muzzle = lc_xyz(at, spec[p->kind].barrel);
+        lc_point_light(
+            s, (LcPointLight){.at = muzzle, .color = {1, .44f, .08f}, .intensity = 15, .radius = 4});
+        lc_emit(s, muzzle, 0xffd66d, g->tick * 13 + i,
+                (LcParticles){.velocity = lc_xyz(lc_mul(lc_forward(p->gun), 5), .4f),
+                              .life = .09f,
+                              .radius = .18f,
+                              .endRadius = .025f,
+                              .spread = 2,
+                              .opacity = .86f,
+                              .count = 6});
     }
     if (load > .4f && !(g->tick % 9)) {
         V back = offset(x, p->heading, -radius);
@@ -172,6 +182,32 @@ static void effects(const Match *g, LcScene *s) {
         char name[24];
         snprintf(name, sizeof name, "wreck%d", w->kind);
         lc_prop(s, name, w->pos.x, -3 * lc_smooth((age - 183) / 57.f), w->pos.z, w->heading, 1, 0xffffff);
+        if (age < 150) {
+            float heat = lc_clamp((150 - age) / 45.f, 0, 1);
+            LcVec at = lc_xyz(w->pos, 1.05f);
+            lc_point_light(s, (LcPointLight){.at = at,
+                                             .color = {1, .22f, .025f},
+                                             .intensity = heat * (19 + 5 * sinf(age * 1.76f)),
+                                             .radius = 6});
+            if (!(age % 3)) {
+                lc_emit(s, at, 0xff5816, g->tick * 13 + i,
+                        (LcParticles){.velocity = {.24f, 2, 0},
+                                      .life = .68f,
+                                      .radius = .69f * heat,
+                                      .endRadius = .04f,
+                                      .spread = 1.1f,
+                                      .opacity = .68f,
+                                      .count = 5});
+                lc_emit(s, at, 0xffce43, g->tick * 27 + i,
+                        (LcParticles){.velocity = {0, 3, 0},
+                                      .life = .32f,
+                                      .radius = .45f * heat,
+                                      .endRadius = .09f,
+                                      .spread = 1.3f,
+                                      .opacity = .87f,
+                                      .count = 4});
+            }
+        }
         if (age < 180 && !(age % 8)) {
             lc_burst(s, LC_SMOKE, w->pos.x, 1.35f, w->pos.z, 0x484342, w->birth + age / 8);
         }
@@ -191,6 +227,7 @@ static void effects(const Match *g, LcScene *s) {
         float size = b->missile ? .22f : b->gun == JEEP ? .051f : .16f;
         V tail = lc_sub(b->pos, lc_mul(b->delta, b->missile ? 2 : 1.5f));
         lc_segment(s, lc_xyz(tail, y), lc_xyz(b->pos, y), size, b->missile ? 0xf0482b : 0xffc159);
+        lc_emission(s, b->missile ? 6 : 3);
         if (b->missile && !(g->tick % 4)) {
             lc_burst(s, LC_SMOKE, tail.x, y, tail.z, 0xe0ddce, g->tick + i);
         }

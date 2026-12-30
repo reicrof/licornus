@@ -215,7 +215,38 @@ static void camera_and_crowd(void) {
     supplies(&g, &r);
     assert(!g.drops && g.p->power == 600 && g.p->gun);
 }
+static void experiments(void) {
+    for (int mask = 0; mask < 4; mask++) {
+        Battle g;
+        LcRound r = {.count = 8, .seed = 91, .winner = -1};
+        LcPregameContext c = {0};
+        c.settings.round.value[0] = mask & 1;
+        c.settings.round.value[1] = (mask >> 1) & 1;
+        initialize(&g, &r, &c);
+        g.tick = 50;
+        for (int k = 0; k < 7; k++) {
+            g.enemy[k] = (Enemy){.maxSpeed = 2, .pos = {.2f * k, 0}, .dir = {1, 0}};
+        }
+        plant(&g, 0, (LcXZ){0}, (LcXZ){.6f, 0}, true);
+        plant(&g, 0, (LcXZ){.6f, 0}, (LcXZ){1, 0}, true);
+        detonate(&g, &r, &(Blast){.owner = 0});
+        assert(g.p->kills == 7);
+        LcScene s = {0};
+        draw(&g, &r, &s);
+        assert(s.sand.sequence == ((mask & 1) ? 2 : 0));
+        if (mask & 1) {
+            assert(!s.sand.contacts[0].impact && s.sand.contacts[1].impact);
+        }
+        assert(s.falling == ((mask & 2) ? 0xf00 : 0));
+        // Camera motion cannot reassign the limited set of bodies.
+        g.focus = (LcXZ){40, 40};
+        s = (LcScene){0};
+        draw(&g, &r, &s);
+        assert(s.falling == ((mask & 2) ? 0xf00 : 0));
+    }
+}
 int main(void) {
+    experiments();
     protection();
     arsenal();
     contact();

@@ -5,9 +5,28 @@ static inline float lc_ion_launch(float charge) { return 18 + 45 * lc_clamp(char
 static inline float lc_ion_battery(float battery, bool guarding, float dt) {
     return lc_clamp(battery + (guarding ? -1.f / 6 : .1f) * dt, 0, 1);
 }
+// Both Ion arenas use real local lights and HDR trim in the same color space.
+static inline void lc_ion_light(LcScene *s, LcVec p, uint32_t color, float intensity, float range) {
+    LcVec rgb = {((color >> 16) & 255) / 255.f, ((color >> 8) & 255) / 255.f, (color & 255) / 255.f};
+    lc_point_light(s, (LcPointLight){.at = p,
+                                     .intensity = intensity,
+                                     .radius = range,
+                                     .color = {rgb.x * rgb.x, rgb.y * rgb.y, rgb.z * rgb.z}});
+}
+static inline void lc_ion_stage(LcScene *s, float beat) {
+    s->blackStage = s->night = s->minimalHud = true;
+    lc_bloom(s, .39f + .11f * beat, 1.08f);
+    lc_sunlight(s, (LcVec){-.48f, -1, .28f}, (LcVec){1.06f, 1.15f, 1.48f}, (LcVec){.41f, .44f, .63f});
+}
+static inline void lc_ion_trim(LcScene *s, const char *name, LcVec p, float yaw, float scale,
+                               uint32_t color, float gain) {
+    if (lc_prop(s, name, p.x, p.y, p.z, yaw, scale, color)) {
+        lc_prop_gain(s, gain);
+    }
+}
 static inline void lc_ion_disc(LcScene *s, LcVec at, float angle, float scale, uint32_t color) {
     lc_prop(s, "disc0", at.x, at.y, at.z, angle, scale, 0xeeefff);
-    lc_prop(s, "disc1", at.x, at.y, at.z, angle, scale, color);
+    lc_ion_trim(s, "disc1", at, angle, scale, color, 7);
 }
 static inline unsigned lc_ion_glow(unsigned rgb, float level) {
     unsigned c = 0;

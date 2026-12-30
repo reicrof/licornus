@@ -108,7 +108,9 @@ static void bike(LcScene *s, const LcRound *r, unsigned id, V pos, float y, floa
     for (int i = 0; i < 5; i++) {
         char name[16];
         snprintf(name, sizeof name, "bike%d", i);
-        lc_prop(s, name, pos.x, y, pos.z, heading, 1, finishes[i]);
+        if (lc_prop(s, name, pos.x, y, pos.z, heading, 1, finishes[i]) && i == 2) {
+            lc_prop_gain(s, 8.5f);
+        }
     }
     // Coil while charging, then continue from that pose into release and
     // recovery.

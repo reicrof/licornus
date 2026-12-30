@@ -47,7 +47,7 @@ static void flight(Match *g, LcRound *r, Dart *d, LcVec travel, bool moving) {
     Contact wall = solid_hit(d->at, travel, foam);
     float first = wall.time;
     int victim = -1;
-    for (int j = 0; j < g->n; j++) {
+    for (int j = 0; !d->spent && j < g->n; j++) {
         if (j == d->owner) {
             continue;
         }
@@ -65,15 +65,36 @@ static void flight(Match *g, LcRound *r, Dart *d, LcVec travel, bool moving) {
     if (first > 1) {
         return;
     }
+    // Only the outgoing dart tags. Keep the spent foam in the same sweep
+    // until friction brings it to rest. A dart on a crate slides to its rim.
+    LcVec n = wall.normal;
     if (victim >= 0) {
         score(g, r, d, victim, moving ? g->tick - 1 + first : g->tick);
+        n = lc_vmul(lc_vunit(d->v), -1);
     }
-    bool escaped = victim < 0 && wall.kind == WALL && d->at.y > 3.075f + foam;
-    LcXZ ground = escaped ? safe_ground(g, r) : scatter(r, lc_xz(d->at), victim < 0 && wall.kind != FLOOR);
-    d->at = lc_xyz(ground, .09f);
-    d->ready = g->tick + 30;
-    d->v = (LcVec){0};
-    d->flying = false;
+    if (!d->spent) {
+        d->ready = g->tick + 30;
+    }
+    d->spent = true;
+    float speed = fmaxf(0, -lc_vdot(d->v, n));
+    float bounce = victim >= 0 ? .092f : wall.kind == FLOOR ? .34f : .23f;
+    LcVec tangent = lc_vadd(d->v, lc_vmul(n, speed));
+    d->v = lc_vadd(lc_vmul(tangent, .62f), lc_vmul(n, bounce * speed));
+    d->at = lc_vadd(d->at, lc_vmul(n, .0005f));
+    if (n.y > .8f && d->v.y < .58f) {
+        if (wall.kind == COVER) {
+            // The arched foam nose tips rather than sticking to the flat top.
+            LcXZ dir = lc_direction(lc_xz(d->v));
+            if (!lc_length(dir)) {
+                dir = lc_forward(d->id * 2.4f);
+            }
+            d->v = lc_xyz(lc_mul(dir, 2.1f), .14f);
+        } else if (lc_length(lc_xz(d->v)) < .52f) {
+            d->flying = false;
+            d->v = (LcVec){0};
+            d->at.y = foam;
+        }
+    }
 }
 static void launch(Match *g, LcRound *r, int i, int attack, LcVec at, LcVec dir, LcVec muzzle) {
     if (g->count >= DARTS) {
@@ -163,9 +184,14 @@ static void projectiles(Match *g, LcRound *r) {
         if (!d->flying) {
             continue;
         }
+        float gravity = d->spent ? 9.81f : 3.f;
+        if (d->spent) {
+            d->v = lc_vmul(d->v, expf(-1.7f * dt));
+            d->tumble += dt * (5 + lc_vlength(d->v) * 2);
+        }
         LcVec step = lc_vmul(d->v, dt);
-        step.y -= 1.5f * dt * dt;
-        d->v.y -= 3 * dt;
+        step.y -= .5f * gravity * dt * dt;
+        d->v.y -= gravity * dt;
         flight(g, r, d, step, true);
     }
     for (int i = 0; i < g->used; i++) {

@@ -48,6 +48,18 @@ sheet.paste(hand(ui / "Midas/LibHandPointing.bytes"), (1712, 914))
 for notice in ("LibHand-ATTRIBUTION.txt","LibHand-LICENSE.txt"):
     (out / notice).write_text("\n".join(line.rstrip() for line in (ui/"Midas"/notice).read_text().splitlines())+"\n")
 
+# A dedicated coverage sheet keeps the timer sharp even when a game
+# owns the color atlas. Center the actual ink rather than the advance.
+digits = Image.new('L', (192, 576))
+face = ImageFont.truetype(str(themes / 'Barlow-Black.ttf'), 800)
+for i, digit in enumerate('123'):
+    mask = face.getmask(digit, mode='L')
+    glyph = Image.frombytes('L', mask.size, bytes(mask))
+    glyph = glyph.crop(glyph.getbbox())
+    glyph = glyph.resize((round(144*glyph.width/glyph.height), 144), Image.Resampling.LANCZOS)
+    digits.paste(glyph, ((192-glyph.width)//2, i*192+24))
+(out/'countdown.r8').write_bytes(digits.tobytes())
+
 # A stable printable-ASCII subset for the title, button and small-copy faces.
 # Player names and international text continue to use the Unicode name renderer.
 draw = ImageDraw.Draw(sheet)

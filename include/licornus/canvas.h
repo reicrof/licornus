@@ -97,6 +97,20 @@ static inline void lc_image(LcCanvas *c, const char *image, float x, float y, fl
         lc_ink(c, (LcInk){x, y, w, h, 0, 0xffffff, 0, LC_INK_IMAGE, opacity}, image);
     }
 }
+// Address a square atlas cell in row-major order (up to 16 by 16).
+static inline void lc_tile(LcCanvas *c, const char *id, float x, float y, float w, float h, unsigned grid,
+                           unsigned frame, uint8_t alpha) {
+    if (grid > 1 && grid <= 16 && frame < grid * grid && w > 0 && h > 0) {
+        lc_ink(c, (LcInk){x, y, w, h, (float)(grid * 256 + frame), 0xffffff, 0, LC_INK_IMAGE, alpha}, id);
+    }
+}
+// Center a tinted sprite on a HUD anchor. Width and height may differ.
+static inline void lc_marker(LcCanvas *c, const char *image, float cx, float cy, float w, float h,
+                             uint32_t tint, uint8_t alpha) {
+    if (image && *image && w > 0 && h > 0 && alpha) {
+        lc_ink(c, (LcInk){cx - w / 2, cy - h / 2, w, h, 1, tint, 0, LC_INK_IMAGE, alpha}, image);
+    }
+}
 static inline bool lc_over(LcPointer p, float x, float y, float w, float h) {
     return p.inside && p.x * 1280 >= x && p.x * 1280 < x + w && p.y * 720 >= y && p.y * 720 < y + h;
 }
@@ -128,6 +142,8 @@ static inline bool lc_reserve_label(LcLabels *labels, float x, float y, float w,
 
 // A dense line layer below the ordinary canvas. Compact eighth-pixel endpoints
 // keep recorded frames independent of the renderer and of transient game memory.
+// Request flush ends for segments of a continuous path. RGB occupies the lower 24 bits.
+#define LC_FLUSH_ENDS 0x01000000u
 enum { LC_STROKES = 1856 };
 typedef struct {
     int16_t x, y, u, v;

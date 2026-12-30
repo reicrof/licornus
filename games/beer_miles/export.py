@@ -24,6 +24,11 @@ subprocess.run(['blender','-b','--factory-startup','-t','2','-noaudio','--python
 sheet = games/'eXtreme/Modes/eXtremePancakeDerby/Stadium/Classic fans cheering.png'
 atlas = Image.open(sheet)
 seats = json.loads((games/'BeerMiles/Resources/BackBay/BeerMiles-CrowdLayout.json').read_text())
+# Two staggered ranks facing the starting gantry, behind the chase camera.
+for i in range(52):
+    template = seats['spectators'][(i*17) % len(seats['spectators'])]
+    seats['spectators'].append(dict(template, x=(i%26-12.5)*.86+.35*(i//26),
+        y=.02+.29*(i//26), z=-6.38-.74*(i//26), facingX=0))
 lib = Library()
 for group in range(4):
     verts,norms,uv,faces=[],[],[],[]
@@ -43,8 +48,9 @@ for group in range(4):
                 if first is not None and not inside:
                     n=len(verts)
                     for a,b in [(first,row),(col,row),(col,row+4),(first,row+4)]:
-                        verts.append((x,y+(128-b)*scale,z+sign*(a-64)*scale))
-                        norms.append((sign,0,0))
+                        along = (a-64)*scale
+                        verts.append((x if sign else x+along,y+(128-b)*scale,z+sign*along))
+                        norms.append((sign,0,0) if sign else (0,0,-1))
                         uv.append(((u0+a)/1536,(v0+b)/2048))
                     faces.extend([(n,n+1,n+2),(n,n+2,n+3),(n,n+2,n+1),(n,n+3,n+2)])
                     first=None

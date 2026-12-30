@@ -141,7 +141,22 @@ static void ranking(void) {
     resolve(&g, &r);
     assert(r.winner == 1);
 }
+static void turning_beam(void) {
+    Sector g;
+    LcRound r = blank(&g);
+    Pilot *p = g.pilot;
+    p->lasers = 1;
+    pilot_tick(&g, &r, 0, (Order){.act = BEAM, .aim = {1, 0}});
+    g.t++;
+    pilot_tick(&g, &r, 0, (Order){.aim = {0, 1}});
+    assert(p->beamEnd > g.t && p->beam.z == 1 && p->beam.x == 0);
+    assert(in_beam(p, local(p, 0, 9), .55f) && !in_beam(p, local(p, 9, 0), .55f));
+    LcScene scene = {0};
+    draw(&g, &r, &scene);
+    assert(scene.bloomStrength > 0 && scene.boxes > 1);
+}
 int main(void) {
+    turning_beam();
     LcPlot plot = {0};
     assert(!lc_stroke(&plot, NAN, 0, 10, 20, 1, ICE, 255, 0));
     assert(!lc_stroke(&plot, -10, 0, -30, 20, 1, ICE, 255, 0));

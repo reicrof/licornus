@@ -253,7 +253,7 @@ void preparation_open(fw_game_t *g) {
     a->prep.practiceSeed = a->prep.context.seed ^ 0x85ebca6bu;
     a->prep.flow = (PrepFlow){
         .session = a->prep.session.id, .round = a->prep.context.round, .phase = LC_PREP_TUTORIAL};
-    a->prep.scroll = 0;
+    a->prep.guideScroll = (fw_ui_scroll_t){0};
     a->prep.guideDetail = -1;
     a->prep.overlay.count = 0;
     preparation_context(a);
@@ -513,7 +513,7 @@ void preparation_tick(fw_game_t *g) {
         a->prep.overlay.count = 0;
         a->screen = LIVE;
         preparation_focus(a, false);
-        controls_refresh(a);
+        controls_begin_live(a);
     }
 }
 

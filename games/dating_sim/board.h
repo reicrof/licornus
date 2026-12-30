@@ -15,9 +15,48 @@ static void notebook(LcCanvas *c, unsigned bits, bool liked) {
             snprintf(list + used, sizeof list - used, "%s%s", used ? ", " : "", names[k]);
         }
     }
-    float y = liked ? 428 : 454;
-    lc_text(c, 574, y, 92, 17, liked ? 0x8ee8bb : 0xff889a, "%s", liked ? "Likes" : "Dislikes");
-    lc_text(c, 675, y, 540, 17, 0xffe6ef, "%s", bits ? list : "?");
+    float x = liked ? 538 : 896;
+    lc_text(c, x, 396, 65, 16, liked ? 0xff86aa : 0xe4afda, "%s", liked ? "Likes" : "Dislikes");
+    lc_text(c, x + (liked ? 48 : 71), 396, liked ? 296 : 273, 16, 0xffe6ef, "%s", bits ? list : "?");
+}
+
+static void interest_meters(const Date *d, const LcRound *r, LcCanvas *c) {
+    // Unity orders by interest, then by stable seat. Split the list only
+    // when a single column would push names below the portrait.
+    unsigned order[LC_PLAYERS];
+    for (unsigned i = 0; i < r->count; i++) {
+        unsigned j = i;
+        while (j && d->seat[order[j - 1]].interest < d->seat[i].interest) {
+            order[j] = order[j - 1];
+            --j;
+        }
+        order[j] = i;
+    }
+    unsigned rows = r->count <= 6 ? r->count : (r->count + 1) / 2;
+    float width = r->count <= 6 ? 846 : 417;
+    float spacing = rows <= 4 ? 49 : 216.f / rows;
+    for (unsigned n = 0; n < r->count; n++) {
+        unsigned i = order[n];
+        const Suitor *v = &d->seat[i];
+        float x = 414 + (n / rows) * (width + 12), y = 434 + (n % rows) * spacing;
+        bool out = v->interest <= -50;
+        lc_panel(c, x, y, width, spacing - 4, 0, i ? 0x1a0d1a : 0xcc2b7a, i ? 155 : 123);
+        if (!i) {
+            lc_text(c, x + 8, y + 2, 47, 16, 0xffffff, "YOU");
+        }
+        lc_name(c, x + (i ? 8 : 55), y + 2, width - 198, 16, i ? 0xe6d1e6 : 0xffffff, i);
+        if (out) {
+            lc_text(c, x + width - 191, y + 2, 101, 15, 0xe6d1e6, "Eliminated");
+        }
+        lc_text(c, x + width - 80, y + 2, 77, 16, 0xffeff8, "%d/100", v->interest);
+        float bar = spacing >= 42 ? 10 : 6;
+        lc_panel(c, x + 8, y + spacing - bar - 7, width - 16, bar, 0, 0x261426, 255);
+        lc_panel(c, x + 8, y + spacing - bar - 7, (width - 16) * (v->interest + 100) / 200.f, bar, 0,
+                 out ? 0x808080
+                 : i ? 0xa65ebf
+                     : 0xff3d94,
+                 255);
+    }
 }
 static void date_board(const Date *d, const LcRound *r, LcCanvas *c) {
     const Suitor *s = d->seat;
@@ -28,54 +67,50 @@ static void date_board(const Date *d, const LcRound *r, LcCanvas *c) {
              out || lock || s->interest < 0 ? "upset"
              : s->interest <= 50            ? "clothed"
                                             : "underwear",
-             13 + shake, 75, 391, 586);
+             20 + shake, 95, 370, 555);
     if (s->reaction > r->time && !lock) {
         for (int n = 0; n < 3; ++n) {
-            float x = 133 + n * 71, y = 96 + 52 * (s->reaction - r->time) + n % 2 * 17;
-            lc_line(c, x - 11, y, x, y + 12, 14, 0xff328c, 245);
-            lc_line(c, x + 11, y, x, y + 12, 14, 0xff328c, 245);
+            float x = 139 + n * 66, y = 131 + 42 * (s->reaction - r->time);
+            lc_line(c, x - 9, y, x, y + 11, 19, 0xff338c, 245);
+            lc_line(c, x + 9, y, x, y + 11, 19, 0xff338c, 245);
         }
     }
-    lc_text(c, 435, 39, 510, 28, 0xff8cc2, "A DATE WITH HER");
-    lc_text(c, 1002, 45, 90, 19, 0xffdbee, "%.0f s", ceilf(90 - r->time));
-    lc_text(c, 435, 84, 795, 18, 0xe8dbe3, "%s",
-            out    ? "You are eliminated. Watch the other dates unfold."
-            : lock ? "She didn't like that."
-                   : "Choose an answer. Correct answers advance immediately.");
-    lc_text(c, 435, 174, 801, 25, 0xfff5fb, "%s", out ? "Wait for the final race" : p->question);
+    lc_text(c, 414, 95, 586, 28, 0xff8cc2, "A DATE WITH HER");
+    lc_text(c, 1164, 100, 90, 19, 0xffdbee, "%.0f s", ceilf(90 - r->time));
+    float delay = ceilf(s->lock - r->time);
     if (lock && !out) {
-        lc_panel(c, 435, 225, 800, 42, 1, 0xb81424, 245);
-        lc_text(c, 754, 228, 215, 27, 0xffffff, "LOCKED   %.0f", ceilf(s->lock - r->time));
+        lc_text(c, 414, 136, 826, 17, 0xe8dbe3, "She didn't like that. Next question in %.0f seconds.",
+                delay);
+    } else {
+        lc_text(c, 414, 136, 826, 17, 0xe8dbe3, "%s",
+                out ? "You are eliminated. Watch the other dates unfold."
+                    : "Choose an answer. Correct answers advance immediately.");
+    }
+    lc_text(c, 414, 174, 846, 25, 0xfff5fb, "%s", out ? "Wait for the final race" : p->question);
+    if (lock && !out) {
+        lc_panel(c, 414, 211, 846, 38, 1, 0xb81424, 240);
+        lc_center(c, 414, 212, 846, 28, 0xffffff, "LOCKED   %.0f", delay);
     }
     if (!out) {
-        for (int j = 0; j < 4; ++j) {
-            float x = 435 + 405 * (j % 2), y = 277 + 69 * (j / 2);
+        for (int j = 0; j < 4; j++) {
+            LcRect b = choice_rect(j);
             bool over = !lock && hover(r->pointer) == j;
-            lc_panel(c, x, y, 395, 59, 4, over ? 0xffc4de : 0x84747c, 255);
-            lc_panel(c, x + 1, y + 1, 393, 57, 3,
-                     lock && s->lastButton == j ? 0xc61e29
-                     : over                     ? 0x755266
-                                                : 0x4e444c,
+            bool rejected = lock && s->lastButton == j;
+            lc_panel(c, b.x, b.y, b.w, b.h, 4, over ? 0xffc4de : 0x84747c, 255);
+            lc_panel(c, b.x + 1, b.y + 1, b.w - 2, b.h - 2, 3,
+                     rejected ? 0xc71f29
+                     : over   ? 0x755266
+                              : 0x444044,
                      255);
-            lc_text(c, x + 12, y + 18, 16, 16, 0xffb2d1, "%d", j + 1);
-            lc_text(c, x + 39, y + 17, 344, 18, 0xfff9fd, "%s", p->answers[topic(s, j)]);
+            lc_center(c, b.x + 9, b.y + 16, b.w - 18, 18, lock && !rejected ? 0xb3a5af : 0xfff9fd, "%s",
+                      p->answers[topic(s, j)]);
         }
     }
-    lc_panel(c, 435, 418, 800, 68, 2, 0x331c2b, 240);
-    lc_text(c, 450, 438, 110, 17, 0xff8cc2, "NOTEBOOK");
+    lc_panel(c, 414, 388, 846, 34, 0, 0x331c2b, 230);
+    lc_text(c, 424, 396, 106, 16, 0xffe6ef, "NOTEBOOK");
     notebook(c, s->known & d->likes, true);
     notebook(c, s->known & ~d->likes, false);
-    int cols = r->count > 5 ? 2 : 1;
-    float stride = 810.f / cols, spacing = r->count > 8 ? 32 : 39;
-    for (unsigned i = 0; i < r->count; ++i) {
-        const Suitor *v = &d->seat[i];
-        float x = 435 + (i % cols) * stride, y = 506 + (i / cols) * spacing;
-        lc_name(c, x, y, 122, 17, r->color[i], i);
-        lc_text(c, x + 129, y, 94, 16, 0xf7d9e7, "%d%s", v->interest, v->interest <= -50 ? " OUT" : "");
-        lc_panel(c, x + 207, y + 6, stride - 224, 10, 3, 0x492738, 255);
-        lc_panel(c, x + 207, y + 6, (stride - 224) * (v->interest + 50) / 150.f, 10, 3,
-                 i ? r->color[i] : 0xff598e, 255);
-    }
+    interest_meters(d, r, c);
 }
 static void final_race(const Date *d, const LcRound *r, LcCanvas *c) {
     float t = d->finisher < 0 ? r->time : d->photoTime;

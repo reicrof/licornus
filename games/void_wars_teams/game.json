@@ -15,7 +15,10 @@
       "canvas.plot",
       "media.collections",
       "round.stats",
-      "canvas.center"
+      "canvas.center",
+      "canvas.neon",
+      "scene.bloom",
+      "scene.emission"
     ],
     "assets": [
       "bankImage.p00",

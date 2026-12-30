@@ -65,6 +65,7 @@ typedef struct {
 typedef struct {
     unsigned count;
     LcAction actions[LC_ACTIONS];
+    unsigned startHeld; /* physical key holds accepted during the final countdown */
 } LcBindings;
 static inline LcAction *lc_bind(LcBindings *b, const char *id, unsigned bit,
                                 unsigned key, unsigned alternate) {

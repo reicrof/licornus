@@ -14,7 +14,7 @@ static LcVec along(LcVec a, LcVec v, float t) { return lc_vadd(a, lc_vmul(v, t))
 static LcXZ right_of(float yaw) { return (LcXZ){cosf(yaw), sinf(yaw)}; }
 static LcXZ forward(float yaw) { return (LcXZ){sinf(yaw), -cosf(yaw)}; }
 static LcVec block_center(Block b) { return lc_xyz(b.at, b.height * .5f); }
-// The inner hull is the intersection of eight wall planes and three tapered rings.
+// The inner hull is the intersection of eight wall planes and a rounded ceiling.
 static void plane(Contact *best, LcVec p, LcVec travel, LcVec n, float limit, float margin) {
     float speed = lc_vdot(travel, n);
     if (speed >= -1.e-6f) {
@@ -26,20 +26,44 @@ static void plane(Contact *best, LcVec p, LcVec travel, LcVec n, float limit, fl
         *best = (Contact){fmaxf(t, 0), n};
     }
 }
+// Implicit form of the exporter's vault. The excess radius at each corner
+// decays as cos(elevation)^4. A plain ellipsoid leaves gaps above the corners.
+static float vault(LcVec p, float margin) {
+    float x = fabsf(p.x), z = fabsf(p.z);
+    float axis = fmaxf(fmaxf(x, z), (x + z) * .70710678f);
+    float extra = axis > 0 ? hypotf(x, z) / axis - 1 : 0;
+    float h = fmaxf(p.y - 5, 0) / (11 - margin);
+    float q = fmaxf(0, 1 - h * h);
+    float radius = (18 - margin) * (1 + extra * q * q);
+    return (x * x + z * z) / (radius * radius) + h * h - 1;
+}
+static float slope(LcVec p, LcVec offset, float margin) {
+    return vault(lc_vsub(p, offset), margin) - vault(lc_vadd(p, offset), margin);
+}
 static Contact cast(LcVec p, LcVec travel, float radius) {
     Contact best = {.t = 2};
     plane(&best, p, travel, (LcVec){0, 1, 0}, 0, radius);
     for (int i = 0; i < 8; i++) {
         LcXZ inward = lc_forward(i * LC_PI / 4);
         plane(&best, p, travel, lc_xyz(inward, 0), 18, radius);
-        if (fmaxf(p.y, p.y + travel.y) + radius > 4.5f) {
-            static const float slope[] = {2 / 3.5f, 2, 9 / 2.5f},
-                               intercept[] = {18 + 5 * 2 / 3.5f, 33, 52.2f};
-            for (int k = 0; k < 3; k++) {
-                LcVec n = lc_xyz(inward, -slope[k]);
-                float len = lc_vlength(n);
-                plane(&best, p, travel, lc_vmul(n, 1 / len), intercept[k] / len, radius);
+    }
+    // Only refine a sweep that actually exits the roof before hitting a wall.
+    float lo = 0, hi = fminf(best.t, 1);
+    LcVec end = along(p, travel, hi);
+    if (end.y > 5 && vault(end, radius) >= 0 && vault(p, radius) <= .00001f) {
+        for (int i = 0; i < 16; i++) {
+            float mid = (lo + hi) * .5f;
+            if (vault(along(p, travel, mid), radius) > 0) {
+                hi = mid;
+            } else {
+                lo = mid;
             }
+        }
+        LcVec hit = along(p, travel, lo);
+        LcVec n = {slope(hit, (LcVec){.01f, 0, 0}, radius), slope(hit, (LcVec){0, .01f, 0}, radius),
+                   slope(hit, (LcVec){0, 0, .01f}, radius)};
+        if (lc_vdot(travel, n) < 0) {
+            best = (Contact){lo, lc_vunit(n)};
         }
     }
     for (unsigned k = 0; k < STEPS; k++) {

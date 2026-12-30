@@ -28,9 +28,13 @@ static void bindings(const LcPregameContext *ctx, LcBindings *b) {
     lc_bind_movement(b);
     lc_bind(b, "boost", ACTION, LC_KEY_SPACE, 0);
 }
+static LcRect choice_rect(int slot) {
+    return (LcRect){414 + 416 * (slot % 2), 254 + 66 * (slot / 2), 406, 56};
+}
 static int hover(LcPointer p) {
     for (int i = 0; i < 4; ++i) {
-        if (lc_over(p, 435 + 405 * (i % 2), 277 + 69 * (i / 2), 395, 59)) {
+        LcRect b = choice_rect(i);
+        if (lc_over(p, b.x, b.y, b.w, b.h)) {
             return i;
         }
     }
@@ -158,12 +162,20 @@ static int decide(const Date *d, LcRound *r, unsigned i) {
 #include "race.h"
 static void conclude(const Date *d, LcRound *r, int winner) {
     int best = 0;
+    float progress[LC_PLAYERS];
     for (unsigned i = 0; i < r->count; ++i) {
         if (d->seat[i].best > best) {
             best = d->seat[i].best;
         }
     }
     for (unsigned i = 0; i < r->count; ++i) {
+        const Suitor *s = d->seat + i;
+        progress[i] = d->racing ? s->x : s->interest;
+        lc_stat(r, i, 0, "Interest", "%d/100", s->interest);
+        lc_stat(r, i, 1, "Best streak", "%d", s->best);
+        if (d->racing) {
+            lc_stat(r, i, 2, "Swim", "%.0f%%", 100 * lc_clamp(s->x / finish, 0, 1));
+        }
         if (best && d->seat[i].best == best) {
             lc_badge(r, i);
         }
@@ -173,6 +185,7 @@ static void conclude(const Date *d, LcRound *r, int winner) {
                  : d->racing ? "Photo finish"
                              : "Highest interest",
                  95);
+    lc_rank_progress(r, progress, winner);
     lc_win(r, winner);
 }
 static void step(void *state, LcRound *r) {

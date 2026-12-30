@@ -898,7 +898,7 @@ static void measure(fw_game_t *g) {
     a->probeStart = SDL_GetTicksNS();
     if (step == 1 || step == 2) {
         a->screen = BROWSE;
-        a->page = step == 1 ? 0 : (a->total - 1) / 6;
+        a->catalogScroll.offset = a->catalogScroll.target = step == 1 ? 0 : 1e6f;
     } else if (step <= 9) {
         a->screen = CLOSET;
         a->profile.value[OUTFIT] = (step - 3) % 6;
@@ -1135,19 +1135,6 @@ static int fixture_index(const App *a, const char *id) {
 }
 static void inspect_flow(fw_game_t *g) {
     App *a = g->state;
-    // Hold the scripted click while normal preparation keeps advancing.
-    // These checks inspect optional cues too, which can finish after Start is enabled.
-    static unsigned waiting;
-    if (a->screen == HOW && current(a) && !a->audioLoadFailed &&
-        (a->prep.context.resources == LC_LOAD_PENDING || a->prep.loading.state == LC_LOAD_PENDING ||
-         (a->localAudio && a->audioLoadIndex < current(a)->effectCount))) {
-        if (++waiting > 900) {
-            return fail(g, "practice preparation timeout");
-        }
-        --a->clock;
-        return;
-    }
-    waiting = 0;
     LcRound *r = &a->round;
     bool ok = true;
     switch (a->clock) {
@@ -1175,15 +1162,16 @@ static void inspect_flow(fw_game_t *g) {
         break;
     case 8:
         ok = a->screen == HOME && menu_click(g, 640, 215);
-        a->page = fixture_index(a, "dawnstone_keep") / 6;
+        a->catalogScroll.offset = a->catalogScroll.target = fixture_index(a, "dawnstone_keep") / 2 * 155;
         break;
     case 9: {
-        int slot = fixture_index(a, "dawnstone_keep") % 6;
-        ok = a->screen == BROWSE && slot >= 0 && menu_click(g, 122 + slot % 2 * 602, 190 + slot / 2 * 155);
+        int slot = fixture_index(a, "dawnstone_keep");
+        ok = a->screen == BROWSE && slot >= 0 &&
+             menu_click(g, 122 + slot % 2 * 592, 190 + slot / 2 * 155 - a->catalogScroll.offset);
         break;
     }
     case 10:
-        ok = a->screen == HOW && effects_ready(a) && r->count == 4 && menu_click(g, 253, 124);
+        ok = a->screen == HOW && effects_ready(a) && r->count == 4 && menu_click(g, 1140, 58);
         break;
     case 11:
         ok =
@@ -1273,6 +1261,9 @@ static void inspect_flow(fw_game_t *g) {
             }
         } else if (a->script == 9) {
             bool blood = !getenv("LC_NO_BLOOD");
+            if (!a->scene.sand.sequence || !a->scene.bodyTracks.sequence) {
+                return fail(g, "missing footprints or physical drag marks");
+            }
             if (!landing_pools(&a->scene.marks) || blood != !!a->blood ||
                 fw_decals_count(g->level) != (blood ? a->scene.marks.sequence : 0)) {
                 return fail(g, "live stain count");
@@ -1291,6 +1282,11 @@ static void inspect_flow(fw_game_t *g) {
                 !fw_ragdoll_snapshot_valid(&a->fallFrame.limb[0]) ||
                 memcmp(a->fallFrame.limb, a->best.falls[a->frame - 1].limb, sizeof a->fallFrame.limb)) {
                 return fail(g, "missing replay pose or detached limb");
+            }
+            if (!a->scene.bodyTracks.sequence ||
+                memcmp(&a->scene.bodyTracks, &a->best.frames[a->frame - 1].bodyTracks,
+                       sizeof(LcSandTracks))) {
+                return fail(g, "replayed sand contacts");
             }
             // Dawnstone keeps its seven-metre orbit. A sampled frame must
             // follow the prior solved torso, including on an out-of-order seek.
@@ -1555,7 +1551,26 @@ static unsigned review_tick(void) {
     return tick ? (unsigned)lc_clamp(atoi(tick), 1, 36000) : 60;
 }
 // Optional comma-separated tick:held[:dx:dy:wheel] commands for offscreen comparison.
-static void review_input(LcRound *r) {
+static void review_input(fw_game_t *g) {
+    App *a = g->state;
+    LcRound *r = &a->round;
+    // Route physical letter events through the host. Uppercase is down,
+    // lowercase is up. These exercise real game bindings, including releases.
+    for (const char *p = getenv("LC_REVIEW_KEYS"); p && *p;) {
+        unsigned at;
+        char key;
+        if (sscanf(p, "%u:%c", &at, &key) == 2 && at == r->tick) {
+            bool up = key >= 'a' && key <= 'z';
+            if (up || (key >= 'A' && key <= 'Z')) {
+                input(g, &(fw_game_event_t){.type = up ? FW_GAME_KEY_UP : FW_GAME_KEY_DOWN,
+                                            .key = FW_KEY_A + key - (up ? 'a' : 'A')});
+            }
+        }
+        p = strchr(p, ',');
+        if (p) {
+            ++p;
+        }
+    }
     const char *step = getenv("LC_REVIEW_STEPS");
     while (step && *step) {
         unsigned tick = 0, held = 0;
@@ -1578,8 +1593,48 @@ static void review_input(LcRound *r) {
         r->pressed |= ACTION;
     }
 }
+static int review_hover_ticks(void) {
+    const char *ticks = getenv("LC_REVIEW_HOVER");
+    return ticks ? lc_clamp(atoi(ticks), 0, 120) : 0;
+}
+
 static void review_game(fw_game_t *g, const char *id) {
     App *a = g->state;
+    if (getenv("LC_REVIEW_THEME")) {
+        a->profile.theme = lc_clamp(atoi(getenv("LC_REVIEW_THEME")), 0, 7);
+    }
+    if (getenv("LC_REVIEW_CATALOG")) {
+        if (a->clock == 1) {
+            a->screen = BROWSE;
+        }
+        if (a->clock == 2) {
+            studio_key(g, FW_KEY_END);
+        }
+        if (a->clock == 3) {
+            if (a->catalogFocus != a->total - 1 || a->catalogScroll.limit - a->catalogScroll.offset > 8) {
+                return fail(g, "catalog End");
+            }
+            studio_key(g, FW_KEY_HOME);
+            if (a->catalogFocus || a->catalogScroll.offset) {
+                return fail(g, "catalog Home");
+            }
+            a->catalogScroll.offset = a->catalogScroll.target =
+                lc_clamp(atoi(getenv("LC_REVIEW_CATALOG")), 0, a->catalogScroll.limit);
+        }
+        if (a->clock >= 4 && a->clock < 7 && getenv("LC_REVIEW_REFOCUS")) {
+            static const uint8_t empty[192 * 108 * COVER_SLOTS];
+            if (!fw_renderer_update_ui_artwork(g->renderer, 0, 0, 192, 108 * COVER_SLOTS, empty,
+                                               sizeof empty)) {
+                return fail(g, "clear covers");
+            }
+            input(g, &(fw_game_event_t){.type = FW_GAME_FOCUS_LOST});
+            return;
+        }
+        if (a->clock >= 5) {
+            fw_game_exit(g, 0);
+        }
+        return;
+    }
     if (a->clock == 1) {
         int k = 0;
         while (k < a->total && strcmp(a->items[k].id, id)) {
@@ -1590,16 +1645,44 @@ static void review_game(fw_game_t *g, const char *id) {
         }
         Item *item = a->items + k;
         a->bots = lc_clamp(getenv("LC_BOTS") ? atoi(getenv("LC_BOTS")) : 5, item->min - 1, item->max - 1);
+        uint64_t startNs = SDL_GetTicksNS();
         start(g, k);
+        if (getenv("LC_REVIEW_PROFILE")) {
+            printf("activation %.3f workers %d\n", (SDL_GetTicksNS() - startNs) * 1e-6,
+                   fw_game_physics_threaded(g));
+        }
         if (a->screen != HOW) {
             return fail(g, "review activation");
+        }
+        for (const char *p = getenv("LC_REVIEW_OPTIONS"); p && *p;) {
+            unsigned id = 0;
+            int value = 0;
+            if (sscanf(p, "%u:%d", &id, &value) != 2) {
+                return fail(g, "review option");
+            }
+            preparation_action(g, id, value);
+            p = strchr(p, ',');
+            if (p) {
+                p++;
+            }
         }
     } else if (a->screen == HOW) {
         if (getenv("LC_REVIEW_AUDIO") && !effects_ready(a)) {
             return fail(g, "review audio");
         }
         if (getenv("LC_REVIEW_PRACTICE")) {
-            if (a->clock > 5) {
+            if (getenv("LC_REVIEW_STEPS")) {
+                if (a->clock == 2) {
+                    preparation_focus(a, true);
+                }
+                if (a->round.tick >= review_tick()) {
+                    fw_game_exit(g, 0);
+                } else if (a->clock > (int)review_tick() + 90) {
+                    fail(g, "practice tick unavailable");
+                } else {
+                    review_input(g);
+                }
+            } else if (a->clock > 5) {
                 fw_game_exit(g, 0);
             }
             return;
@@ -1615,15 +1698,42 @@ static void review_game(fw_game_t *g, const char *id) {
         if (a->intro) {
             preparation_vote(g);
         }
+        if (getenv("LC_REVIEW_COUNTDOWN")) {
+            a->prep.flow.age =
+                a->prep.flow.countdown_start + 3.3 - lc_clamp(atoi(getenv("LC_REVIEW_COUNTDOWN")), 1, 3);
+            return;
+        }
         a->prep.flow.age = a->prep.flow.go_at - .5f / RATE;
+        if (getenv("LC_REVIEW_HOLD")) {
+            char key = getenv("LC_REVIEW_HOLD")[0];
+            if (key >= 'A' && key <= 'Z') {
+                studio_key(g, FW_KEY_A + key - 'A');
+            }
+        }
+    } else if (getenv("LC_REVIEW_COUNTDOWN") && a->screen == COUNTDOWN) {
+        fw_game_exit(g, 0);
     } else if (getenv("LC_REVIEW_INTRO") && a->screen == COUNTDOWN) {
         fw_game_exit(g, 0);
+    } else if (getenv("LC_REVIEW_PAUSE") && a->screen == PAUSED) {
+        if (a->script++ >= review_hover_ticks()) {
+            fw_game_exit(g, 0);
+        }
     } else if (getenv("LC_REVIEW_RESULT") && a->screen == PLAYBACK) {
         a->screen = RESULT;
     } else if (getenv("LC_REVIEW_RESULT") && a->screen == RESULT) {
-        fw_game_exit(g,0);
+        fw_game_exit(g, 0);
     } else if (a->screen == LIVE) {
         if (a->round.tick >= review_tick()) {
+            if (getenv("LC_REVIEW_PAUSE")) {
+                pause_game(g, true);
+                a->script = 0;
+                if (review_hover_ticks()) {
+                    input(g, &(fw_game_event_t){.type = FW_GAME_POINTER_MOVE,
+                                                .x = a->xoff + 535 * a->scale,
+                                                .y = a->yoff + 300 * a->scale});
+                }
+                return;
+            }
             fw_game_exit(g, 0);
             return;
         }
@@ -1632,11 +1742,11 @@ static void review_game(fw_game_t *g, const char *id) {
         if (getenv("LC_REVIEW_FAST")) {
             unsigned goal = review_tick();
             while (a->round.tick + 1 < goal && a->round.winner == -1) {
-                review_input(&a->round);
+                review_input(g);
                 sample_round(a);
             }
         }
-        review_input(&a->round);
+        review_input(g);
     } else if (a->screen != COUNTDOWN || a->clock > 600) {
         fail(g, "review frame unavailable");
     }
@@ -1793,7 +1903,17 @@ static void inspect(fw_game_t *g) {
                 }
             }
             if (getenv("LC_TUTORIAL_SCROLL")) {
-                a->prep.scroll = a->prep.scrollMax;
+                fw_ui_scroll_t *s = &a->prep.guideScroll;
+                if (s->limit > 0) {
+                    input(g, &(fw_game_event_t){.type = FW_GAME_POINTER_WHEEL,
+                                                .x = a->xoff + 160 * a->scale,
+                                                .y = a->yoff + 280 * a->scale,
+                                                .dy = -1000});
+                    if (s->target != s->limit) {
+                        return fail(g, "tutorial wheel");
+                    }
+                    fw_ui_scroll_reveal(s, s->limit, s->view.h);
+                }
             }
         }
         if (a->clock == 6) {
@@ -2412,11 +2532,16 @@ static void pause_test(fw_game_t *g) {
             fail(g, "countdown resume");
         }
     } else if (a->screen == LIVE) {
+        // Overlapping nominations stay seekable through a pause and must
+        // match the corresponding prefix of the final, immediate capture.
+        if (a->roundTicks == 21 || a->roundTicks == 23) {
+            lc_highlight(&a->round, 0, "prefix", 500 + (int)a->roundTicks);
+        }
         if (a->roundTicks == 25 && duration && !a->script && !fw_game_tap(g, KEY_BACK)) {
             fail(g, "pause injection");
         }
         if (a->roundTicks == 65) {
-            lc_highlight(&a->round, 0, "probe", 100);
+            lc_highlight(&a->round, 0, "probe", 1000);
             lc_win(&a->round, 0);
         }
     } else if (a->screen == PAUSED) {
@@ -2429,6 +2554,13 @@ static void pause_test(fw_game_t *g) {
     } else if (a->screen == PLAYBACK) {
         if (a->best.frame_count != 65 || a->script != duration) {
             return fail(g, "replay length");
+        }
+        for (int k = 0; k < 2; k++) {
+            const Highlight *h = a->earlier + k;
+            if (!h->frames || h->frame_count != 23 - 2 * k || h->copied != h->frame_count ||
+                memcmp(h->frames, a->best.frames, sizeof(LcScene) * h->frame_count)) {
+                return fail(g, "incremental highlight changed across pause or replacement");
+            }
         }
         for (int j = 0; j < 65; j++) {
             if (!a->best.frames[j].boxes && !a->best.frames[j].props) {
@@ -3194,13 +3326,35 @@ void presented(fw_game_t *g, fw_frame_info_t info) {
         printf("present %d %.3f\n", a->clock, (SDL_GetTicksNS() - a->probeStart) * 1e-6);
     }
     if (getenv("LC_REVIEW_GAME")) {
+        if (getenv("LC_REVIEW_PROFILE")) {
+            uint64_t now = SDL_GetTicksNS();
+            const fw_physics_timing_t *p = fw_game_physics_timing(g);
+            if (a->probeStart && a->screen == LIVE) {
+                printf("frame %u %.4f %.4f %.4f %u %u %u %.4f %u %u %u\n", a->round.tick,
+                       (now - a->probeStart) * 1e-6, p->solve_ns * 1e-6, p->cpu_ns * 1e-6, a->scene.props,
+                       a->scene.copies, a->scene.burstCount, a->probeDolls * 1e-6, a->scene.sand.sequence,
+                       a->scene.falling, a->round.seed);
+                a->probeDolls = 0;
+            }
+            a->probeStart = now;
+        }
         bool ready = getenv("LC_REVIEW_INTRO") ? (a->screen == COUNTDOWN && a->intro)
                                                : (a->screen == LIVE && a->round.tick == review_tick());
         if (getenv("LC_REVIEW_PRACTICE")) {
-            ready = a->screen == HOW && a->clock == 5;
+            ready = a->screen == HOW &&
+                    (getenv("LC_REVIEW_STEPS") ? a->round.tick == review_tick() : a->clock == 5);
+        }
+        if (getenv("LC_REVIEW_PAUSE")) {
+            ready = a->screen == PAUSED && a->script == review_hover_ticks();
         }
         if (getenv("LC_REVIEW_RESULT")) {
             ready = a->screen == RESULT;
+        }
+        if (getenv("LC_REVIEW_CATALOG")) {
+            ready = a->screen == BROWSE && a->clock == (getenv("LC_REVIEW_REFOCUS") ? 6 : 4);
+        }
+        if (getenv("LC_REVIEW_COUNTDOWN")) {
+            ready = a->screen == COUNTDOWN && !a->intro;
         }
         if (!ready) {
             return;

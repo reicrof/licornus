@@ -210,6 +210,12 @@ static void rounds(void) {
     }
 }
 int main(void) {
+    int objects = 0;
+    for (unsigned i = 0; i < sizeof grove / sizeof *grove; i++) {
+        assert(grove[i].count > 0);
+        objects += grove[i].count;
+    }
+    assert(objects > 1300 && objects <= 4096);
     setup(8);
     assert(!lc_loop_at(&r, 12, "car", (LcVec){0}, 1, 10, 1, 1));
     assert(!lc_loop_at(&r, 0, "car", (LcVec){0}, 1, 10, 1, NAN));

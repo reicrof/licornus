@@ -11,7 +11,8 @@
   "requires": {
     "licornusApi": 6,
     "features": [
-      "humanoid.hands"
+      "humanoid.hands",
+      "round.stats"
     ],
     "parts": [
       "base",

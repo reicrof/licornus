@@ -212,6 +212,10 @@ static void pilot_tick(Sector *g, LcRound *r, int i, Order c) {
     }
     abilities(g, r, i, c);
     p->aim = c.aim;
+    // The swept volume and the visible emitter share the live ship axis.
+    if (p->beamEnd > g->t) {
+        p->beam = p->aim;
+    }
     if (!i && squared(c.thrust) > 0 && !squared(p->thrust)) {
         lc_sound(r, "thrust");
     }

@@ -1,5 +1,6 @@
 #include <licornus/game.h>
 #include "field.h"
+#include "grove.h"
 #include "weapons.h"
 static void bindings(const LcPregameContext *ctx, LcBindings *b) {
     (void)ctx;
@@ -282,6 +283,7 @@ static void step(void *data, LcRound *r) {
     }
 }
 #include "view.h"
-LC_GAME(.id = "tank_rumble", .state_size = sizeof(Match), .bindings = bindings, .initialize = initialize,
-        .step = step, .draw = draw, .practice = {.mode = LC_GAME_PRACTICE}, .badge = "Armor ace",
+LC_GAME(.id = "tank_rumble", .scenery = grove, .sceneryCount = sizeof grove / sizeof *grove,
+        .state_size = sizeof(Match), .bindings = bindings, .initialize = initialize, .step = step,
+        .draw = draw, .practice = {.mode = LC_GAME_PRACTICE}, .badge = "Armor ace",
         .description = "Destroy three rivals without losing a tank.")

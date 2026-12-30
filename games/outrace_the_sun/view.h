@@ -40,9 +40,10 @@ static void car(const Race *g, const LcRound *r, LcScene *s, int i) {
     if (fabsf(p->p.z - g->car[0].p.z) < 135) {
         for (int k = -1; k <= 1; k += 2) {
             for (int j = -1; j <= 1; j += 2) {
-                LcVec offset = tilted((LcVec){.735f * k, .391f, 1.346f * j}, pitch, roll);
-                LcVec hub = lc_vadd(pivot, local(offset, -yaw));
-                if (part(s, k < 0 ? "left_wheel" : "right_wheel", hub, yaw, 1, 0xffffff)) {
+                LcVec offset = tilted((LcVec){.785f * k, .391f, 1.346f * j}, pitch, roll);
+                LcVec hub = lc_vadd(pivot, local(offset, yaw));
+                if (part(s, k < 0 ? "left_wheel" : "right_wheel", hub, yaw - (j < 0 ? 1.5f * p->yaw : 0), 1,
+                         0xffffff)) {
                     lc_prop_angles(s, pitch - p->spin, roll, false);
                 }
             }
@@ -52,21 +53,37 @@ static void car(const Race *g, const LcRound *r, LcScene *s, int i) {
         part(s, "aura", roof(p->p, .75f), yaw + t * .026f, 2.55f,
              p->end[FIELD] > t ? tint[FIELD] : tint[GHOST]);
     }
-    if (t < p->flare) {
-        float f = 1 - (p->flare - t) / 18.f;
-        for (int k = 0; k < 9; k++) {
-            LcVec n = lc_xyz(lc_forward(2 * k * LC_PI / 9), .6f + (k % 3) * .3f);
-            bar(s, lc_vadd(pivot, lc_vmul(n, 1 + f * 2.4f)), lc_vadd(pivot, lc_vmul(n, 1.6f + f * 2.6f)),
-                .06f, p->color);
-        }
+    if (fabsf(p->p.z - g->car->p.z) > 50) {
+        return;
     }
-    if (!i && (p->slow > t || p->fast > t || p->ice > t || p->end[JUMP] > t)) {
-        for (int k = -1; k <= 1; k += 2) {
-            bar(s, road(p->p.x + k * .72f, p->p.y + .35f, p->p.z - 2),
-                road(p->p.x + k * .72f, .12f, p->p.z - 8), .105f,
-                p->ice > t    ? CYAN
-                : p->slow > t ? PINK
-                              : GOLD);
+    if (t < p->flare && (p->flare - t) % 4 == 2) {
+        lc_emit(s, small(roof(p->p, .72f)), p->color, t * 13 + i,
+                (LcParticles){.life = .31f,
+                              .velocity = {0, .56f, 0},
+                              .radius = .038f,
+                              .endRadius = .003f,
+                              .spread = 2,
+                              .gravity = 1.6f,
+                              .opacity = .92f,
+                              .count = 17});
+    }
+    bool trail = p->slow > t || p->fast > t || p->ice > t || p->end[JUMP] > t;
+    unsigned glow = p->ice > t ? CYAN : p->slow > t ? PINK : GOLD;
+    for (int k = -1; k <= 1; k += 2) {
+        LcVec pipe = lc_vadd(pivot, local(tilted((LcVec){k * .69f, .53f, 2.28f}, pitch, roll), yaw));
+        LcVec end = lc_vadd(pipe, local(tilted((LcVec){k * .08f, 0, .08f}, pitch, roll), yaw));
+        bar(s, pipe, end, .115f, trail ? glow : 0xff2654);
+        lc_emission(s, trail ? 9 : 4);
+        if (trail) {
+            LcVec plume = local(tilted((LcVec){0, .15f, 2.8f}, pitch, roll), yaw);
+            lc_emit(s, small(end), glow, t * 43 + i * 3 + k,
+                    (LcParticles){.velocity = plume,
+                                  .life = .14f,
+                                  .radius = .046f,
+                                  .endRadius = .001f,
+                                  .spread = .31f,
+                                  .opacity = .84f,
+                                  .count = 4});
         }
     }
 }
@@ -127,6 +144,23 @@ static void course(const Race *g, LcScene *s) {
     part(s, "peaks", (LcVec){0}, 0, 1, 0xffffff);
     part(s, "highway", (LcVec){0}, 0, 1, 0xffffff);
     part(s, "floor", (LcVec){0, 0, floorf(g->eye.z / 12) * 12}, 0, 1, 0xffffff);
+    // Draw only the visible road cells. Fade well before the row spacing
+    // reaches a pixel and raise them enough to avoid coplanar depth flicker.
+    for (int j = -1; j < 12; j++) {
+        float d = floorf(z / 12) * 12 + j * 12;
+        float alpha = lc_smooth((134 - (d - z)) / 85);
+        if (alpha <= 0) {
+            continue;
+        }
+        unsigned ink = 0x301d46 + (unsigned)(44 * alpha) * 256 + (unsigned)(40 * alpha);
+        float span = width(d);
+        bar(s, road(-span, .044f, d), road(span, .044f, d), .085f, ink);
+        for (int k = -1; k <= 1; k++) {
+            if (fabsf(k * 12.f) < span) {
+                bar(s, road(k * 12, .044f, d), road(k * 12, .044f, d + 12), .052f, ink);
+            }
+        }
+    }
     if (z > FINISH - 1050) {
         for (int side = -1; side <= 1; side += 2) {
             bar(s, road(8.8f * side, 0, FINISH), road(8.8f * side, 8, FINISH), .25f, PINK);
@@ -260,6 +294,7 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     const Race *g = data;
     s->boardView = s->blackStage = s->minimalHud = true;
     s->boardLight = 1.31f;
+    lc_bloom(s, .23f, 1.32f);
 
     lc_heading(s, "Outrace the Sun");
     lc_look_at(s, small(g->eye), small(g->look), g->fov);

@@ -1,5 +1,3 @@
-#include "guard.inc"
-
 static void draw_guard(const Race *c, LcScene *s, float time, float t) {
     const LcPartKey(*motion)[GUARD_KEYS] = c->clockwise ? guardRight : guardLeft;
     float phase = 0, yaw = 0, y = .04f;
@@ -60,6 +58,11 @@ static void showcase(Race *demo, float now) {
     if (now >= -2.55f) {
         demo->signal = GREEN;
     }
+    // Intro draws can seek directly to any time, so reconstruct the whole skid.
+    if (now >= demo->launch + touchdown) {
+        float landed = fminf(now, demo->launch + flight);
+        bomb_contact(demo, 0, landed, flight, now >= -1.04f);
+    }
     if (now >= -1.04f) {
         demo->fuse = 0;
         demo->explosion = -1.04f;
@@ -67,6 +70,12 @@ static void showcase(Race *demo, float now) {
 }
 
 static void scenery(const Race *c, const LcRound *r, LcScene *s, float time) {
+    // Stay below the 3 cm start line and the 5 cm finish tiles.
+    s->sand = c->sand;
+    s->sand.tick = r->tick;
+    s->sandTracks = c->tracks;
+    s->sandCover = (LcSandCover){
+        .width = 61.4f, .length = 127, .thickness = .021f, .loose = 0xe8d7af, .packed = 0xc3a271};
     if (lc_prop(s, "courtyard", 0, 0, 0, 0, 1, 0xffffff)) {
         lc_ground_marks(s, r->tick, NULL);
     }
@@ -114,28 +123,37 @@ static void scenery(const Race *c, const LcRound *r, LcScene *s, float time) {
         }
     }
     draw_items(c, r, s);
-    // Only nearby small rocks need individual geometry in a recorded frame.
-    // Reserve the remaining prop slots for bomb and laser effects.
+    // Keep every trip hazard visible even when the courtyard is full of items.
+    // Quantize the existing sizes so all 120 stones use just seven prop slots.
+    LcPropGroup rocks[7] = {0};
     for (int k = 0; k < ROCKS; k++) {
         Point q = c->rock[k];
-        if (s->props < 120 && fabsf(q.d - c->runner[0].body.distance) < 42 &&
-            fabsf(q.x - c->runner[0].body.x) < 23) {
-            lc_prop(s, "stone", q.x, .03f, -q.d, k * 1.32f, .28f + .09f * cosf(k * 2), 0xffffff);
-        }
+        int size = 3 + (int)roundf(3 * cosf(k * 2));
+        LcVec at = {q.x, .03f + s->sandCover.thickness, -q.d};
+        lc_repeat(s, rocks + size, "stone", at, k * 1.32f, 0, .19f + .03f * size, 0xebe9e5);
     }
     if (c->thrown || c->fuse) {
-        float t = lc_clamp((time - c->launch) / 1.53f, 0, 1);
+        float elapsed = time - c->launch;
+        float t = lc_clamp(elapsed / touchdown, 0, 1);
+        LcXZ landing = bomb_position(c, elapsed);
         float f = lc_clamp(1 + (time - c->launch) / (1.16f * .37023926f), 0, 1) * (GUARD_KEYS - 1);
         unsigned i = (unsigned)f;
         const LcVec *a = guardPalm + i, *b = i + 1 < GUARD_KEYS ? a + 1 : a;
-        float x = c->bomb.x * t + (a->x + (b->x - a->x) * (f - i)) * (1 - t);
-        float z = (a->z + (b->z - a->z) * (f - i) - guardDistance) * (1 - t) - c->bomb.d * t;
-        float y = .35f * t + (a->y + (b->y - a->y) * (f - i)) * (1 - t) + 16 * t * (1 - t);
-        lc_prop(s, "bomb", x, y, z, t * 17, .35f, 0xffffff);
+        float x = landing.x * t + (a->x + (b->x - a->x) * (f - i)) * (1 - t);
+        float z = (a->z + (b->z - a->z) * (f - i) - guardDistance) * (1 - t) + landing.z * t;
+        float y = (.35f + s->sandCover.thickness) * t + (a->y + (b->y - a->y) * (f - i)) * (1 - t) +
+                  16 * t * (1 - t);
+        lc_prop(s, "bomb", x, y, z, lc_clamp(elapsed / flight, 0, 1) * 17, .35f, 0xffffff);
         if (c->fuse) {
-            float remaining = c->fuse - time;
-            lc_ring(s, x, .038f, z, 8, .15f, sinf(remaining * 16) > 0 ? 0xffb237 : 0xff3623, 64);
-            lc_ring(s, x, .042f, z, 8 * lc_clamp(remaining / 3, 0, 1), .085f, 0xffd953, 48);
+            float left = c->fuse - time;
+            // Pulse on the same half and quarter seconds as the fuse beeps.
+            float pulse = .5f + .5f * cosf(left * (left > 1 ? 4 : 8) * LC_PI);
+            lc_ground_warning(s, (LcVec){c->bomb.x, 0, -c->bomb.d}, blastRadius, left / fuseSeconds,
+                              lc_mix(0xff1407, 0xff6110, pulse));
+            lc_point_light(s, (LcPointLight){.at = {x, .7f, z},
+                                             .color = {1, .065f, .01f},
+                                             .intensity = .8f + 2.4f * pulse,
+                                             .radius = 2.6f});
             if (!((int)roundf(fabsf(time) / r->dt) % 6)) {
                 lc_burst(s, LC_SPARK, x, .94f, z, 0xffa21b, r->tick);
             }
@@ -143,7 +161,6 @@ static void scenery(const Race *c, const LcRound *r, LcScene *s, float time) {
     }
     if (c->explosion && time - c->explosion < .65f) {
         float t = time - c->explosion;
-        lc_ring(s, c->bomb.x, .09f, -c->bomb.d, 8 * sqrtf(t / .65f), .24f, 0xff892a, 72);
         if (t < r->dt * 1.5f) {
             lc_burst(s, LC_BLAST, c->bomb.x, .85f, -c->bomb.d, 0xff952b, r->tick);
         }
@@ -172,8 +189,62 @@ static void scenery(const Race *c, const LcRound *r, LcScene *s, float time) {
 
 // Matched to the textured eyes of the exported neutral pose.
 static const float eyeX = .531f, eyeY = 3.615f, eyeZ = -(FINISH + 3.5f) + 2.045f;
-static void laser(LcScene *s, float x, float z, float y, float start) {
-    lc_segment(s, (LcVec){start, eyeY, eyeZ}, (LcVec){x, y, z}, .095f, 0xff0802);
+static void red_light(LcScene *s, LcVec at, float intensity, float radius) {
+    lc_point_light(
+        s, (LcPointLight){.at = at, .color = {1, .018f, .035f}, .intensity = intensity, .radius = radius});
+}
+
+// Share the eye light across simultaneous hits. Reserve lights for impacts
+// before spending any remaining slots on the path nearest the camera.
+static void lasers(const Race *c, const LcRound *r, LcScene *s, float time) {
+    const LcVec source = {0, eyeY, eyeZ};
+    LcVec nearest = {0};
+    float distance = INFINITY, power = 0, peak = 0;
+    bool opening = time < 0;
+    if (opening && (time < -9.65f || time >= -8.6f)) {
+        return;
+    }
+    for (unsigned i = 0; i < (opening ? 1u : r->count); ++i) {
+        const Runner *p = c->runner + i;
+        if (!opening && (!p->laser || p->hitUntil <= time)) {
+            continue;
+        }
+        LcVec hit = opening ? (LcVec){-2, 1.48f, -102} : p->hit;
+        float left = opening ? -8.6f - time : p->hitUntil - time;
+        float strength = lc_smooth(lc_clamp(left / .13f, 0, 1));
+        if (strength < .01f) {
+            continue;
+        }
+        for (int sign = -1; sign <= 1; sign += 2) {
+            LcVec eye = {sign * eyeX, eyeY, eyeZ};
+            if (lc_segment(s, eye, hit, .085f * sqrtf(strength), 0xff121b)) {
+                lc_emission(s, 15 * strength);
+            }
+        }
+        float d = lc_vlength(lc_vsub(s->eye, hit));
+        if (d < distance) {
+            nearest = hit;
+            distance = d;
+            power = strength;
+        }
+        if (s->lights + 1 < sizeof s->light / sizeof *s->light) {
+            red_light(s, lc_vadd(hit, lc_vmul(lc_vunit(lc_vsub(source, hit)), .52f)), 30 * strength, 6);
+        }
+        peak = fmaxf(peak, strength);
+    }
+    if (!peak) {
+        return;
+    }
+    lc_bloom(s, .46f, 1.2f);
+    red_light(s, lc_vadd(source, (LcVec){0, 0, .65f}), 18 * peak, 5);
+    unsigned samples = (unsigned)ceilf(lc_vlength(lc_vsub(nearest, source)) / 9.f);
+    unsigned available = sizeof s->light / sizeof *s->light - s->lights;
+    if (samples > available) {
+        samples = available;
+    }
+    for (unsigned j = 1; j <= samples; ++j) {
+        red_light(s, lc_vlerp(source, nearest, (float)j / (samples + 1)), 16 * power, 12);
+    }
 }
 
 static void course_camera(const Race *c, const LcRound *r, LcScene *s) {
@@ -234,6 +305,7 @@ static void courtyard_draw(const void *data, const LcRound *r, LcScene *s, float
                   (-.04f - reveal * .18f - orbit * .12f) * track + s->pitch * pull, .87f + .1772f * pull);
     }
     s->nameplates = time >= 0;
+    s->nameplateFadeDistance = FINISH / 2;
     float t = lc_clamp((time - c->since) / fmaxf(.01f, c->until - c->since), 0, 1);
     bool watch = c->signal == RED;
     draw_guard(c, s, time, t);
@@ -253,11 +325,7 @@ static void courtyard_draw(const void *data, const LcRound *r, LcScene *s, float
             }
         }
     }
-    if (time < -8.6f && time >= -9.65f) {
-        for (int sign = -1; sign <= 1; sign += 2) {
-            laser(s, -2, -102, 1.48f, sign * eyeX);
-        }
-    }
+    lasers(c, r, s, time);
     for (unsigned i = 0; i < r->count; i++) {
         const Runner *p = c->runner + i;
         LcPose pose = {0};
@@ -277,10 +345,6 @@ static void courtyard_draw(const void *data, const LcRound *r, LcScene *s, float
         }
         lc_character_pose(&p->body, i, r, s, &pose);
         if (p->hitUntil > 0 && p->hitUntil > time) {
-            if (p->laser) {
-                laser(s, p->hit.x, p->hit.z, p->hit.y, -eyeX);
-                laser(s, p->hit.x, p->hit.z, p->hit.y, eyeX);
-            }
             if (lc_event_now(r, p->hitTick)) {
                 lc_burst(s, LC_SPARK, p->hit.x, p->hit.y, p->hit.z, 0xd91927, r->tick + i);
             }
@@ -303,7 +367,7 @@ static void courtyard_draw(const void *data, const LcRound *r, LcScene *s, float
     }
     const char *cue[] = {"Run", "Guard turning", "Hold still", "Freeze", "Stand by", "Turning away"};
     const char *status = cue[c->signal];
-    if (c->fuse && hypotf(local->body.x - c->bomb.x, local->body.distance - c->bomb.d) < 8) {
+    if (c->fuse && hypotf(local->body.x - c->bomb.x, local->body.distance - c->bomb.d) < blastRadius) {
         status = "Leave the blast zone";
     }
     if (c->waves && c->signal == GREEN && time > c->impact - .75f) {

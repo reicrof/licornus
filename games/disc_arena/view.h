@@ -1,27 +1,27 @@
 #pragma once
 static void court(LcScene *s, float bass) {
-    s->night = true;
-    s->minimalHud = true;
-    float gain = .68f + bass * .89f;
-    lc_prop(s, "floor", 0, 0, 0, 0, 1, 0x414250);
-    lc_prop(s, "core", 0, 0, 0, 0, 1, 0x242530);
-    lc_prop(s, "dome", 0, 0, 0, 0, 1, 0x131722);
-    lc_prop(s, "seams", 0, 0, 0, 0, 1, lc_ion_glow(0x8221cd, gain));
-    lc_prop(s, "ribs", 0, 0, 0, 0, 1, lc_ion_glow(0x592ed9, gain));
+    lc_ion_stage(s, bass);
+    float gain = 4 + bass * 4;
+    lc_prop(s, "floor", 0, 0, 0, 0, 1, 0x201d36);
+    lc_prop(s, "core", 0, 0, 0, 0, 1, 0x111225);
+    lc_prop(s, "dome", 0, 0, 0, 0, 1, 0x171025);
+    lc_ion_trim(s, "seams", (LcVec){0}, 0, 1, 0x9528f9, gain);
+    lc_ion_trim(s, "ribs", (LcVec){0}, 0, 1, 0x9037ff, gain * .72f);
     for (int i = 0; i < 8; i++) {
         float angle = i * LC_PI / 4;
         LcXZ v = lc_mul(lc_forward(angle), 18.25f);
         lc_prop(s, "perimeter", v.x, 2.5f, v.z, angle, 1, 0x212532);
     }
-    static const unsigned colors[] = {0x1fa1be, 0xb6a41f, 0xbc258e, 0x40bc2d};
+    static const unsigned colors[] = {0x03cdec, 0xffbe1c, 0xf72a91, 0x4de43a};
     for (int i = 0; i < 24; i++) {
         char name[16];
         snprintf(name, sizeof name, "step%d", 1 + i % 6);
         LcVec v = block_center(blocks[i]);
-        lc_prop(s, name, v.x, v.y, v.z, 0, 1, colors[i / 6]);
+        lc_prop(s, name, v.x, v.y, v.z, 0, 1, lc_ion_glow(colors[i / 6], .35f));
         if (!(i % 6)) {
             snprintf(name, sizeof name, "edge%d", i / 6);
-            lc_prop(s, name, 0, 0, 0, 0, 1, lc_ion_glow(colors[i / 6], gain + .47f));
+            lc_ion_trim(s, name, (LcVec){0}, 0, 1, colors[i / 6], gain * 1.75f);
+            lc_ion_light(s, lc_vadd(v, (LcVec){0, 3.2f, 0}), colors[i / 6], 55 + 60 * bass, 11);
         }
     }
 }
@@ -30,7 +30,8 @@ static void show_player(const Runner *b, const LcRound *r, LcScene *s, unsigned 
         return;
     }
     float time = r->time, speed = lc_length(b->speed);
-    const char *clip = speed > 6 ? "run" : speed > .1f ? "walk" : "idle";
+    const char *stride = speed > 6 ? "run" : speed > .1f ? "walk" : "idle";
+    const char *clip = stride;
     if (b->roll) {
         clip = b->rollSign < 0 ? "cartwheel_l" : "cartwheel_r";
         time = .6f - b->roll / 60.f;
@@ -43,23 +44,35 @@ static void show_player(const Runner *b, const LcRound *r, LcScene *s, unsigned 
     } else if (b->guard) {
         clip = "guard";
         time = 0;
-    } else if (b->charging && speed < 1) {
+    } else if (b->charging) {
         clip = "windup";
         time = fminf(.99f, b->charge * 3);
     }
     float yaw = LC_PI - b->yaw;
-    lc_actor(s, i, b->p.x, b->p.y, b->p.z, yaw, clip, time);
+    bool action = !b->roll && !b->flip && (b->guard || b->charging || b->thrown);
+    lc_actor(s, i, b->p.x, b->p.y, b->p.z, yaw, action ? stride : clip, action ? r->time : time);
+    if (action) {
+        float weight = b->thrown ? lc_smooth(lc_clamp(b->thrown / 6.f, 0, 1)) : 1;
+        lc_upper_body(s, i, clip, time, weight);
+    }
     s->actor[i].scale=1.1f;
     const Disc *d = &b->disc;
     if (b->protect) {
-        lc_prop(s, "shell", b->p.x, b->p.y + .9f, b->p.z, 2 * r->time, 1.25f, 0x9fdfff);
+        lc_ion_trim(s, "shell", middle(b), r->time, 1.25f, 0x79baff, 3);
     }
     if (b->shield) {
         float m = morph(b);
         LcVec p = shield_center(b);
         if (lc_prop(s, m > .25f ? "shell" : "lattice", p.x, p.y, p.z, yaw,
                     (.65f + .45f * m) * b->shield / 12, b->flash ? 0xffffff : r->color[i])) {
+            lc_prop_gain(s, b->flash ? 14 : 4);
             s->propTilt[s->props - 1] = -b->pitch;
+            float size = (.65f + .45f * m) * b->shield / 12;
+            if (lc_prop(s, "rim", p.x, p.y, p.z, yaw, size, b->flash ? 0xffffff : r->color[i])) {
+                lc_prop_gain(s, 11);
+                s->propTilt[s->props - 1] = -b->pitch;
+            }
+            lc_ion_light(s, p, r->color[i], b->flash ? 10 : 2, 3);
         }
     }
     if (d->stage == HELD) {
@@ -76,6 +89,7 @@ static void show_player(const Runner *b, const LcRound *r, LcScene *s, unsigned 
                 if (lc_vlength(lc_vsub(tip, at)) > .001f) {
                     lc_segment(s, tip, at, .061f * (TRAIL - k) / TRAIL,
                                lc_ion_glow(r->color[d->ink], 1.4f - .07f * k));
+                    lc_emission(s, 4.6f);
                 }
                 tip = at;
             }
@@ -112,16 +126,19 @@ static void hud(const Arena *a, const LcRound *r, LcScene *s) {
     const Runner *p = a->runner + a->watch;
     const Disc *d = &p->disc;
     unsigned color = r->color[a->watch];
-    lc_panel(c, 28, 24, 267, 142, 8, 0x0c1020, 228);
-    lc_panel(c, 28, 24, 5, 142, 2, color, 255);
-    lc_text(c, 47, 40, 138, 20, 0xffffff, "%.1f pts", p->halves * .5f);
-    lc_text(c, 188, 40, 94, 18, 0xbad0ee, "%d kills", p->kills);
-    gauge(c, 75, "Shield", p->battery, 0x53d7fd);
-    gauge(c, 102, "Charge", p->charge, color);
+    lc_panel(c, 26, 23, 254, 73, 12, 0x0b0b1c, 220);
+    lc_text(c, 43, 35, 116, 13, 0x9eb0cf, "SCORE");
+    lc_text(c, 43, 51, 116, 27, 0xfffffe, "%.1f", p->halves * .5f);
+    lc_panel(c, 151, 39, 1, 41, 0, 0x69738a, 102);
+    lc_text(c, 176, 35, 96, 13, 0x9eb0cf, "KILLS");
+    lc_text(c, 176, 51, 96, 27, 0xffffff, "%d", p->kills);
+    lc_panel(c, 26, 575, 268, 117, 12, 0x0b0b1c, 221);
+    gauge(c, 626, "Shield", p->battery, 0x70efff);
+    gauge(c, 654, "Charge", p->charge, color);
     if (d->stage == SPENT) {
-        lc_text(c, 47, 130, 224, 16, 0xffac7b, "Disc returns in %.1f s", d->delay / 60.f);
+        lc_text(c, 47, 592, 224, 16, 0xffac7b, "Disc returns in %.1f s", d->delay / 60.f);
     } else {
-        lc_text(c, 47, 130, 220, 16, d->blocked ? 0xff866f : color, "%s",
+        lc_text(c, 47, 592, 220, 16, d->blocked ? 0xff866f : color, "%s",
                 d->blocked         ? "Recall blocked"
                 : d->pulling       ? "Returning"
                 : d->stage == REST ? "Grounded"
@@ -131,7 +148,8 @@ static void hud(const Arena *a, const LcRound *r, LcScene *s) {
                                    : "Disc ready");
     }
     lc_panel(c, 588, 22, 104, 42, 7, 0x0c1020, 214);
-    lc_text(c, 616, 30, 76, 23, 0xffffff, "%.0f s", ceilf(fmaxf(0, 90 - r->time)));
+    int left = (int)ceilf(fmaxf(0, 90 - r->time));
+    lc_center(c, 588, 29, 104, 24, left <= 10 ? 0xff8466 : 0xffffff, "%d:%02d", left / 60, left % 60);
     if (a->runner->dead) {
         lc_panel(c, 500, 600, 280, 66, 8, 0x0c1020, 229);
         lc_text(c, 520, 611, 248, 18, 0xffbf64, "Return in %.1f seconds", a->runner->dead / 60.f);
@@ -186,8 +204,23 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         }
         if (f.blast && r->tick - f.tick < 24) {
             float t = (r->tick - f.tick) / 24.f;
-            lc_prop(s, "shell", f.p.x, f.p.y, f.p.z, 2 * t, .12f + 2.9f * lc_smooth(t),
-                    lc_ion_glow(f.color, 1.4f - t));
+            float radius = .12f + 2.9f * (1 - (1 - t) * (1 - t));
+            lc_ion_light(s, f.p, f.color, 65 * (1 - t) * (1 - t), 7);
+            if (lc_event_now(r, f.tick)) {
+                lc_emit(s, f.p, f.color, f.tick + i,
+                        (LcParticles){.velocity = {0, 1, 0},
+                                      .life = .56f,
+                                      .radius = .084f,
+                                      .endRadius = .006f,
+                                      .spread = 7,
+                                      .gravity = 5,
+                                      .opacity = .93f,
+                                      .count = 84});
+            }
+            if (lc_prop(s, "rim", f.p.x, f.p.y, f.p.z, 0, radius, f.color)) {
+                s->propTilt[s->props - 1] = LC_PI * .5f;
+                lc_prop_gain(s, 12 * (1 - t));
+            }
         }
     }
     camera(a, s, 0);

@@ -85,8 +85,15 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
             return false;
         }
     } else if (ref.kind == EFFECT_SHEET) {
-        i->blood = file_ok(path) && (a->headless || a->blood);
-        if (!i->blood && required) {
+        bool blood = !strcmp(ref.name, "blood");
+        bool available = a->headless ? valid_effect_sheet(path, name)
+                                     : file_ok(path) && (blood ? a->blood : a->warningAtlas);
+        if (blood) {
+            i->blood = available;
+        } else {
+            i->warning = available;
+        }
+        if (!available && required) {
             report(a, i, "Unavailable %s at %.128s", id, path);
             return false;
         }
@@ -301,7 +308,7 @@ void scan(fw_game_t *g) {
     App *a = g->state;
     // The order of installed games can change on rescan. Keep exclusions by ID.
     char excluded[CAP][sizeof a->items[0].id];
-    int count = 0, page = a->page;
+    int count = 0;
     for (int i = 0; i < a->total; i++) {
         if (!a->items[i].pool && !a->items[i].error[0]) {
             memcpy(excluded[count++], a->items[i].id, sizeof excluded[0]);
@@ -315,13 +322,13 @@ void scan(fw_game_t *g) {
     }
     face_shutdown();
     a->sheetCount = 0;
-    a->artPage = -1;
+    memset(a->covers, 0, sizeof a->covers);
     a->notice_count = 0;
     for (const Built *b = built; b->key; b++) {
         add(a, b->key, b->entry, b->studio);
     }
     SDL_EnumerateDirectory("installed", discover, a);
-    a->page = page <= (a->total - 1) / 6 ? page : (a->total - 1) / 6;
+    a->catalogFocus = lc_clamp(a->catalogFocus, 0, a->total ? a->total - 1 : 0);
     for (int i = 0; i < a->total; i++) {
         for (int j = 0; j < count; j++) {
             if (!strcmp(a->items[i].id, excluded[j])) {
@@ -359,8 +366,9 @@ bool activate(App *a, int n) {
         static const LcHost host = {LC_API,          sizeof(LcHost),  available,
                                     sizeof(LcScene), sizeof(LcRound), &lc_runtime_v1};
         const LcGame *g = i->entry(&host);
-        if (!g || g->api != LC_API || g->size != sizeof *g || !g->id || strcmp(g->id, i->id) || !g->draw ||
-            !g->step || g->state_size > 32u * 1024 * 1024 || !g->badge || !g->description) {
+        if (!g || g->api != LC_API || (g->size != offsetof(LcGame, scenery) && g->size != sizeof *g) ||
+            !g->id || strcmp(g->id, i->id) || !g->draw || !g->step || g->state_size > 32u * 1024 * 1024 ||
+            !g->badge || !g->description) {
             report(a, i, "Incompatible game interface");
             return false;
         }

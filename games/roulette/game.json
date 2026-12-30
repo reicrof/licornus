@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "roulette",
   "version": "1.0.0",
-  "title": "Roulette",
+  "title": "рулетка",
   "instructions": "Be the last survivor. At five minutes, survivors bank their pots and the highest score among them wins.",
   "controls": "Choose a card, then drag cards into the center. Space pulls. P banks and passes after a safe click. A timeout pulls automatically.",
   "min": 2,
@@ -14,7 +14,8 @@
       "humanoid.hands",
       "scene.sun",
       "round.stats",
-      "canvas.center"
+      "canvas.center",
+      "canvas.tile"
     ],
     "assets": [
       "props.cabin",
@@ -35,6 +36,13 @@
       "images.ammo",
       "images.back",
       "images.trigger",
+      "images.cyl6",
+      "images.slotempty",
+      "images.slotlive",
+      "images.slotbrass",
+      "images.spin6",
+      "images.spin8",
+      "images.spin10",
       "images.cyl8",
       "images.cyl10",
       "images.used",

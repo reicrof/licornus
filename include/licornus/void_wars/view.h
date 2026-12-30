@@ -246,5 +246,6 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
             neon(v, advance(q, d, .32f), advance(q, d, .56f), .055f, ICE, 245, 0);
         }
     }
+    lc_neon_plot(s, .52f);
     status(v, g, r, &s->canvas);
 }

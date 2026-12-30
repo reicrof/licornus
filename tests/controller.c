@@ -152,11 +152,19 @@ static void recoveries(void) {
     p.missing = 1u << LC_LEFT_LEG;
     s = (LcScene){0};
     lc_character_draw(&p, 0, &r, &s);
-    assert(s.recovering == 1 && s.actorPitch[0] == 1.35f && s.actor[0].at.y == .20f);
+    assert(s.recovering == 1 && !s.actorPitch[0] && !s.actor[0].at.y);
+    assert(!strcmp(s.actor[0].clip, "crawl") && !s.actor[0].time);
+    p.missing = 1u << LC_RIGHT_LEG;
+    assert(!lc_character_can(&p, LC_JUMP) && !lc_character_can(&p, LC_TACKLE));
+    assert(lc_body_point(&p, LC_HEAD).y < .7f);
     r.time = p.rise;
     s = (LcScene){0};
     lc_character_draw(&p, 0, &r, &s);
-    assert(!s.recovering && !s.falling);
+    assert(!s.recovering && !s.falling && !strcmp(s.actor[0].clip, "crawl"));
+    p.moving = true;
+    r.time += .25f;
+    lc_character_pose(&p, 0, &r, &s, &(LcPose){.clip = "shove"});
+    assert(!strcmp(s.actor[0].clip, "crawl") && fabsf(s.actor[0].time - .25f) < .001f);
     assert(lc_character_trip(&p, r.time) && !p.rise);
     s = (LcScene){0};
     lc_character_draw(&p, 0, &r, &s);
@@ -350,6 +358,14 @@ static void touches(unsigned i) {
     }
 }
 int main(void) {
+    LcRound results = {.count = 4};
+    const float progress[LC_PLAYERS] = {9, 7, 9, 7};
+    lc_rank_progress(&results, progress, -1);
+    assert(results.place[0] == 1 && results.place[2] == 1 && results.place[1] == 3 &&
+           results.place[3] == 3);
+    lc_rank_progress(&results, progress, 2);
+    assert(results.place[2] == 1 && results.place[0] == 2 && results.place[1] == 3 &&
+           results.place[3] == 3);
     LcVec travel = {0, 0, -4}, start = {0, 0, 3}, normal = {0};
     assert(lc_cast_sphere(start, travel, 1) == .5f);
     assert(lc_cast_sphere(start, lc_vmul(travel, -1), 1) > 1);

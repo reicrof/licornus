@@ -1,6 +1,16 @@
 #include <assert.h>
 #include "game.c"
 int main(void) {
+    Ball rolling = {0};
+    respawn(&rolling, &(Course){0});
+    float quarter = ball_radius * LC_PI * .5f;
+    roll(&rolling, (LcXZ){0, -quarter});
+    assert(rolling.up.z < -.999f);
+    roll(&rolling, (LcXZ){0, -quarter});
+    assert(rolling.up.y < -.999f);
+    roll(&rolling, (LcXZ){0, 2 * quarter});
+    roll(&rolling, (LcXZ){quarter, 0});
+    assert(rolling.up.x > .999f);
     unsigned finishes = 0;
     for (unsigned n = 2; n <= 12; ++n) {
         Race game = {0};
@@ -26,7 +36,8 @@ int main(void) {
         }
         LcScene scene = {0};
         draw(&game, &r, &scene);
-        assert(scene.radialCopies == (unsigned)m->sectors && scene.props == n + 1 &&
+        assert(scene.plotSectors == (unsigned)m->sectors && scene.plot.count == c->count &&
+               scene.plot.count * scene.plotSectors <= LC_RADIAL_LIMIT && scene.props == n + 1 &&
                scene.boxes < LC_BOXES);
         for (; r.tick < 3610 && r.winner == -1; ++r.tick) {
             r.time = r.tick * r.dt;

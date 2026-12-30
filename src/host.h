@@ -14,15 +14,15 @@
 #include "decals.h"
 #include <stdlib.h>
 #include <fieldwork/reload.h>
-#if FW_GAME_PLUGIN_ABI < 79
-#error "Build the integrated Fieldwork SDK with sparse rotation tracks, names and overlays (see README)"
+#if FW_GAME_PLUGIN_ABI < 86
+#error "Build the integrated Fieldwork SDK with surface layer overlays (see README)"
 #endif
 void particle_init(fw_game_t *);
 void particle_frame(fw_game_t *);
 bool name_input(fw_game_t *, const char *name);
 enum { FIT_MALE, FIT_FEMALE };
 // The shared walk variant is host-owned and never uses a game manifest slot.
-enum { AVATAR_CLIPS = MAX_CLIPS + 1 };
+enum { AVATAR_CLIPS = MAX_CLIPS + 1, COVER_SLOTS = 10 };
 #define CAP 512
 #define STUDIO_SLOT CAP
 #define AVATAR_BATCHES ((LC_PLAYERS + LC_FRAGMENTS) * 3)
@@ -45,7 +45,7 @@ typedef struct {
     int min, max;
     unsigned capabilities, studioTools;
     InputMap input;
-    bool dynamic, pool, played, sprint, blood, skinHits, studio, humanoid, ion;
+    bool dynamic, pool, played, sprint, blood, warning, skinHits, studio, humanoid, ion;
     Asset effects[MAX_MIXED_EFFECTS];
     int effectCount;
     unsigned partCount;
@@ -166,6 +166,8 @@ typedef struct {
 } PendingCue;
 typedef struct {
     int frame_count, rank, index, hero, tick;
+    uint64_t first_sample;
+    int copied;
     FallFrame *falls;
     LcScene *frames;
     char label[128];
@@ -194,7 +196,8 @@ typedef struct {
     bool presentationActive, customPracticeActive, focused;
     unsigned practiceTick, presentationTick;
     LcPresentationTime presentationTime;
-    float scroll, scrollMax, presentationPrevious;
+    fw_ui_scroll_t guideScroll;
+    float presentationPrevious;
     unsigned practiceSeed;
     bool reopening, configured;
     int countdownCue, guideDetail;
@@ -269,6 +272,7 @@ typedef struct {
     int bots, target, mode, wins[LC_PLAYERS], ballot[5], choices, champion;
     unsigned seed;
     uint64_t probeStart;
+    uint64_t probeDolls;
     bool measuring;
     int timer, clock, wardrobe, preview, rebind, script, failed;
     bool menuArt, pointerActive, handCursor, showStatus;
@@ -282,7 +286,7 @@ typedef struct {
     } goldButton[64];
     int nextHover;
     Orbit previewView;
-    const fw_sprite_atlas_t *blood;
+    const fw_sprite_atlas_t *blood, *warningAtlas;
     uint64_t *markTick;
     unsigned markSequence;
     uint64_t *effectTick;
@@ -317,8 +321,9 @@ typedef struct {
     PendingCue pending[LC_PENDING_CUES];
     unsigned pendingCount;
     const fw_audio_clip_t *localSound, *localMusic, *effects[MAX_MIXED_EFFECTS];
-    int artPage;
-    bool thumbs[6];
+    fw_ui_scroll_t catalogScroll;
+    int catalogFocus, covers[COVER_SLOTS];
+    bool catalogKeys, countdownArt, artworkDirty, sessionTab;
 } App;
 static inline bool in_playground(const App *a) { return a->screen == HOW && a->current == STUDIO_SLOT; }
 bool character_pick(App *, fw_pick_ray_t, bool laser);
@@ -395,6 +400,10 @@ fw_pose_t *avatar_pose(const Binding *, float time, fw_model_instance_t, float t
 void avatar_hide(fw_pose_t *, const Avatar *, unsigned mask);
 void draw_avatar(const App *, const Avatar *, fw_scene_draw_t *, fw_alloc_t *, fw_model_instance_t,
                  const fw_skin_pose_t *, const char *expression, const Decals *, int logo);
+fw_overlays_t ground_warning(const App *, fw_alloc_t *, const LcScene *, const fw_part_pose_t *,
+                             fw_overlays_t);
+void draw_sand(const fw_scene_context_t *, fw_scene_draw_t *, const LcScene *);
+void sand_receiver(fw_rigid_batch_t *, const fw_surface_layer_t *, fw_alloc_t *);
 void scene(const fw_scene_context_t *, fw_scene_draw_t *);
 void save(App *);
 void round_metals(App *, unsigned out[2]);
@@ -418,6 +427,7 @@ void sample_round(App *);
 void update(fw_game_t *, bool);
 void record(const fw_game_t *, const fw_simulation_track_t *, void *);
 void overlay(fw_game_t *, const fw_view_t *, const fw_scene_draw_t *, fw_frame_overlay_t *);
+void load_digits(fw_game_t *);
 void input(fw_game_t *, const fw_game_event_t *);
 void audio_change(App *);
 bool audio_prepare(App *);
@@ -462,6 +472,8 @@ void preparation_roster(fw_game_t *, int bots);
 void preparation_surface(const fw_game_t *);
 void preparation_draw(App *);
 bool resolve_bindings(App *, const LcPregameContext *, LcBindings *);
+void controls_countdown(App *, const fw_game_event_t *);
+void controls_begin_live(App *);
 void controls_observe(App *, const fw_game_event_t *);
 void controls_consume(App *);
 void controls_refresh(App *);

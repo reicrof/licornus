@@ -4,14 +4,17 @@
   "version": "1.0.0",
   "title": "Beer Miles",
   "instructions": "Finish your beer and cover 500 meters. The farthest runner wins after 90 seconds.",
-  "controls": "E drinks. W runs. Shift walks. Move the mouse to look around.",
+  "controls": "Hold E to stop and drink. W runs. Shift walks. Move the mouse to look around.",
   "min": 1,
   "max": 12,
   "distribution": "bundled",
   "requires": {
     "licornusApi": 6,
     "features": [
-      "humanoid.hands"
+      "humanoid.hands",
+      "round.stats",
+      "animation.blend",
+      "input.startHeld"
     ],
     "assets": [
       "characters.humanoid",
@@ -21,6 +24,7 @@
       "local.raise_pint",
       "local.sip",
       "local.carry",
+      "local.carry_walk",
       "local.retch",
       "local.belch",
       "props.back_bay",
@@ -62,7 +66,7 @@
       {
         "type": "control",
         "binding": "{drink}",
-        "text": "Brake to a stop and drink. The more you drink, the faster you can run.",
+        "text": "Keep holding while you slow down. Drinking starts at rest and takes 8 seconds for a full pint.",
         "gesture": "hold"
       },
       {

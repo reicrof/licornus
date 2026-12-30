@@ -22,9 +22,11 @@ def export(motion, write):
                 target = (sign*.35, 1.45+.14*sign+.08*breath, .42)
                 palm = rotation(0,0,sign*6*breath)
                 grip = True
-            if side == 'Left' and kind in ('aim','place'):
-                target = (-.506+.14*lean, 1.394-.515*lean, .083+.74*lean)
-                palm = rotation(0,30*(1-lean),-84+166*lean)
+            if side == 'Left' and kind in ('aim','place','slump'):
+                # Keep a common grip from aim through release, including the shot reaction.
+                lower=loss or lean
+                target = (-.493+.13*lower, 1.395-.515*lower+.008*breath, .118+.70*lower)
+                palm = rotation(0,30*(1-lower),-84+166*lower)
                 grip = True
             if side == 'Left' and kind == 'reach':
                 target = (-.31-.056*lean, .98-.101*lean, .29+.533*lean)

@@ -10,7 +10,11 @@
   "distribution": "bundled",
   "requires": {
     "licornusApi": 6,
-    "features": [],
+    "features": [
+      "round.stats",
+      "canvas.plot",
+      "canvas.sectors"
+    ],
     "parts": ["marble", "board"],
     "assets": [
       "props.marble",

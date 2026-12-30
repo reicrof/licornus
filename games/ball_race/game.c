@@ -4,7 +4,8 @@
 
 typedef struct {
     LcXZ at, velocity, broken;
-    float lastHit, scrape, still, respawn, speed, spin, reaction;
+    float lastHit, scrape, still, respawn, speed, reaction;
+    LcVec up, right;
     int hits, target;
     bool contact, shattered;
 } Ball;
@@ -15,6 +16,8 @@ typedef struct {
 
 static void respawn(Ball *b, const Course *c) {
     b->at = c->spawn;
+    b->up = (LcVec){0, 1, 0};
+    b->right = (LcVec){1, 0, 0};
     b->velocity = (LcXZ){0};
     b->hits = 0;
     b->still = 0;
@@ -76,6 +79,8 @@ static void break_ball(Ball *b, const Course *c, LcRound *r) {
     b->respawn = r->time + 1.25f;
     b->velocity = (LcXZ){0};
     b->at = c->spawn;
+    b->up = (LcVec){0, 1, 0};
+    b->right = (LcVec){1, 0, 0};
     lc_sound(r, "shatter");
 }
 static bool collide(Ball *b, const Course *c, LcXZ *out) {
@@ -114,6 +119,24 @@ static bool collide(Ball *b, const Course *c, LcXZ *out) {
     }
     return hit;
 }
+// Rotate about the no-slip axis perpendicular to the resolved travel.
+// Re-orthogonalizing prevents drift over long runs and after a rewind.
+static LcVec rotate_axis(LcVec v, LcVec axis, float c, float s) {
+    return lc_vadd(lc_vmul(v, c),
+                   lc_vadd(lc_vmul(lc_vcross(axis, v), s), lc_vmul(axis, lc_vdot(axis, v) * (1 - c))));
+}
+static void roll(Ball *b, LcXZ delta) {
+    float distance = lc_length(delta);
+    if (distance < 1e-6f) {
+        return;
+    }
+    LcVec axis = {delta.z / distance, 0, -delta.x / distance};
+    float c = cosf(distance / ball_radius), s = sinf(distance / ball_radius);
+    b->up = lc_vunit(rotate_axis(b->up, axis, c, s));
+    LcVec right = rotate_axis(b->right, axis, c, s);
+    b->right = lc_vunit(lc_vsub(right, lc_vmul(b->up, lc_vdot(right, b->up))));
+}
+
 static bool drive(Ball *b, const Course *c, LcXZ input, LcRound *r, unsigned seat) {
     if (b->respawn) {
         if (r->time >= b->respawn) {
@@ -127,11 +150,12 @@ static bool drive(Ball *b, const Course *c, LcXZ input, LcRound *r, unsigned sea
         LcXZ delta = lc_sub(lc_mul(input, 7), b->velocity);
         b->velocity = lc_add(b->velocity, lc_limit(delta, dt * (active ? 32 : 48)));
     }
+    LcXZ previous = b->at;
     b->at = lc_add(b->at, lc_mul(b->velocity, dt));
     float speed = lc_length(b->velocity);
-    b->spin += speed * dt / ball_radius;
     LcXZ n;
     bool contact = collide(b, c, &n);
+    roll(b, lc_sub(b->at, previous));
     if (contact) {
         float into = lc_dot(b->velocity, n);
         b->velocity = lc_sub(b->velocity, lc_mul(n, fminf(0, into)));
@@ -182,12 +206,25 @@ static unsigned closest(const Race *race, unsigned count) {
     }
     return winner;
 }
+static void finish_race(const Race *race, LcRound *r, unsigned winner) {
+    if (!r->practice) {
+        float progress[LC_PLAYERS];
+        for (unsigned i = 0; i < r->count; i++) {
+            const Ball *b = race->ball + i;
+            progress[i] = -remaining(&race->course.maze, b->at);
+            lc_stat(r, i, 0, "Route left", "%.1f m", -progress[i]);
+            lc_stat(r, i, 1, "Shattered", "%s", b->shattered ? "Yes" : "No");
+        }
+        lc_rank_progress(r, progress, winner);
+    }
+    lc_win(r, winner);
+}
 static void step(void *state, LcRound *r) {
     Race *race = state;
     if (!r->practice && r->time >= 60) {
         unsigned p = closest(race, r->count);
         lc_highlight(r, p, "Shortest route left", 55);
-        lc_win(r, p);
+        finish_race(race, r, p);
         return;
     }
     unsigned h = r->held;
@@ -201,7 +238,7 @@ static void step(void *state, LcRound *r) {
                 lc_badge(r, i);
             }
             lc_highlight(r, i, "Into the center", 90);
-            lc_win(r, i);
+            finish_race(race, r, i);
             return;
         }
     }

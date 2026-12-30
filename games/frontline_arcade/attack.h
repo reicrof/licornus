@@ -205,6 +205,7 @@ static bool hit(Battle *g, LcRound *r, Bullet *b) {
     return false;
 }
 static void detonate(Battle *g, LcRound *r, Blast *b) {
+    lc_imprint(&g->sand, g->tick, lc_xyz(b->at, 0), 0, true);
     float radius = b->shell ? 3.2f : b->owner < 0 ? 2.4f : 4;
     if (b->owner < 0) {
         for (int i = 0; i < g->n; i++) {

@@ -77,8 +77,20 @@ LcVec lc_body_point(const LcCharacter *p, unsigned part) {
     bool prone = lc_crawling(p) || p->down;
     float forward = prone ? height[part] - .61f : 0;
     float y = prone ? .23f + .22f * height[part] : height[part];
-    return (LcVec){p->x + side[part] * cosf(p->yaw) + forward * sinf(p->yaw), p->y + y,
-                   -p->distance - side[part] * sinf(p->yaw) + forward * cosf(p->yaw)};
+    float lateral = side[part];
+    if (!p->down && lc_crawling(p)) {
+        // Mid-stride contact centres in the crawl clip, relative to the
+        // grounded pelvis. Guard rays and explosions use the same points.
+        const float crawlY[] = {.18f, .18f, .12f, .12f, .55f, .29f};
+        const float crawlZ[] = {.35f, .35f, -.34f, -.34f, .43f, .20f};
+        y = crawlY[part];
+        forward = crawlZ[part];
+        if (part <= LC_RIGHT_ARM) {
+            lateral *= .8f;
+        }
+    }
+    return (LcVec){p->x + lateral * cosf(p->yaw) + forward * sinf(p->yaw), p->y + y,
+                   -p->distance - lateral * sinf(p->yaw) + forward * cosf(p->yaw)};
 }
 LcVec lc_cut_launch(LcRegion part, float yaw, LcVec kick, float spread) {
     float side = part == LC_HEAD ? 0 : ((part == LC_LEFT_ARM || part == LC_LEFT_LEG) ? -1 : 1);
@@ -467,11 +479,12 @@ void lc_character_pose(const LcCharacter *p, unsigned i, const LcRound *r, LcSce
         }
     }
     if (lc_crawling(p) && !p->down && !(override && override->fall)) {
-        s->actorPitch[i] = 1.35f;
-        y = .20f;
+        // A prone pose owns the hips, gaze and hand contacts. A standing
+        // shove or throw must not rotate the entire skinned character.
+        lc_actor(s, i, p->x, 0, -p->distance, p->yaw, "crawl",
+                 p->moving && p->rise <= r->time ? r->time - p->rise : 0);
         lc_face(s, i, "hurt");
-    }
-    if (override && override->clip) {
+    } else if (override && override->clip) {
         lc_actor(s, i, p->x, y + override->lift, -p->distance, override->yaw, override->clip,
                  override->phase);
     } else {
@@ -492,7 +505,7 @@ void lc_character_ability(const LcCharacter *p, const LcRound *r, LcScene *s) {
     if (p->down) {
         s->abilityState = r->time >= p->down ? LC_ABILITY_READY : LC_ABILITY_ACTIVE;
         lc_ability(s, ACTION, 1 - (p->down - r->time) / LC_FALL_SECONDS,
-                   r->time >= p->down ? "Stand up" : "Falling");
+                   r->time >= p->down ? (lc_crawling(p) ? "Crawl" : "Stand up") : "Falling");
     } else if (p->rise > r->time) {
         s->abilityState = LC_ABILITY_ACTIVE;
         lc_ability(s, ACTION, 1 - (p->rise - r->time) / LC_RECOVERY_SECONDS, "Recovering");

@@ -60,14 +60,14 @@ def shell(name, trim):
 
     rings = [(96,0), (96,13.326), (85.286,28.8), (47.974,44.274), (0,55.326)]
     for (r,y),(s,h) in zip(rings,rings[1:]):
-        for i in range(64):
-            a,b = tau*i/64, tau*(i+1)/64
+        for i in range(128):
+            a,b = tau*i/128, tau*(i+1)/128
             m = (a+b)*.5
             length = hypot(h-y,r-s)
             normal = at((y-h)/length,(s-r)/length,m)
             if trim:
                 v,w = max(0,r-.045),max(0,s-.045)
-                panel(at(v,y-.032,a),at(w,h-.032,a),at(w,h-.032,a+.0016),at(v,y-.032,a+.0016),normal)
+                if i%2==0: panel(at(v,y-.032,a),at(w,h-.032,a),at(w,h-.032,a+.0016),at(v,y-.032,a+.0016),normal)
                 panel(at(v,y-.032,a),at(v,y+.036,a),at(v,y+.036,b),at(v,y-.032,b),normal)
             else:
                 panel(at(r,y,a),at(s,h,a),at(s,h,b),at(r,y,b),normal)
@@ -77,4 +77,4 @@ def shell(name, trim):
 shell('vault',False)
 shell('ribs',True)
 lib.save(folder/'assets/ion.glb')
-import_media(folder,project)
+if "--geometry" not in sys.argv: import_media(folder,project)

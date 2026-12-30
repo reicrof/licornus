@@ -2,6 +2,7 @@
 // Licornus game ABI. The runtime contract fixes the layouts of all shared value types.
 // A game owns only its zero-initialized state, never host resources.
 #include <stdint.h>
+#include <stddef.h>
 #include <stdbool.h>
 #include <math.h>
 #include <stdio.h>
@@ -88,6 +89,47 @@ typedef struct {
     unsigned regions;
     LcVec velocity[LC_REGION_COUNT];
 } LcSeparation;
+// A bounded event journal, kept in game state and published with the scene.
+// Coordinates are centimetres relative to the patch. Heading uses lc_bearing.
+enum { LC_CONTACTS = 320 };
+typedef struct {
+    uint16_t tick;
+    int16_t x, z;
+    uint8_t yaw, impact;
+} LcContact;
+typedef struct {
+    LcVec center;
+    float width;
+    unsigned sequence, tick;
+    LcContact contacts[LC_CONTACTS];
+} LcSand;
+static inline void lc_imprint(LcSand *sand, unsigned tick, LcVec p, float heading, bool impact) {
+    float x = p.x - sand->center.x, z = p.z - sand->center.z;
+    if (!(sand->width > 0 && sand->width <= 500 && fabsf(x) < sand->width * .5f &&
+          fabsf(z) < sand->width * .5f && fabsf(p.y - sand->center.y) < .15f && isfinite(heading))) {
+        return;
+    }
+    sand->contacts[sand->sequence++ % LC_CONTACTS] =
+        (LcContact){(uint16_t)tick, (int16_t)lroundf(x * 100), (int16_t)lroundf(z * 100),
+                    (uint8_t)lroundf(remainderf(heading, 2 * LC_PI) * (128 / LC_PI)), impact};
+}
+// The journal covers a square of sand.width metres. For a shallow layer on
+// an existing ground plane, crop it to the receiver and specify its finish.
+typedef struct {
+    float width, length, thickness;
+    unsigned loose, packed;
+} LcSandCover;
+enum { LC_SAND_TRACKS = 192 };
+typedef enum { LC_TRACK_SLIDE, LC_TRACK_DRAG, LC_TRACK_SKID } LcSandTrackKind;
+typedef struct {
+    uint16_t tick;
+    int16_t ax, az, bx, bz;
+    uint8_t kind;
+} LcSandTrack;
+typedef struct {
+    unsigned sequence;
+    LcSandTrack ring[LC_SAND_TRACKS];
+} LcSandTracks;
 // Ordered world stamps. Keep the ring in round state, then publish it with
 // the ground prop. A replay can begin after the original hit.
 enum { LC_MARKS = 128 };
@@ -134,6 +176,7 @@ typedef struct {
     // Zero-initialized options keep older games on the default perspective view.
     float orthoHeight;
     bool nameplates, blackStage;
+    uint16_t nameplateFadeDistance; // World units to nearly invisible. Zero disables fading.
     unsigned charges, capacity;
     float refill;
     LcVec clickCenter;
@@ -211,6 +254,23 @@ typedef struct {
     uint8_t radiance[LC_BOXES]; // sixteenths of linear RGB
     LcParticles particle[32];
     float bloomStrength, bloomThreshold;
+    // The host zeroes the tail before calling older modules.
+    unsigned plotSectors;
+    struct {
+        char clip[32];
+        float time, weight;
+    } blend[LC_PLAYERS];
+    struct {
+        LcVec at;
+        float radius, remaining;
+        unsigned color;
+    } warning;
+    uint32_t upperBody;
+    uint8_t propGain[128];
+    LcSand sand;
+    bool scenery; // Include the game’s immutable world placements in this frame.
+    LcSandCover sandCover;
+    LcSandTracks sandTracks, bodyTracks; // Host adds solver contacts after the game draws.
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -343,6 +403,19 @@ static inline void lc_place(LcRound *r, unsigned seat, unsigned place) {
         r->place[seat] = place;
     }
 }
+// Rank a completed round without changing its winner. Equal progress
+// shares a place. A game-decided tie break still takes precedence.
+static inline void lc_rank_progress(LcRound *r, const float progress[LC_PLAYERS], int winner) {
+    for (unsigned i = 0; i < r->count && i < LC_PLAYERS; i++) {
+        unsigned place = 1;
+        if ((int)i != winner) {
+            for (unsigned j = 0; j < r->count && j < LC_PLAYERS; j++) {
+                place += (int)j == winner || progress[j] > progress[i];
+            }
+        }
+        lc_place(r, i, place);
+    }
+}
 enum { LC_MUSIC_SILENT = 9 };
 static inline LcInput lc_input(const LcRound *r) {
     return (LcInput){.held = r->held,
@@ -354,6 +427,16 @@ static inline LcInput lc_input(const LcRound *r) {
                      .active = r->inputActive};
 }
 #include "pregame.h"
+typedef struct {
+    LcVec at;
+    float yaw, scale;
+} LcPlacement;
+typedef struct {
+    const char *part;
+    uint32_t color;
+    unsigned count;
+    const LcPlacement *placements;
+} LcScenery;
 
 typedef struct {
     uint32_t api, size;
@@ -387,6 +470,10 @@ typedef struct {
     // Zero uses the roster size. Slots use the shared wardrobe; maximum LC_PLAYERS.
     unsigned actor_capacity;
     LcPreflight preparation;
+    // Optional SDK 6 tail. The table belongs to the loaded module. Only the
+    // enable bit is recorded, never pointers or thousands of identical poses.
+    const LcScenery *scenery;
+    unsigned sceneryCount;
 } LcGame;
 typedef struct LcRuntime LcRuntime;
 typedef struct {
@@ -597,6 +684,26 @@ static inline void lc_ground_marks(LcScene *s, unsigned tick, const LcMarks *m) 
     }
 }
 
+// Multiply the latest prop's linear tint for luminous trim. Zero means authored gain.
+static inline void lc_prop_gain(LcScene *s, float gain) {
+    if (s && s->props && s->props <= 128 && isfinite(gain) && gain > 0) {
+        s->propGain[s->props - 1] = (uint8_t)lc_clamp(gain * 16 + .5f, 1, 255);
+    }
+}
+// Project a hazard onto the floor registered with lc_ground_marks.
+// A fixed perimeter shows the danger area. The inner ring counts down.
+static inline bool lc_ground_warning(LcScene *s, LcVec at, float radius, float remaining, unsigned color) {
+    if (!s || !s->groundProp || s->groundProp > s->props || !(radius > 0) ||
+        !isfinite(at.x + at.y + at.z + radius + remaining)) {
+        return false;
+    }
+    s->warning.at = at;
+    s->warning.radius = radius;
+    s->warning.remaining = lc_clamp(remaining, 0, 1);
+    s->warning.color = color;
+    return true;
+}
+
 static inline void lc_burst(LcScene *s, LcEffect kind, float x, float y, float z, unsigned color,
                             unsigned seed) {
     if (s->burstCount < sizeof s->bursts / sizeof *s->bursts) {
@@ -689,6 +796,35 @@ static inline bool lc_emission(LcScene *s, float intensity) {
     }
     s->radiance[s->boxes - 1] = (uint8_t)lc_clamp(intensity * 16 + .5f, 1, 255);
     return true;
+}
+// Add an emissive underlay to a completed full-screen plot. The ordinary
+// canvas still supplies antialiased cores and labels at presentation resolution.
+static inline void lc_neon_plot(LcScene *s, float bloom) {
+    if (!s || s->spriteLayer || s->boxes || !s->plot.background) {
+        return;
+    }
+    lc_camera(s, 0, 6, 0, 0, -LC_PI * .5f, .8f);
+    s->orthoHeight = 36;
+    s->boardView = s->blackStage = true;
+    lc_bloom(s, bloom, 1.05f);
+    lc_box(s, 0, -1, 0, 180, .02f, 40, s->plot.background);
+    lc_emission(s, .075f);
+    s->plot.background |= 0x99000000u;
+    for (unsigned j = 0; j < s->plot.count && j < LC_STROKES && s->boxes < LC_BOXES; j++) {
+        LcStroke *p = s->plot.strokes + j;
+        if (p->glow < 32 || p->alpha < 65) {
+            continue;
+        }
+        float x = p->x / 160.f - 32, z = p->y / 160.f - 18, u = p->u / 160.f - 32, v = p->v / 160.f - 18;
+        float w = fmaxf(1.35f, p->weight / 16.f) * .05f;
+        LcBox *b = lc_box(s, (x + u) * .5f, .001f * j, (z + v) * .5f, w, .001f, hypotf(x - u, z - v),
+                          p->rgb & 0xffffff);
+        if (!b) {
+            break;
+        }
+        b->yaw = atan2f(u - x, v - z);
+        lc_emission(s, p->glow * p->alpha / 3000.f);
+    }
 }
 static inline bool lc_emit(LcScene *s, LcVec at, unsigned color, unsigned seed, LcParticles p) {
     if (!s || s->burstCount >= 32 || !p.count || p.count > 256 ||
@@ -787,6 +923,24 @@ static inline void lc_actor(LcScene *s, unsigned p, float x, float y, float z, f
     s->actor[p] = (LcActor){.at = {x, y, z}, .scale = 1, .yaw = yaw, .time = t};
     snprintf(s->actor[p].clip, 32, "%s", clip);
 }
+// Use the same world transform and blend parent-relative joint poses.
+static inline void lc_blend_actor(LcScene *s, unsigned player, const char *clip, float time, float weight) {
+    if (!s || player >= LC_PLAYERS || !clip || strlen(clip) >= 32 || !isfinite(time + weight)) {
+        return;
+    }
+    s->upperBody &= ~(1u << player);
+    strcpy(s->blend[player].clip, clip);
+    s->blend[player].time = time;
+    s->blend[player].weight = lc_clamp(weight, 0, 1);
+}
+// Layer a one-shot from the spine down its descendants while preserving the root and legs.
+static inline void lc_upper_body(LcScene *s, unsigned seat, const char *clip, float time, float weight) {
+    if (!s || seat >= LC_PLAYERS || !clip || strlen(clip) >= 32 || !isfinite(time + weight)) {
+        return;
+    }
+    lc_blend_actor(s, seat, clip, time, weight);
+    s->upperBody |= 1u << seat;
+}
 static inline void lc_face(LcScene *s, unsigned player, const char *expression) {
     if (s && player < LC_PLAYERS) {
         snprintf(s->face[player], sizeof s->face[player], "%s",
@@ -815,6 +969,7 @@ static inline void lc_bind_movement(LcBindings *b) {
     lc_bind(b, "down", GUARD, 'S', LC_KEY_DOWN);
 }
 #include "geometry.h"
+#include "sand.h"
 #include "ion.h"
 #include "character.h"
 #include "camera.h"

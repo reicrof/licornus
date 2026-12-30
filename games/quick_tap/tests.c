@@ -19,7 +19,7 @@ int main(void) {
     r.time = p->next;
     r.tick++;
     step(&counter, &r);
-    assert(counter.hits == 6 && p->charges == 0);
+    assert(counter.hits == 6 && p->charges == 0 && p->best == 6);
     r.sound[0] = 0;
     counter.hits = counter.target - 1;
     p->charges = 1;
@@ -96,6 +96,10 @@ int main(void) {
     tied.player[1].think = 0;
     step(&tied, &together);
     assert(tied.hits == 2 && !tied.capOwner);
+    LcRound report = together;
+    results(&tied, &report);
+    assert(report.winner == tied.last && !strcmp(report.stats[1].cell[0], "50.0%"));
+    assert(!strcmp(report.stats[3].cell[1], "1") && !report.place[1 - tied.last]);
     together.time = .04f;
     step(&tied, &together);
     assert(tied.contacts == 2 && tied.capOwner == tied.last + 1);

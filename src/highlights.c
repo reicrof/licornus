@@ -29,8 +29,42 @@ void record(const fw_game_t *g, const fw_simulation_track_t *track, void *dst) {
         memcpy(dst, &a->fallFrame, sizeof a->fallFrame);
     }
 }
-// Copy candidates while their samples remain in Fieldwork's bounded track.
-void capture_highlight(App *a) {
+// The source ring holds 181 ticks. Start with its oldest requested samples
+// and advance faster than the ring can evict them. Keep superseded candidates
+// moving too, since rewinding can promote one back to best.
+static void collect(App *a, Highlight *h, int budget) {
+    int end = h->copied + budget;
+    if (end > h->frame_count) {
+        end = h->frame_count;
+    }
+    if (end <= h->copied) {
+        return;
+    }
+    unsigned n = end - h->copied;
+    fw_track_range_t part = {h->first_sample + h->copied, h->first_sample + end - 1};
+    if (fw_track_copy(a->track, part, h->frames + h->copied, n * sizeof(LcScene)) != n) {
+        // Never publish a partial clip if a seek invalidated the source.
+        clear_highlight(h);
+        return;
+    }
+    for (int i = h->copied; a->fallTrack && i < end; ++i) {
+        const LcScene *s = h->frames + i;
+        if (!s->falling && !s->fragments && !s->recovering) {
+            continue;
+        }
+        if (!h->falls) {
+            h->falls = calloc(h->frame_count, sizeof(FallFrame));
+        }
+        uint64_t tick = h->first_sample + i;
+        if (!h->falls ||
+            !fw_track_copy(a->fallTrack, (fw_track_range_t){tick, tick}, &h->falls[i], sizeof(FallFrame))) {
+            clear_highlight(h);
+            return;
+        }
+    }
+    h->copied = end;
+}
+static void nominate(App *a) {
     if (!a->track || a->round.rank <= a->best.rank || !a->roundTicks) {
         return;
     }
@@ -44,32 +78,30 @@ void capture_highlight(App *a) {
     }
     Highlight h = {
         .tick = a->roundTicks, .rank = a->round.rank, .index = a->current, .hero = a->round.hero};
-    h.frames = malloc(sizeof(LcScene) * length);
+    h.first_sample = range.first;
+    h.frame_count = (int)(range.last - range.first + 1);
+    h.frames = malloc(sizeof(LcScene) * h.frame_count);
     if (!h.frames) {
         return;
-    }
-    h.frame_count = fw_track_copy(a->track, range, h.frames, sizeof(LcScene) * length);
-    if (!h.frame_count) {
-        free(h.frames);
-        return;
-    }
-    for (int j = 0; a->fallTrack && j < h.frame_count; j++) {
-        if (!h.frames[j].falling && !h.frames[j].fragments && !h.frames[j].recovering) {
-            continue;
-        }
-        h.falls = malloc(sizeof(FallFrame) * length);
-        if (h.falls && fw_track_copy(a->fallTrack, range, h.falls, sizeof(FallFrame) * length) !=
-                           (unsigned)h.frame_count) {
-            free(h.falls);
-            h.falls = NULL;
-        }
-        break;
     }
     SET(h.label, "%s   /   %s", current(a)->title, a->round.event);
     clear_highlight(&a->earlier[1]);
     a->earlier[1] = a->earlier[0];
     a->earlier[0] = a->best;
     a->best = h;
+}
+void capture_highlight(App *a) {
+    nominate(a);
+    // Only the winner is needed when leaving LIVE. Finish it before playback
+    // can seek directly to any frame, even for a last-tick nomination.
+    if (a->round.winner != -1) {
+        collect(a, &a->best, a->best.frame_count);
+        return;
+    }
+    collect(a, &a->best, 3);
+    for (unsigned i = 0; i < ARRAY(a->earlier); ++i) {
+        collect(a, a->earlier + i, 3);
+    }
 }
 static void retain(App *a) {
     if (a->party && a->best.frames) {

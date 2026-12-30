@@ -178,7 +178,32 @@ static void rounds(void) {
         assert(r.winner >= 0 && r.place[r.winner] == 1 && !t.p[r.winner].eliminated);
     }
 }
+static void artwork(void) {
+    Table t;
+    LcRound r;
+    ready(&t, &r, 6);
+    LcScene s = {0};
+    present(&t, &r, &s);
+    bool attached = false;
+    for (unsigned i = 0; i < s.props; i++) {
+        if (!strcmp(s.prop[i].name, "gun")) {
+            attached = s.mount[i].seat == 1 && !strcmp(s.mount[i].joint, "LeftHand");
+        }
+    }
+    assert(attached);
+    t.live = 1;
+    fire(&t, &r);
+    assert(t.fatal && chamber(&t) == 0);
+    t.tick += 10;
+    assert(chamber(&t) > .4f && chamber(&t) < .55f);
+    t.tick += 11;
+    assert(chamber(&t) == 1);
+    LcCanvas c = {0};
+    card(&c, REVERSE, 0, 0, 100);
+    assert(c.images && !strcmp(c.strings, "skip"));
+}
 int main(void) {
+    artwork();
     opening();
     scoring();
     secrets();

@@ -26,6 +26,29 @@ static void geometry(void) {
     }
     printf("Highway %d orbs, %d hazards\n", g.orbs, g.hazards);
 }
+static void artwork(void) {
+    Race g;
+    LcRound r = begin(&g, 2);
+    LcScene s = {0};
+    g.car->yaw = .23f;
+    g.car->spin = .75f;
+    car(&g, &r, &s, 0);
+    float yaw = s.prop[0].yaw;
+    assert(s.props >= 6 && fabsf(yaw) > .1f);
+    for (int i = 0; i < 4; i++) {
+        LcProp wheel = s.prop[i + 2];
+        LcVec delta = lc_vsub(wheel.at, s.prop[0].at);
+        LcVec hub = local(lc_vmul(delta, 1 / scale), -yaw);
+        assert(fabsf(hub.x - (i < 2 ? -.785f : .785f)) < .0001f);
+        assert(fabsf(hub.z - (i % 2 ? 1.346f : -1.346f)) < .0001f);
+        assert(fabsf(wheel.yaw - yaw + (i % 2 ? 0 : 1.5f * g.car->yaw)) < .0001f);
+    }
+    g.car->speed = 30;
+    strcpy(r.sound, "test");
+    step(&g, &r);
+    assert((r.loops & 1) && !strcmp(r.loop[0].id, "motor"));
+    assert(r.loop[0].pitch > 1 && r.loop[0].pitch < 1.3f);
+}
 static void powers(void) {
     Race g;
     LcRound r = begin(&g, 2);
@@ -172,6 +195,7 @@ static void controls_and_finish(void) {
 int main(void) {
     controls_and_finish();
     geometry();
+    artwork();
     powers();
     weapons();
     for (int n = 1; n <= 12; n += n == 1 ? 1 : 5) {

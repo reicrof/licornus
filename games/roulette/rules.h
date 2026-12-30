@@ -13,9 +13,21 @@ typedef struct {
     unsigned order[LC_PLAYERS], live, dummy, cosmetic;
     int n, alive, phase, start, until, tick, end, holder, previous, capacity, used, winner;
     int queue[QUEUE], queued, reveal, from, revealEnd, drag, dealt;
-    int forcedBy, lastDeath, shotAt, voice;
+    int forcedBy, lastDeath, shotAt, voice, shuffleAt;
     bool reversed, fatal, debug;
 } Table;
+// Advance exactly one chamber over Unity's 350 ms interval. A fatal shot
+// leaves used unchanged while the reaction is being shown.
+static float chamber(const Table *t) {
+    float angle = t->used + t->fatal;
+    if (t->phase == REACT) {
+        angle -= 1 - lc_smooth((t->tick - t->shotAt) / 21.f);
+    }
+    if (t->shuffleAt && t->tick - t->shuffleAt < 36) {
+        angle += t->capacity * lc_smooth((t->tick - t->shuffleAt) / 36.f);
+    }
+    return angle;
+}
 static unsigned unspent(const Table *t) { return ((1u << t->capacity) - 1) & ~((1u << t->used) - 1); }
 static unsigned occupied(const Table *t) { return (t->live | t->dummy) & unspent(t); }
 static int loaded(const Table *t) {
@@ -276,6 +288,7 @@ static bool play(Table *t, LcRound *r, int seat, int index) {
         break;
     }
     case SHUFFLE: {
+        t->shuffleAt = t->tick;
         unsigned order[10], live = 0, dummy = 0;
         lc_shuffle(&r->seed, order, t->capacity - t->used);
         for (int i = t->used; i < t->capacity; i++) {

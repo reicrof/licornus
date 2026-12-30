@@ -23,6 +23,19 @@ int main(void) {
     LcRound r = {.dt = 1.f / 60, .count = 2, .winner = -1, .seed = 3};
     Bounce b;
     initialize(&b, &r, NULL);
+    for (unsigned n = 2; n <= 12; n++) {
+        LcRound group = r;
+        group.count = n;
+        Bounce spawn;
+        initialize(&spawn, &group, NULL);
+        for (unsigned k = 0; k < n; k++) {
+            assert(spawn.seat[k].y == spawn.seat[0].y &&
+                   fabsf(spawn.seat[k].x) + .5f < spawn.spring[0].width * .5f);
+            for (unsigned j = 0; j < k; j++) {
+                assert(fabsf(spawn.seat[j].x - spawn.seat[k].x) > .8f);
+            }
+        }
+    }
     Jumper *p = b.seat, *q = p + 1;
     p->bubble = true;
     step(&b, &r);

@@ -82,7 +82,7 @@ static void drive(Race *g, LcRound *r, int i, float steer, bool brake) {
         p->p.z += (old + p->speed) * .5f * cosf(p->yaw) * dt;
         p->p.y = height(p, t + 1);
     }
-    p->spin = fmodf(p->spin + p->speed * dt / .391f, 2 * LC_PI);
+    p->spin = fmodf(p->spin + p->speed * dt * (155 * LC_PI / 180), 2 * LC_PI);
     p->speed = fminf(p->speed, top(g, p, t + 1));
     contain(g, r, i);
 }

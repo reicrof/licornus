@@ -58,6 +58,7 @@ static void runner(const Lane *l, const LcRound *r, unsigned i, float time, floa
     const char *clip = p->drunk < 1 ? "raise_pint" : "idle";
     const char *face = p->nausea > .7f ? "hurt" : p->speed > 7 ? "focused" : "smile";
     float phase = time;
+    float run = 0;
     if (p->penalty == SICK) {
         clip = "retch";
         phase = fminf(4.49f, 4.5f - p->remaining);
@@ -70,12 +71,19 @@ static void runner(const Lane *l, const LcRound *r, unsigned i, float time, floa
         clip = "sip";
         phase = cheer > 0 ? cheer * .378f : l->lift;
     } else if (p->speed > 0) {
-        bool walk = p->speed <= 6.1f;
-        clip = p->drunk < 1 ? "carry" : walk ? "walk" : "run";
-        phase = l->gait * (!strcmp(clip, "walk") ? 1.f : .5f);
+        run = lc_smooth((p->speed - 7) / 14);
+        clip = p->drunk < 1 ? "carry_walk" : "walk";
+        phase = l->gait;
+        if (run >= 1) {
+            clip = p->drunk < 1 ? "carry" : "run";
+            phase *= .5f;
+        }
     }
     float x = lane_x(r, i);
     lc_actor(s, i, x, 0, -p->progress, LC_PI, clip, phase);
+    if (run > 0 && run < 1) {
+        lc_blend_actor(s, i, p->drunk < 1 ? "carry" : "run", .5f * l->gait, run);
+    }
     s->actor[i].scale = .76f;
     lc_face(s, i, face);
     if (p->drunk < 1 || l->lift > 0) {
@@ -88,9 +96,22 @@ static void street(const Mile *m, const LcRound *r, LcScene *s, float intro) {
     lc_prop(s, "street2", 0, 0, 0, 0, 1, 0xffffff);
     for (int k = 0; k < 4; k++) {
         const char *fans[] = {"fans0", "fans1", "fans2", "fans3"};
-        lc_prop(s, fans[k], 0, .038f * (1 + sinf(7 * t + k * 1.44f)), 0, 0, 1, 0xffffff);
+        float bounce = fmaxf(0, sinf((6 + k * .35f) * t + k * 1.44f));
+        lc_prop(s, fans[k], 0, .18f * bounce, 0, 0, 1, 0xffffff);
     }
-    lc_box(s, 0, -.105f, -20, 110, .1f, 240, 0x292e33);
+    // The FBX includes the approach, finish aprons and curbs. The infill
+    // sits below them and the running surface stops at their inner edges.
+    lc_box(s, 0, -.29f, -20, 110, .1f, 240, 0x292e33);
+    for (int n = 0; n < 10; n++) {
+        float x = (n - 4.5f) * 2.3f;
+        lc_box(s, x, .09f, 5.8f, 2.28f, .08f, .10f, 0x8fa4b0);
+        lc_box(s, x, .92f, 5.8f, 2.28f, .08f, .10f, 0xc5d5da);
+        for (int j = -5; j <= 5; j++) {
+            lc_box(s, x + j * .215f, .49f, 5.8f, .044f, .84f, .06f, 0xa3b6c0);
+        }
+        lc_box(s, x, .55f, 5.72f, 1.48f, .41f, .08f, 0x204998);
+        lc_box(s, x, .38f, 5.67f, 1.48f, .05f, .025f, 0xffd044);
+    }
     lc_box(s, 0, -.08f, -20, 23, .1f, 41, 0x292e33);
     lc_box(s, 0, -.021f, 0, 23, .014f, .35f, 0xffffff);
     lc_box(s, 0, -.021f, -40, 23, .014f, .35f, 0x33ff59);
@@ -140,13 +161,15 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     gauge(c, 137, p->stomach, "Stomach", 0x438652);
     snprintf(title, sizeof title, "Speed    %.1f km/h", p->speed);
     gauge(c, 169, p->speed / 50, title, 0x3569ae);
-    const char *status = p->penalty == SICK      ? "VOMITING"
-                         : p->penalty == BURPING ? "BURPING"
-                         : p->penalty            ? "BRAKING"
-                         : l->action == DRINK    ? (p->speed ? "BRAKING TO DRINK" : "DRINK")
-                         : l->action == WALK     ? "WALKING"
-                         : l->action == RUN      ? "RUNNING"
-                                                 : "IDLE";
+    const char *status = p->penalty == SICK              ? "VOMITING"
+                         : p->penalty == BURPING         ? "BURPING"
+                         : p->penalty                    ? "BRAKING"
+                         : p->drunk >= 1                 ? "Pint empty   /   W to run"
+                         : l->drinking                   ? "Drinking   /   Keep holding E"
+                         : l->action == DRINK            ? "Slowing down   /   Hold E"
+                         : p->speed <= 7 && p->speed > 0 ? "Walking   /   Hold E to drink"
+                         : p->speed > 0                  ? "Running   /   Hold E to drink"
+                                                         : "Hold E to drink";
     lc_text(c, 43, 205, 280, 17, 0xffe8a6, "%s", status);
 }
 static LcPregameTiming intro_timing(const LcPregameContext *c) {

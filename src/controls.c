@@ -174,7 +174,7 @@ void controls_refresh(App *a) {
     p->inside = !a->inputLost && p->x >= 0 && p->x < 1 && p->y >= 0 && p->y < 1;
 }
 static unsigned logical(int action, InputMap map);
-static void admit_binding(App *a, fw_game_key_t key, bool down) {
+static void admit_binding(App *a, fw_game_key_t key, bool down, unsigned filter) {
     if (!key) {
         return;
     }
@@ -182,6 +182,9 @@ static void admit_binding(App *a, fw_game_key_t key, bool down) {
     for (unsigned k = 0; k < count; ++k) {
         fw_game_key_t keys[2 * LC_ACTION_KEYS] = {0};
         if (a->gameBindings.count) {
+            if (!(a->gameBindings.actions[k].bit & filter)) {
+                continue;
+            }
             for (unsigned j = 0; j < LC_ACTION_KEYS; ++j) {
                 for (unsigned side = 0; side < 2; ++side) {
                     keys[2 * j + side] =
@@ -217,6 +220,19 @@ static unsigned admitted_actions(App *a) {
     }
     return held;
 }
+void controls_countdown(App *a, const fw_game_event_t *e) {
+    if (a->gameBindings.count && a->gameBindings.startHeld && e->type == FW_GAME_KEY_DOWN &&
+        a->prep.flow.phase == LC_PREP_COUNTDOWN && !e->repeat) {
+        admit_binding(a, e->key, true, a->gameBindings.startHeld);
+    }
+}
+void controls_begin_live(App *a) {
+    controls_refresh(a);
+    // Publish only holds that survived until Go. Never synthesize a press.
+    if (a->round.inputActive) {
+        a->round.held = admitted_actions(a) & a->gameBindings.startHeld;
+    }
+}
 void controls_observe(App *a, const fw_game_event_t *e) {
     if (e->type == FW_GAME_FOCUS_LOST) {
         a->inputLost = true;
@@ -237,7 +253,7 @@ void controls_observe(App *a, const fw_game_event_t *e) {
     // Release admitted keys even if UI consumes the release. A captured DOWN
     // never enters this set; rewind and alternative keys use the same truth.
     if (e->type == FW_GAME_KEY_UP || e->type == FW_GAME_POINTER_UP) {
-        admit_binding(a, event_key(e), false);
+        admit_binding(a, event_key(e), false, ~0u);
         unsigned held = admitted_actions(a);
         a->round.released |= a->round.held & ~held;
         a->round.held &= held;
@@ -457,7 +473,7 @@ void gameplay_input(fw_game_t *g, const fw_game_event_t *e) {
         character_pick(a, fw_view_screen_ray(&view, e->x, e->y), false);
     }
     if (fw_game_event_pressed(e)) {
-        admit_binding(a, event_key(e), true);
+        admit_binding(a, event_key(e), true, ~0u);
         unsigned held = admitted_actions(a);
         r->pressed |= held & ~r->held;
         r->held = held;

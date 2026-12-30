@@ -92,7 +92,35 @@ static void crowded(void) {
     }
     assert(arena.riders->pos.z < 86 && r.winner == -1);
 }
+static void trail_test(void) {
+    LcRound r = {.count = 2, .time = 1, .color = {0xffaa00, 0x00ffff}};
+    LcScene s = {0};
+    Arena *a = &arena;
+    a->riders[1] = (Rider){.pos = {4, 3}, .head = 1, .wall = {{{2, 1}, {4, 3}, 0, .9f}}};
+    s.eye = (LcVec){0, 2, -5};
+    walls(a, &r, &s);
+    assert(s.boxes >= 3 && s.radiance[0] && s.radiance[1]);
+    r.time = 10;
+    s = (LcScene){0};
+    walls(a, &r, &s);
+    assert(!s.boxes);
+    memset(a, 0, sizeof *a);
+    // Keep the connection to the rear wheel in profile, and keep the
+    // chase camera clear when looking straight down the same trail.
+    r.time = 1;
+    a->riders[0] = (Rider){.head = 2, .wall = {{{0, -3}, {0, -1}, 0, .89f}, {{0, -1}, {0, 0}, 0, .99f}}};
+    s.eye = (LcVec){6, 2, 0};
+    walls(a, &r, &s);
+    assert(s.boxes == 5 && s.box[1].size.y > 1);
+    assert(fabsf(s.box[1].at.z + 2.19f) < .01f);
+    s = (LcScene){.eye = {0, 2, -6}};
+    walls(a, &r, &s);
+    assert(s.boxes == 2 && s.box[1].at.y < .3f);
+    memset(a, 0, sizeof *a);
+}
 int main(void) {
+    trail_test();
+
     LcRound r = {.count = 2, .winner = -1, .dt = 1.f / 60, .time = 2, .tick = 120};
     Rider *p = arena.riders, *q = p + 1;
     p->energy = p->battery = 1;

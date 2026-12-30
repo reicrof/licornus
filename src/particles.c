@@ -18,9 +18,14 @@ void particle_init(fw_game_t *g) {
             fprintf(stderr, "Wind trails unavailable. %s\n", SDL_GetError());
         }
     }
+    const char *warning = "assets/effects/warning.png";
+    if (valid_effect_sheet(warning, "warning")) {
+        a->warningAtlas = fw_renderer_load_sprite_atlas(g->renderer, warning, 2, 1);
+    }
     // Ground stains and mesh wounds share a single renderer-owned sheet.
+    const char *blood = "assets/effects/blood.png";
     const fw_sprite_atlas_t *sheet =
-        fw_renderer_load_sprite_atlas(g->renderer, "assets/effects/blood.png", 2, 2);
+        valid_effect_sheet(blood, "blood") ? fw_renderer_load_sprite_atlas(g->renderer, blood, 2, 2) : NULL;
     if (sheet && fw_renderer_set_decal_atlas(g->renderer, sheet)) {
         a->blood = sheet;
         uint64_t *tick = fw_world_new(g->level, uint64_t);

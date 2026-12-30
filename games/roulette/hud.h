@@ -24,7 +24,12 @@ static void card(LcCanvas *c, int k, float x, float y, float w) {
         lc_image(c, art[k], x, y, w, h, 255);
         return;
     }
-    paper(c, x, y, w, h, PAPER, 255);
+    if (k == REVERSE) {
+        lc_image(c, "skip", x, y, w, h, 255);
+        lc_panel(c, x + .06f * w, y + .11f * h, .88f * w, .78f * h, 0, INK, 255);
+    } else {
+        paper(c, x, y, w, h, PAPER, 255);
+    }
     lc_panel(c, x + .45f * w, y + .057f * w, .1f * w, .1f * w, w, RED, 255);
     lc_center(c, x + .08f * w, y + .22f * w, .84f * w, .157f * w, PAPER, "%s", title[k]);
     if (k == FORCE) {
@@ -55,7 +60,7 @@ static void guide(LcCanvas *c) {
     lc_center(c, 200, 678, 880, 16, EDGE, "Release H to return to the table. The clock keeps running.");
 }
 static void offers(const Table *t, const LcRound *r, LcCanvas *c) {
-    lc_panel(c, 0, 0, 1280, 720, 0, INK, 155);
+    lc_panel(c, 0, 0, 1280, 720, 0, INK, 89);
     lc_center(c, 340, 62, 600, 32, PAPER, "PICK YOUR OPENING CARD");
     lc_center(c, 340, 111, 600, 17, PAPER, "You already have Skip. Choose one more.");
     for (int i = 0; i < 2; i++) {
@@ -72,35 +77,34 @@ static void offers(const Table *t, const LcRound *r, LcCanvas *c) {
 }
 static void cylinder(const Table *t, LcCanvas *c) {
     const Player *p = t->p;
-    float size = t->capacity == 6 ? 43 : t->capacity == 8 ? 37 : 29;
-    if (t->capacity != 6) {
-        lc_image(c, t->capacity == 8 ? "cyl8" : "cyl10", 1074, 143, 166, 166, 255);
+    int n = t->capacity;
+    float size = n == 6 ? 40 : n == 8 ? 34 : 25;
+    float radius = n == 6 ? 44 : n == 8 ? 53 : 51;
+    float angle = chamber(t);
+    int frame = (int)lroundf(angle * 9) % 9;
+    if (frame < 0) {
+        frame += 9;
+    }
+    if (frame) {
+        lc_tile(c, n == 6 ? "spin6" : n == 8 ? "spin8" : "spin10", 1074, 143, 166, 166, 3, frame, 255);
     } else {
-        lc_panel(c, 1074, 143, 166, 166, 83, PAPER, 255);
-        lc_panel(c, 1078, 147, 158, 158, 79, EDGE, 255);
-        lc_panel(c, 1140, 209, 34, 34, 17, INK, 255);
-        lc_panel(c, 1146, 215, 22, 22, 11, GOLD, 255);
+        lc_image(c, n == 6 ? "cyl6" : n == 8 ? "cyl8" : "cyl10", 1074, 143, 166, 166, 255);
     }
     for (int i = 0; i < t->capacity; i++) {
         unsigned bit = 1u << i;
-        float a = 2 * LC_PI * (i - t->used) / t->capacity, x = 1157 + 54 * sinf(a) - size * .5f,
-              y = 226 - 54 * cosf(a) - size * .5f;
-        bool next = i == t->used, known = t->debug || p->super || (next && p->peek);
+        float a = 2 * LC_PI * (i - angle) / n;
+        float x = 1157 + radius * sinf(a) - size * .5f, y = 226 - radius * cosf(a) - size * .5f;
+        bool spent = i < t->used || (t->fatal && i == t->used);
+        bool next = i == (t->used + t->fatal) % n, known = t->debug || p->super || (next && p->peek);
         if (next) {
-            lc_panel(c, x - 3, y - 3, size + 6, size + 6, size, GOLD, 255);
+            lc_panel(c, x - 2, y - 2, size + 4, size + 4, size, GOLD, 255);
         }
-        lc_panel(c, x, y, size, size, size * .5f, INK, 255);
-        if (i < t->used) {
-            continue;
-        }
-        if ((next && t->fatal) || ((t->debug ? t->dummy : p->fakes) & bit)) {
-            lc_image(c, "used", x, y, size, size, 255);
-        } else if (!known) {
-            lc_image(c, "unknown", x, y, size, size, 255);
-        } else if (occupied(t) & bit) {
-            lc_panel(c, x + 3, y + 3, size - 6, size - 6, size * .5f, GOLD, 255);
-            lc_panel(c, x + size * .32f, y + size * .32f, size * .36f, size * .36f, size, RED, 255);
-        }
+        const char *image = spent                                      ? "used"
+                            : ((t->debug ? t->dummy : p->fakes) & bit) ? "slotbrass"
+                            : !known                                   ? "unknown"
+                            : (occupied(t) & bit)                      ? "slotlive"
+                                                                       : "slotempty";
+        lc_image(c, image, x, y, size, size, 255);
     }
     lc_center(c, 1050, 322, 214, 15, PAPER, "%d LEFT    /    %d LOADED", t->capacity - t->used, loaded(t));
     if (t->debug || p->super || p->peek) {
@@ -166,7 +170,7 @@ static void hand(const Table *t, const LcRound *r, LcCanvas *c) {
     if (t->drag >= 0) {
         bool ok = drop(r->pointer);
         unsigned color = ok ? GOLD : EDGE;
-        lc_panel(c, 340, 158, 600, 330, 8, INK, ok ? 150 : 100);
+        lc_panel(c, 340, 158, 600, 330, 8, INK, ok ? 94 : 54);
         lc_line(c, 340, 158, 940, 158, 3, color, 255);
         lc_line(c, 340, 488, 940, 488, 3, color, 255);
         lc_line(c, 340, 158, 340, 488, 3, color, 255);

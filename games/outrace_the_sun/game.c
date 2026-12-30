@@ -197,9 +197,10 @@ static void step(void *data, LcRound *r) {
     }
     finish(g, r);
     Car *p = g->car;
-    if (!p->finish && !r->sound[0] && g->t % 60 == 1) {
-        const char *const sounds[] = {"motor0", "motor1", "motor2", "motor3", "motor4"};
-        lc_sound(r, sounds[(int)lc_clamp(roundf(p->speed / 15), 0, 4)]);
+    if (!p->finish) {
+        float fraction = lc_clamp(fabsf(p->speed) / 60, 0, 1);
+        lc_loop_at(r, 0, "motor", lc_vmul(g->eye, .17f), 3, 30, .055f + .045f * fraction,
+                   .7f + .85f * fraction);
     }
     chase(g, false);
 }

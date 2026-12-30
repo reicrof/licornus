@@ -35,11 +35,18 @@ static void movement(void) {
     assert(clear(out, .35f));
     Contact c = solid_hit((LcVec){0, 1, 0}, (LcVec){17, 0, 0}, foam);
     assert(c.kind == WALL && c.normal.x == -1 && fabsf(c.time * 17 - 15.945f) < .001f);
-    for (int k = 0; k < 200; k++) {
-        LcXZ p = scatter(&r, (LcXZ){16, 16}, true);
-        float d = lc_dist(p, (LcXZ){15.449f, 15.449f});
-        assert(clear(p, .55f) && d >= 2.9999f && d < 6.0001f);
+    g.count = 1;
+    g.darts[0] = (Dart){.at = {15.8f, 1, 0}, .v = {30, 0, 0}, .flying = true};
+    projectiles(&g, &r);
+    assert(g.darts->spent && g.darts->v.x < 0 && g.darts->at.y > .9f);
+    bool rebound = false;
+    for (int j = 0; j < 180; j++) {
+        g.tick++;
+        projectiles(&g, &r);
+        assert(g.darts->at.y >= foam - .0001f);
+        rebound |= g.darts->v.y > 0 && g.darts->at.y < .1f;
     }
+    assert(rebound && !g.darts->flying && g.darts->at.x < 15.9f);
     LcVec relative = {.6f, .9f, 0};
     assert(lc_cast_capsule(relative, (LcVec){-1, 0, 0}, .405f, .35f, 1.45f) < .2f);
     assert(lc_cast_capsule((LcVec){0, 1.9f, 0}, (LcVec){0, -.2f, 0}, .405f, .35f, 1.45f) < .23f);
@@ -56,15 +63,20 @@ static void ammo(void) {
         g.tick++;
         projectiles(&g, &r);
     }
-    assert(p->score == 1 && q->loaded && !g.darts[0].flying && g.count == 1);
+    assert(p->score == 1 && q->loaded && g.darts[0].spent && g.count == 1);
+    while (g.darts->flying && g.tick < 180) {
+        g.tick++;
+        projectiles(&g, &r);
+    }
+    assert(p->score == 1 && !g.darts->flying);
     place(p, g.darts[0].at.x, g.darts[0].at.z);
-    g.tick = 30;
+    g.darts->ready = g.tick + 1;
     collect(&g, &r);
     assert(!p->loaded);
-    g.tick = 31;
+    g.tick++;
     collect(&g, &r);
-    assert(p->loaded && p->reload == 58 && !g.count);
-    g.tick = 57;
+    assert(p->loaded && p->reload == g.tick + 27 && !g.count);
+    g.tick += 26;
     assert(!fire(&g, &r, 0));
     g.tick++;
     assert(fire(&g, &r, 0));
@@ -185,7 +197,7 @@ int main(void) {
             assert(total == n + 20 + g.added && g.count <= DARTS);
             for (int j = 0; j < g.count; j++) {
                 if (!g.darts[j].flying) {
-                    assert(clear(lc_xz(g.darts[j].at), .549f));
+                    assert(clear(lc_xz(g.darts[j].at), foam - .001f));
                 }
             }
         }

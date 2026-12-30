@@ -3,6 +3,36 @@
 
 static void close_to(float got, float want) { assert(fabsf(got - want) < .0001f); }
 int main(void) {
+    LcBindings keys = {0};
+    bindings(NULL, &keys);
+    assert(keys.actions[0].keys[0] == 'E' && keys.actions[0].bit == ACTION && (keys.startHeld & ACTION));
+    Mile mile = {.winner = -1};
+    LcRound input = {.dt = 1.f / 60, .held = ACTION, .count = 1};
+    Lane *lane = mile.lane;
+    for (int n = 0; n < 240; ++n) {
+        step(&mile, &input);
+    }
+    assert(lane->drinking && lane->lift > .37f);
+    close_to(lane->runner.drunk, .5f);
+    input.held = BOOST;
+    for (int n = 0; n < 90; ++n) {
+        step(&mile, &input);
+    }
+    assert(lane->runner.speed > 20);
+    input.held |= ACTION;
+    step(&mile, &input);
+    assert(!lane->drinking && lane->action == DRINK);
+    for (int n = 0; n < 90; ++n) {
+        step(&mile, &input);
+    }
+    assert(lane->drinking && lane->runner.drunk > .6f && !lane->runner.speed);
+    LcScene scene = {0};
+    Lane walking = {.runner = {.speed = 6}};
+    runner(&walking, &input, 0, 1, 0, &scene);
+    assert(!strcmp(scene.actor[0].clip, "carry_walk"));
+    walking.runner.speed = 13;
+    runner(&walking, &input, 0, 1, 0, &scene);
+    assert(scene.blend[0].weight > 0 && scene.blend[0].weight < 1);
     Runner p = {0};
     advance(&p, DRINK, 8);
     assert(p.drunk == 1 && p.stomach == 1 && !p.speed && !p.progress);

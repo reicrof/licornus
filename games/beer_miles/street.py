@@ -8,7 +8,22 @@ from blender_parts import read_scene, add_scene
 
 root = Path(sys.argv[-1])/'Assets/MiniGames/BeerMiles'
 lib = Library()
-names = add_scene(lib,read_scene(root/'Resources/BackBay/BeerMiles-BackBay.fbx'),'street')
+objects = read_scene(root/'Resources/BackBay/BeerMiles-BackBay.fbx')
+# The pavement and curb share a vertical plane at +/-11.5. Recess the
+# concealed edge and separate the expansion strips from the pavement.
+for obj in objects:
+    if not obj.name.startswith('Sidewalk_'):
+        continue
+    world = obj.matrix_world
+    local = world.inverted()
+    for vertex in obj.data.vertices:
+        p = world @ vertex.co
+        if abs(abs(p.x)-11.5) < .001 and (abs(p.z-.16) < .001 or abs(p.z+.12) < .001):
+            p.x *= 11.60/11.5
+        if abs(p.z-.163) < .0005:
+            p.z = .171
+        vertex.co = local @ p
+names = add_scene(lib,objects,'street')
 assert names == ['street','street2'], names
 # Decompose Sugamo's original OBJ into a gripped handle, rising foam and a
 # column scaled about its base. Keep only edge bands of the transparent shell.

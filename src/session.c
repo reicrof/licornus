@@ -432,6 +432,7 @@ void update(fw_game_t *g, bool paused) {
         if (a->round.winner != -1) {
             audio_stop_tracks(a);
             reward(a);
+            a->sessionTab = a->party;
             current(a)->played = true;
             a->play = -1;
             a->frame = 0;

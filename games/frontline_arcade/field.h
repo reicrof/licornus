@@ -8,8 +8,8 @@ static void ground(const Battle *g, LcScene *s, float now, float raise) {
     s->minimalHud = true;
     s->blackStage = true;
     lc_sunlight(s, (LcVec){-.56f, -1, .25f}, (LcVec){1.73f, 1.51f, 1.16f}, (LcVec){.68f, .69f, .78f});
-    lc_prop(s, "earth", 0, -.028f, 0, 0, 240, 0x4c3d26);
-    lc_prop(s, "earth", 0, 0, 0, 0, 9 * g->radius, 0x705c3b);
+    lc_prop(s, "earth", 0, s->sand.width ? -.12f : -.028f, 0, 0, 240, 0x4c3d26);
+    lc_prop(s, "earth", 0, s->sand.width ? -.085f : 0, 0, 0, 9 * g->radius, 0x705c3b);
     lc_prop(s, "line", 0, .016f, 0, 0, g->radius, 0xd3b273);
     unsigned seed = 4321;
     for (int i = 0; i < 190; i++) {
@@ -59,6 +59,9 @@ static void soldiers(const Battle *g, const LcRound *r, LcScene *s, float now, b
                      : melee  ? (48 - p->swing) * dt
                               : now + i * .23f;
         lc_actor(s, i, p->pos.x, 0, p->pos.z, yaw, clip, time);
+        if (g->ragdolls && !salute && !p->hp) {
+            lc_fall(s, i, lc_xyz(lc_mul(p->dir, -2.4f), 2));
+        }
         lc_face(s, i, !p->hp ? "dead" : g->tick - p->pain < 24 ? "hurt" : "focused");
         lc_attach(s, i, "Head", "steel", (LcVec){0, 0, 0}, 0, 1, r->color[i]);
         if (salute) {
@@ -86,10 +89,21 @@ static void attackers(const Battle *g, LcScene *s, float now) {
     const unsigned color[] = {0x484830, 0x94251c, 0x141719};
     for (int i = 0; i < g->slots; i++) {
         const Enemy *e = g->enemy + i;
-        if (!e->maxSpeed || lc_dist(e->pos, g->focus) > (g->practice ? 14 : 34)) {
+        if (!e->maxSpeed || (!e->body && lc_dist(e->pos, g->focus) > (g->practice ? 14 : 34))) {
             continue;
         }
         float yaw = lc_bearing(e->dir);
+        if (e->death && e->body) {
+            int k = e->body - 1;
+            lc_actor(s, k, e->pos.x, 0, e->pos.z, yaw, "march", e->death * dt + i * .13f);
+            lc_face(s, k, "dead");
+            lc_fall(s, k, lc_xyz(lc_mul(e->dir, -2.8f), 2.4f));
+            lc_attach(s, k, "Head", "steel", (LcVec){0}, 0, 1, color[e->type]);
+            if (g->tick == e->death) {
+                lc_burst(s, LC_BLOOD, e->pos.x, 1, e->pos.z, 0xa12816, e->death + i);
+            }
+            continue;
+        }
         float fall = e->death ? lc_smooth((g->tick - e->death) / 25.f) : 0;
         if (!lc_extra(s, CROWD, lc_xyz(e->pos, 0), yaw, .92f,
                       e->death   ? "down"

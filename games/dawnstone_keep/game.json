@@ -13,12 +13,22 @@
     "features": [
       "humanoid.hands",
       "race_movement",
-      "character.controller"
+      "character.controller",
+      "round.stats",
+      "scene.labelFade",
+      "scene.groundWarning",
+      "scene.lights",
+      "scene.emission",
+      "scene.bloom",
+      "scene.sand",
+      "props.copies",
+      "scene.sandTracks"
     ],
     "parts": [
       "courtyard"
     ],
     "assets": [
+      "effects.warning",
       "props.keep",
       "images.tutorial"
     ]

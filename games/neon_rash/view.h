@@ -1,19 +1,23 @@
 #pragma once
-static void stadium(LcScene *s) {
-    s->night = s->blackStage = s->minimalHud = true;
+static void stadium(LcScene *s, float time) {
+    float beat = .5f + .5f * cosf(12.56637f * time);
+    lc_ion_stage(s, beat);
     lc_heading(s, "Neon Rash");
-    lc_sunlight(s, (LcVec){-.3f, -1, .35f}, (LcVec){.73f, .74f, .88f}, (LcVec){.7f, .72f, .88f});
-    lc_prop(s, "vault", 0, 0, 0, 0, 1, 0x100c1e);
-    lc_prop(s, "ribs", 0, 0, 0, 0, 1, 0x8935e8);
-    lc_box(s, 0, -.15f, 0, 195, .3f, 195, 0x130f1d);
-    lc_grid(s, 192, 10, .095f, .042f, 0x9518e8, 0x9518e8);
-    lc_prop(s, "rim", 0, 0, 0, 0, 1, 0xc651ff);
+    lc_prop(s, "vault", 0, 0, 0, 0, 1, 0x100923);
+    lc_ion_trim(s, "ribs", (LcVec){0}, 0, 1, 0x7623bc, 2 + beat);
+    lc_box(s, 0, -.15f, 0, 195, .3f, 195, 0x100b19);
+    unsigned first = s->boxes;
+    lc_grid(s, 192, 10, .113f, .027f, 0x820abe, 0x9f14da);
+    for (unsigned j = first; j < s->boxes; j++) {
+        s->radiance[j] = (uint8_t)(25 + 4 * beat);
+    }
+    lc_ion_trim(s, "rim", (LcVec){0}, 0, 1, 0xb650ff, 6 + beat);
     for (int i = 0; i < RAMPS; i++) {
         float yaw = ramp_angle(i);
         V center = lc_add(ramp(i), lc_mul(lc_forward(yaw), 3.5f));
         lc_prop(s, "ramp", center.x, 0, center.z, yaw, 1, 0x302645);
-        lc_prop(s, "left", center.x, 0, center.z, yaw, 1, 0x0cffff);
-        lc_prop(s, "right", center.x, 0, center.z, yaw, 1, 0x0cffff);
+        lc_ion_trim(s, "left", lc_xyz(center, 0), yaw, 1, 0x18ebff, 5);
+        lc_ion_trim(s, "right", lc_xyz(center, 0), yaw, 1, 0x18ebff, 5);
     }
 }
 static void dash(LcCanvas *c, float x, float y, float width, const char *name, float k, unsigned color) {
@@ -86,12 +90,27 @@ static void rider(const LcRound *r, LcScene *s, unsigned i, const Rider *p) {
     }
     unsigned first = s->props;
     bike(s, r, i, v, y, p->heading, p->thrown, p->charge);
+    V rear = lc_sub(v, lc_mul(lc_forward(p->heading), 1.28f));
+    if (lc_dist(lc_xz(s->eye), v) < 32) {
+        lc_ion_light(s, lc_xyz(v, y + .38f), color, p->boost ? 10 : 5, 3.45f);
+        lc_ion_light(s, lc_xyz(rear, y + .42f), color, 4, 2.2f);
+        if (!(r->tick % 2) && p->speed > 1) {
+            lc_emit(s, lc_xyz(rear, y + .36f), color, r->tick * 17 + i,
+                    (LcParticles){.count = 5,
+                                  .life = .19f,
+                                  .radius = .124f,
+                                  .endRadius = .012f,
+                                  .spread = .53f,
+                                  .velocity = {0, .67f, 0},
+                                  .opacity = .71f});
+        }
+    }
     s->actorPitch[i] = -p->slope;
     for (unsigned j = first; j < s->props; j++) {
         s->propTilt[j] = -p->slope;
     }
     if (p->raise > 0) {
-        lc_prop(s, "guard", v.x, y, v.z, p->heading, p->raise, p->spark > 0 ? 0xffffff : 0x64fcff);
+        lc_ion_trim(s, "guard", lc_xyz(v, y), p->heading, p->raise, p->spark > 0 ? 0xffffff : 0x64fcff, 6);
     }
     if (!p->disc.active && !p->respawn) {
         lc_ion_wrist(s, i, .48f, color);
@@ -104,36 +123,80 @@ static void rider(const LcRound *r, LcScene *s, unsigned i, const Rider *p) {
         lc_burst(s, LC_SPARK, v.x, y + .97f, v.z, 0xffcd70, r->tick + i);
     }
 }
+static void rail(LcScene *s, LcVec a, LcVec b, float width, unsigned dye, float gain) {
+    if (gain > 0 && lc_segment(s, a, b, width, dye)) {
+        lc_emission(s, gain);
+    }
+}
+// Retain the collision history intact. Render the newest nearby segments first,
+// reserving the brightest edges for the visible section of each ribbon.
 static void walls(const Arena *a, const LcRound *r, LcScene *s) {
     const Rider *watch = a->riders + a->watch;
+    float time = fminf(r->time, 90);
     for (int pass = 0; pass < 2; pass++) {
         for (unsigned i = 0; i < r->count; i++) {
             const Rider *p = a->riders + i;
-            V top = p->pos;
-            float y = p->height;
-            for (int j = p->head - 1; j >= p->tail && s->boxes + 2 < LC_BOXES; j--) {
+            // Pin the visible ribbon to the rear wheel between simulation
+            // samples. In a side view it should reach all the way to the bike.
+            V rear = lc_mul(lc_forward(p->heading), -1);
+            bool attached = p->hp < 3;
+            V end = attached ? lc_add(p->pos, lc_mul(rear, 1.38f)) : p->pos;
+            float height = p->height - (attached ? 1.38f * sinf(p->slope) : 0);
+            for (int j = p->head - 1; j >= p->tail && s->boxes + 5 <= LC_BOXES; j--) {
                 const Wall *w = p->wall + j % SEGMENTS;
-                float d = lc_dist(w->b, watch->pos);
-                bool local = d < 33;
-                // The court walls are opaque. Clip foreground pieces that would
-                // cover the watched bike as the player orbits the camera.
-                bool occludes = d < 10 && lc_segment_gap(lc_xz(s->eye), watch->pos, w->a, top) < .44f;
-                if (local == (pass == 0) && d < 115 && !occludes &&
-                    (i != a->watch || d > 6 || r->time - w->birth > .4f)) {
-                    float faded = lc_smooth((8 - fminf(r->time, 90) + w->birth) / .3f);
-                    unsigned hue = r->color[i];
-                    if (lc_dist(top, w->a) > 4.9f) {
-                        top = w->b;
+                if (attached && time - w->birth < .2f && lc_dot(lc_sub(w->a, p->pos), rear) <= 1.38f) {
+                    continue;
+                }
+                attached = false;
+                float distance = lc_dist(w->b, watch->pos);
+                bool near = distance < 31;
+                if (near == (pass == 0) && distance < 120 && lc_dist(w->a, end) > .02f) {
+                    if (lc_dist(end, w->a) > 4.9f) {
+                        end = w->b;
+                        height = w->y;
                     }
-                    lc_beam(s, w->a.x, w->a.z, top.x, top.z, w->y + .675f, .057f, 1.35f,
-                            lc_ion_glow(hue, .59f * faded));
-                    if (local) {
-                        lc_segment(s, lc_xyz(w->a, 1.35f + w->y), lc_xyz(top, 1.35f + y), .092f,
-                                   lc_ion_glow(hue, 1.52f * faded));
+                    float age = time - w->birth, fade = lc_smooth((8 - age) / .38f);
+                    float beat = .5f + .5f * cosf(12.56637f * r->time);
+                    unsigned dye = r->color[i];
+                    if (fade <= 0) {
+                        end = w->a;
+                        height = w->y;
+                        continue;
+                    }
+                    // The opaque core is hidden only when it occludes the
+                    // watched rider. The two low streaks still show its route.
+                    bool across =
+                        distance < 10 && lc_segment_gap(lc_xz(s->eye), watch->pos, w->a, end) < .86f;
+                    LcVec low = lc_xyz(w->a, w->y + .067f), lowEnd = lc_xyz(end, height + .067f);
+                    if (near) {
+                        rail(s, low, lowEnd, .086f, dye, fade * (4 + beat * 2));
+                    }
+                    if (!across) {
+                        float h = 1.34f;
+                        // Tilt each strip between the same samples as the rails. Flat
+                        // boxes here left stair steps along the airborne ribbon.
+                        LcBox *panel = lc_segment(s, lc_xyz(w->a, w->y + h * .5f),
+                                                  lc_xyz(end, height + h * .5f), .046f, dye);
+                        if (panel) {
+                            panel->size.y = h * fmaxf(.5f, cosf(panel->tilt));
+                            panel->size.z += .026f;
+                            lc_emission(s, fade * (.62f + .12f * beat));
+                        }
+                        LcVec high = lc_xyz(w->a, w->y + h), highEnd = lc_xyz(end, height + h);
+                        rail(s, high, highEnd, .068f, dye, fade * (6 + beat * 3));
+                        if (near) {
+                            rail(s, lc_vlerp(low, high, .72f), lc_vlerp(lowEnd, highEnd, .72f), .022f, dye,
+                                 fade * 2.2f);
+                            rail(s, lc_vlerp(low, high, .27f), lc_vlerp(lowEnd, highEnd, .27f), .018f, dye,
+                                 fade * 1.6f);
+                        }
+                    } else {
+                        rail(s, lc_xyz(w->a, w->y + .23f), lc_xyz(end, height + .23f), .058f, dye,
+                             fade * 2.8f);
                     }
                 }
-                top = w->a;
-                y = w->y;
+                end = w->a;
+                height = w->y;
             }
         }
     }
@@ -141,7 +204,7 @@ static void walls(const Arena *a, const LcRound *r, LcScene *s) {
 static void draw(const void *data, const LcRound *r, LcScene *s) {
     const Arena *a = data;
     const Rider *p = a->riders + a->watch;
-    stadium(s);
+    stadium(s, r->time);
     float angle = p->heading + (a->watch ? a->orbit : p->aim);
     LcVec forward = lc_aim(LC_PI - angle, a->watch ? a->pitch : p->pitch);
     LcVec focus = lc_xyz(lc_add(p->pos, lc_mul(flank(lc_forward(angle)), .75f)), p->height + 1.35f);
@@ -186,7 +249,7 @@ static void intro(const void *state, const LcPregameContext *c, const LcPresenta
     (void)state;
     (void)o;
     LcRound r = lc_pregame_round(c);
-    stadium(s);
+    stadium(s, r.time);
     float age = time->elapsed, opening = expansion(c->count);
     float t = lc_smooth((age - opening) / 2.2f);
     unsigned current =
@@ -201,6 +264,7 @@ static void intro(const void *state, const LcPregameContext *c, const LcPresenta
     LcVec eye =
         lc_vadd(at, lc_xyz(lc_add(lc_mul(angle, 3.12f + 2.88f * t), (V){.75f * t, 0}), .44f * (1 - t)));
     lc_look_at(s, eye, lc_vadd(at, (LcVec){.75f * t, 0, 0}), LC_PI / 3);
+    lc_ion_light(s, lc_xyz(seat, .42f), r.color[current], 7, 4);
     for (unsigned i = 0; i < c->count; i++) {
         float a = 2 * LC_PI * i / c->count;
         V where = lc_mul(lc_forward(a), 89);

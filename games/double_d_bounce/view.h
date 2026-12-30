@@ -30,7 +30,7 @@ static void label_player(LcCanvas *c, LcLabels *labels, const LcRound *r, unsign
         if (fabsf(left + 54 - x) > 8) {
             lc_line(c, x, y - 22, left + 54, top + 22, 1, r->color[i], 216);
         }
-        lc_panel(c, left, top, 108, 22, 4, 0x281627, 190);
+        lc_panel(c, left, top, 108, 22, 4, 0x281627, 144);
         lc_name(c, left + 5, top + 2, 67, 14, 0xfffffd, i);
         lc_text(c, left + 76, top + 2, 29, 14, p->bubble ? 0x8fcdff : 0xffdc8b, "%d", points(p));
         break;
@@ -79,7 +79,12 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         lc_prop(s, "mask", p->x, p->y, z, 0, 1, 0xffffff);
         lc_prop(s, "body", p->x, p->y, z, 0, 1, r->color[i]);
         if (!i) {
-            ellipse(s, p->x, p->y - .64f, z + .05f, .17f, .10f, 0xffffff);
+            float px, py;
+            if (lc_project(s, (LcVec){p->x, p->y, z}, &px, &py)) {
+                float d =
+                    (p->bubble ? 2.45f : 1.92f) * (1 + .045f * sinf(5 * r->time)) * 720 / s->orthoHeight;
+                lc_marker(&s->canvas, "aura", px, py, d, d, 0xffffff, 244);
+            }
         }
     }
     if (!r->practice) {

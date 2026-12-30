@@ -55,7 +55,14 @@ static void draw_bird(const Forest *g, const LcRound *r, LcScene *s, unsigned i)
     }
     float y = fmaxf(0, b->y - .07f * b->death) + .07f * sinf(LC_PI * b->walk);
     if (b->hp) {
-        lc_ring(s, p.x, y + .035f, p.z, .48f, i ? .045f : .075f, r->color[i], 24);
+        float x, y0, u, v;
+        LcVec at = {p.x, y + .035f, p.z};
+        LcVec edge = lc_vadd(at, (LcVec){cosf(s->yaw) * .52f, 0, sinf(s->yaw) * .52f});
+        if (lc_project(s, at, &x, &y0) && lc_project(s, edge, &u, &v)) {
+            float w = 2 * fabsf(u - x);
+            lc_marker(&s->canvas, "ring", x, y0, w, w * lc_clamp(-sinf(s->pitch), .24f, 1), r->color[i],
+                      i ? 175 : 245);
+        }
     }
     if (b->shock) {
         lc_ring(s, b->impact.x, .045f, b->impact.z, 1.575f * (1 - b->shock / 25.f), .065f, 0x76eedc, 24);
@@ -86,23 +93,14 @@ static void draw_bird(const Forest *g, const LcRound *r, LcScene *s, unsigned i)
         lc_player_label(s, i, (LcVec){p.x, y + .66f, p.z});
     }
     if (!g->bird->hp || i == 0) {
-        // Health is projected after the wall pass so it stays readable on the rim.
-        float dx = p.x - s->eye.x, dz = p.z - s->eye.z, dy = y - s->eye.y;
-        float forward = dx * sinf(s->yaw) - dz * cosf(s->yaw);
-        float z = forward * cosf(s->pitch) + dy * sinf(s->pitch);
-        if (z <= 0) {
+        float x, top;
+        if (!lc_project(s, (LcVec){p.x, y, p.z}, &x, &top)) {
             return;
         }
-        float k = 360 / (z * tanf(s->fov * .5f));
-        float x = 640 + (dx * cosf(s->yaw) + dz * sinf(s->yaw)) * k;
-        float top = 395 - (dy * cosf(s->pitch) - forward * sinf(s->pitch)) * k;
         for (int j = 0; j < 5; j++) {
-            float left = x + (j - 2) * 18 - 7;
-            bool on = j < b->hp;
-            lc_panel(&s->canvas, left, top + 5, 14, 15, 7, on ? (b->flash ? 0xff582f : 0xffbe35) : 0x171411,
-                     255);
-            lc_panel(&s->canvas, left + 7, top, 3, 6, 1, on ? 0x673416 : 0x141210, 255);
-            lc_panel(&s->canvas, left - 1, top + 4, 16, 7, 3, on ? 0x8c4e20 : 0x33291c, 255);
+            bool full = j < b->hp;
+            lc_marker(&s->canvas, full ? "seed" : "husk", x + (j - 2) * 21, top + 46, 24, 24,
+                      full && b->flash ? 0xff7044 : 0xffffff, full ? 255 : 183);
         }
     }
 }

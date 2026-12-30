@@ -4,6 +4,7 @@
 enum Signal { GREEN, TURN, CHARGE, RED, FADE, RETURN };
 enum { FINISH = 110, ROCKS = 120, WALLS = 13 };
 static const float guardDistance = FINISH + 3.5f;
+static const float blastRadius = 8, fuseSeconds = 3;
 enum Attack { NONE, THROW_BOMB, POUND, FEINT };
 typedef struct {
     float x, d;
@@ -22,6 +23,7 @@ typedef struct {
     unsigned wave;
     int faults, rock;
     bool outside, useItem;
+    LcGait gait;
 } Runner;
 typedef struct {
     Point at;
@@ -40,10 +42,14 @@ typedef struct {
     Point at, dir;
     float since, dive;
     unsigned owner, target, hit, bounces;
+    unsigned trail;
     bool clear;
 } Object;
 typedef struct {
     unsigned shotSeed;
+    LcSand sand;
+    LcSandTracks tracks;
+    unsigned skid;
     Prize prizes[PRIZES];
     Object objects[OBJECTS];
     unsigned itemSeed;
@@ -71,6 +77,7 @@ static float spawn(unsigned i, unsigned count) {
 }
 
 static void initialize(Race *c, LcRound *r) {
+    c->sand = (LcSand){.center = {0, 0, -58}, .width = 128};
     c->shotSeed = r->seed ^ 0x40f58c33u;
     c->until = 1.5f + lc_rand(r, 2001) * .001f;
     unsigned slots[LC_PLAYERS], spawnSeed = r->seed ^ 0x48de712;
@@ -361,10 +368,12 @@ static void finish_move(Race *c, LcRound *r, unsigned i, LcContacts hit) {
 }
 
 static void advance_race(Race *c, LcRound *r, LcRoster *team, unsigned mask) {
+    LcXZ from[LC_PLAYERS];
     for (unsigned i = 0; i < r->count; i++) {
         if (!c->runner[i].respawn) {
             team->body[i] = &c->runner[i].body;
         }
+        from[i] = (LcXZ){c->runner[i].body.x, -c->runner[i].body.distance};
     }
     for (unsigned i = 0; i < r->count; i++) {
         if ((mask & (1u << i)) && prepare_move(c, r, team, i)) {
@@ -384,6 +393,34 @@ static void advance_race(Race *c, LcRound *r, LcRoster *team, unsigned mask) {
         if (team->active & (1u << i)) {
             finish_move(c, r, i, team->contact[i]);
         }
+        Runner *p = c->runner + i;
+        LcCharacter *b = &p->body;
+        bool walking = !p->respawn && !b->down && b->rise <= r->time && !lc_crawling(b) && b->y <= .01f;
+        lc_sand_step(&c->sand, &p->gait, r->tick, from[i], (LcXZ){b->x, -b->distance}, walking);
+    }
+}
+
+#include "guard.inc"
+
+// Spend the final part of the existing throw sliding to the warning centre.
+// The drawn trajectory and the swept contact use the same landing point.
+static const float touchdown = 1.37f, flight = 1.53f;
+static LcXZ bomb_position(const Race *c, float elapsed) {
+    LcVec palm = guardPalm[GUARD_KEYS - 1];
+    LcXZ end = {c->bomb.x, -c->bomb.d};
+    LcXZ incoming = lc_sub((LcXZ){palm.x, palm.z - guardDistance}, end);
+    float left = lc_clamp((flight - elapsed) / (flight - touchdown), 0, 1);
+    return lc_add(end, lc_mul(lc_limit(incoming, 1.65f), left * left));
+}
+
+static void bomb_contact(Race *c, unsigned tick, float time, float dt, bool blast) {
+    float elapsed = time - c->launch;
+    if (elapsed >= touchdown && elapsed - dt < flight) {
+        lc_sand_track(&c->sand, &c->tracks, &c->skid, tick, LC_TRACK_SKID, bomb_position(c, elapsed - dt),
+                      bomb_position(c, elapsed));
+    }
+    if (blast) {
+        lc_imprint(&c->sand, tick, (LcVec){c->bomb.x, 0, -c->bomb.d}, 0, true);
     }
 }
 
@@ -398,6 +435,9 @@ static void step(void *data, LcRound *r) {
     }
     signal_step(c, r);
     bool blast = c->fuse > 0 && r->time >= c->fuse;
+    if (c->thrown || c->fuse) {
+        bomb_contact(c, r->tick, r->time, r->dt, blast);
+    }
     if (blast) {
         lc_sound(r, "blast");
     }
@@ -426,7 +466,8 @@ static void step(void *data, LcRound *r) {
         c->explosion = r->time;
         for (unsigned j = 0; j < c->wallCount; j++) {
             Wall *w = c->walls + j;
-            if (!w->broken && hypotf(c->bomb.x - w->at.x, c->bomb.d - w->at.d) < 8 + w->width * .5f) {
+            if (!w->broken &&
+                hypotf(c->bomb.x - w->at.x, c->bomb.d - w->at.d) < blastRadius + w->width * .5f) {
                 w->broken = r->time;
             }
         }
@@ -445,6 +486,13 @@ static void step(void *data, LcRound *r) {
         if (!r->practice) {
             finish_audio(&c->audio, p->body.distance >= FINISH);
         }
+        float progress[LC_PLAYERS];
+        for (unsigned i = 0; i < r->count; i++) {
+            progress[i] = c->runner[i].body.distance;
+            lc_stat(r, i, 0, "Distance", "%.1f m", progress[i]);
+            lc_stat(r, i, 1, "Faults", "%d", (int)c->runner[i].faults);
+        }
+        lc_rank_progress(r, progress, leader);
         lc_win(r, leader);
     }
 }

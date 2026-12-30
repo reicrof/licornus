@@ -132,9 +132,12 @@ int main(int argc, char **argv) {
         Decals d;
         return decals_read(&d, argv[1]) ? 0 : 1;
     }
-    if (!strcmp(argv[2], "--logos") || !strcmp(argv[2], "--blood")) {
+    if (!strcmp(argv[2], "--warning") || !strcmp(argv[2], "--blood")) {
+        return valid_effect_sheet(argv[1], argv[2] + 2) ? 0 : 1;
+    }
+    if (!strcmp(argv[2], "--logos")) {
         SDL_Surface *png = SDL_LoadPNG(argv[1]);
-        bool valid = png && png->w == 512 && png->h == (!strcmp(argv[2], "--blood") ? 512 : 384);
+        bool valid = png && png->w == 512 && png->h == 384;
         SDL_DestroySurface(png);
         return valid ? 0 : 1;
     }

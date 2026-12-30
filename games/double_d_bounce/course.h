@@ -51,7 +51,7 @@ static void compress(Spring *p, float dy, float dx) {
     p->speed = fmaxf(-7, p->speed + .3f * dy);
 }
 static float launch(const Spring *p, bool boost) {
-    float size = .8f * (p->depth - .45f) / 1.25f + .2f * (p->width - 2.3f) / 1.3f;
+    float size = .8f * (p->depth - .45f) / 1.25f + .2f * (fminf(3.6f, p->width) - 2.3f) / 1.3f;
     float speed = boost ? 14 * (1 + .35f * size) : 10.2f * (1 + .22f * size);
     return .2f + (speed - .2f) * .8660254f;
 }

@@ -43,5 +43,11 @@ def export(motion, write):
     write('raise_pint',3,samples(raise_pint))
     write('sip',.38,samples(sip,21))
     write('carry',.5,samples(carry,46))
+    # Preserve hand contact through the full walk/run blend.
+    from walk_clips import export as walks
+    def carry_walk(name, duration, frames):
+        if name == 'walk':
+            write('carry_walk', duration, [hold(p) for p in frames])
+    walks(motion, carry_walk)
     write('retch',4.5,samples(retch,46))
     write('belch',1,samples(belch))

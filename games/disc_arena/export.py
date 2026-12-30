@@ -20,7 +20,7 @@ lib = Library()
 
 def stage():
     for name, mesh in [('floor','Octagonal floor'), ('core','Graphite center'),
-                       ('seams','Floor and wall seams'), ('ribs','Dome ribs'), ('dome','Closed dome')]+[
+                       ('seams','Floor and wall seams')]+[
             ('edge'+str(i),group+' landable edges') for i,group in enumerate(groups)]:
         points, faces = unity_mesh(art/(mesh+'.asset'))
         v = [(x,y,-z) for x,y,z,*_ in points]
@@ -92,6 +92,7 @@ def shields():
                 if math.hypot(*a)<=1.01 and math.hypot(*b)<=1.01:
                     hexes.append((a,b))
     wire('lattice',hexes,.007)
+    wire("rim",loop(circle(1,0,0,96)),.023)
     sphere=[]
     for k in range(6):
         t=k*math.pi/6
@@ -100,6 +101,29 @@ def shields():
         y=j*.25
         sphere.extend(loop([(x,y,z) for x,z,_ in circle(math.sqrt(1-y*y),0,0,32)]))
     wire('shell',sphere,.008)
+
+
+def vault():
+    # Tangent to the octagon at the bottom, circular at the crown.
+    v,n,t,ribs=[],[],[],[]
+    for row in range(33):
+        q=math.pi*.5*row/32
+        for col in range(128):
+            a=math.tau*col/128
+            r=18/math.cos((a+math.pi/8)%(math.pi/4)-math.pi/8)
+            r=(18+(r-18)*math.cos(q)**4)*math.cos(q)
+            v.append((r*math.sin(a),5+11*math.sin(q),r*math.cos(a)))
+            n.append((-math.cos(q)*math.sin(a),-18/11*math.sin(q),-math.cos(q)*math.cos(a)))
+            if not row: continue
+            i=row*128+col
+            j=row*128+(col+1)%128
+            t.append((i-128,j-128,i))
+            if row<32: t.append((j-128,j,i))
+            if not col%8: ribs.append((v[i-128],v[i]))
+            if row in (4,9,15,22,29) and col==127:
+                ribs.extend((v[i-127+k],v[i-127+(k+1)%128]) for k in range(128))
+    lib.add('dome',v,n,t,rough=.55)
+    wire('ribs',ribs,.024)
 
 
 def pulse():
@@ -117,8 +141,10 @@ def pulse():
 
 groups=['Cyan','Yellow','Magenta','Electric green']
 stage()
+vault()
 shields()
-pulse()
-import_media(folder,project)
 lib.save(folder/'assets/parkour.glb')
-animations.export(root,game=folder.name)
+if '--geometry' not in sys.argv:
+    pulse()
+    import_media(folder,project)
+    animations.export(root,game=folder.name)

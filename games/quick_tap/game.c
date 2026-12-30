@@ -1,6 +1,6 @@
 #include <licornus/game.h>
 typedef struct {
-    int charges, taps, sequence;
+    int charges, taps, sequence, streak, best;
     float next, press, think, trail[5];
 } Player;
 typedef struct {
@@ -62,6 +62,17 @@ static void initialize(void *data, LcRound *r, const LcPregameContext *context) 
         c->player[i] = (Player){.charges = 5, .press = -1, .think = .55f + .001f * lc_rand(r, 1200)};
     }
 }
+static void results(const Counter *c, LcRound *r) {
+    for (unsigned i = 0; i < r->count; ++i) {
+        const Player *p = c->player + i;
+        lc_stat(r, i, 0, "Taps landed", "%d", p->taps);
+        lc_stat(r, i, 1, "Share", "%.1f%%", c->hits ? 100.0 * p->taps / c->hits : 0);
+        lc_stat(r, i, 2, "Final tap", "%d / %d", p->sequence, c->target);
+        lc_stat(r, i, 3, "Best streak", "%d", p->best);
+    }
+    // Only the decisive tap wins. Total taps do not determine placement.
+    lc_win(r, c->hits ? c->last : -2);
+}
 static void step(void *data, LcRound *r) {
     Counter *c = data;
     // Let the decisive strike reach the button even after input locks.
@@ -79,13 +90,13 @@ static void step(void *data, LcRound *r) {
     if (c->locked) {
         ending(c, r);
         if (r->time - c->endTime >= c->reveal + 5) {
-            lc_win(r, c->last);
+            results(c, r);
         }
         return;
     }
     if (r->time >= 60) {
         if (!c->hits) {
-            lc_win(r, -2);
+            results(c, r);
             return;
         }
         lock(c, r);
@@ -114,6 +125,10 @@ static void step(void *data, LcRound *r) {
         p->press = r->time;
         p->trail[p->taps % 5] = r->time;
         p->taps++;
+        p->streak = p->sequence == c->hits ? p->streak + 1 : 1;
+        if (p->streak > p->best) {
+            p->best = p->streak;
+        }
         c->last = (int)i;
         p->sequence = ++c->hits;
         if (c->hits == c->target) {

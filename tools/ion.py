@@ -110,3 +110,5 @@ if __name__ == '__main__':
     equipment(src,'Disc',lib)
     lib.save(root/'assets/ion_disc.glb')
     suits(src, *bindings(assets))
+    from ion_guard import guard
+    guard(assets.parent)

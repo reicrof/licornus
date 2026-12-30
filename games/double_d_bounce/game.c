@@ -23,9 +23,24 @@ static void initialize(void *data, LcRound *r, const LcPregameContext *context) 
     Bounce *b = data;
     *b = (Bounce){.count = r->practice ? 1 : r->count, .seed = r->practice ? 2026 : r->seed, .speed = 2.4f};
     refresh(b->spring, b->seed, 0);
+    // Enlarge only the starting pair. Keep the course's generated rhythm beyond it.
+    float w = fmaxf(5.4f, b->count * .84f + .5f);
+    Spring *start = b->spring;
+    start->width = w;
+    start->heart = false;
+    start->x = 0;
+    // Fit the two adjacent pads between the start and the next regular pairs.
+    for (int sign = -1; sign <= 1; sign += 2) {
+        Spring *next = &b->spring[sign < 0 ? SPRINGS - 1 : 1];
+        const Spring *far = &b->spring[sign < 0 ? SPRINGS - 2 : 2];
+        float edge = 9.4f - far->width * .5f;
+        next->width = fminf(next->width, edge - w * .5f - .5f);
+        next->x = sign * (edge + w * .5f) * .5f;
+    }
     for (unsigned i = 0; i < b->count; i++) {
-        b->seat[i] = (Jumper){.x = (i % 4 - 1.5f) * .3f,
-                              .y = b->spring->y + .65f + i / 4 * .85f,
+        int slot = (i + b->count / 2) % b->count;
+        b->seat[i] = (Jumper){.x = start->x + (slot - (b->count - 1) * .5f) * .84f,
+                              .y = start->y + .65f,
                               .support = -1,
                               .home = i ? (int)lc_rand(r, 13) - 6.f : 0,
                               .timing = lc_rand(r, 52) * .01f + .34f};

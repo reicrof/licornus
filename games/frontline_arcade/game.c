@@ -11,8 +11,35 @@ static void bindings(const LcPregameContext *ctx, LcBindings *keys) {
     lc_bind(keys, "reload", RELOAD, 'R', 0);
     lc_bind(keys, "dodge", ROLL, LC_KEY_SPACE, 0);
 }
+enum { SAND = 1, DEATHS };
+static void tutorial(const LcPregameContext *ctx, LcTutorial *t) {
+    const char *choices[] = {"Flat sand", "Sand tracks and craters", "Animated deaths", "Ragdoll deaths"};
+    for (int j = 0; j < 4; j++) {
+        LcGuideBlock *b = lc_guide_add(t, LC_GUIDE_CHOICE, choices[j]);
+        if (!b) {
+            return;
+        }
+        b->id = j / 2 + 1;
+        b->value = j % 2;
+        b->selected = ctx->settings.round.value[j / 2] == b->value;
+        b->disabled = !ctx->authority;
+    }
+}
+static LcConfigureResult configure(const LcPregameContext *ctx, const LcTutorialAction *a,
+                                   LcSettings *out) {
+    if (!ctx->authority || ctx->local >= LC_PLAYERS || a->player != ctx->players[ctx->local].id ||
+        a->session != ctx->session || a->round != ctx->round || (a->id != SAND && a->id != DEATHS) ||
+        (a->value != 0 && a->value != 1)) {
+        return LC_REJECT_CHANGE;
+    }
+    out->round.value[a->id - 1] = a->value;
+    return LC_RESTART_PRACTICE;
+}
+static void plant(Battle *g, int slot, LcXZ from, LcXZ to, bool grounded) {
+    lc_sand_step(&g->sand, &g->gait[slot], g->tick, from, to, grounded);
+}
 static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
-    (void)context;
+
     int n = r->practice ? 1 : (int)lc_clamp(r->count, 1, CAP);
     Battle *g = data;
     *g = (Battle){.n = n,
@@ -23,6 +50,12 @@ static void initialize(void *data, LcRound *r, const LcPregameContext *context) 
                   .radius = fminf(20, 8 * sqrtf(n)),
                   .spawn = r->practice ? .3f : 1,
                   .cratesAt = r->practice ? 240 : 1800};
+    if (context) {
+        g->ragdolls = context->settings.round.value[DEATHS - 1] == 1;
+        if (context->settings.round.value[SAND - 1] == 1) {
+            g->sand.width = 2 * g->radius + 32;
+        }
+    }
     for (int i = 0; i < n; i++) {
         float yaw = -2 * LC_PI * i / n;
         g->p[i] = (Soldier){.pos = wheel(yaw, g->radius * .55f),
@@ -169,9 +202,22 @@ static void step(void *data, LcRound *r) {
         lc_sound(r, "officerwhistle0");
     }
     for (int i = 0; i < g->n; i++) {
+        LcXZ from = g->p[i].pos;
         player(g, r, i, i ? rival(g, r, i) : controls(g, r));
+        plant(g, i, from, g->p[i].pos, g->p[i].hp && !g->p[i].roll);
+    }
+    LcXZ prior[SLOTS];
+    if (g->sand.width) {
+        for (int i = 0; i < g->slots; i++) {
+            prior[i] = g->enemy[i].pos;
+        }
     }
     enemies(g, r);
+    if (g->sand.width) {
+        for (int i = 0; i < g->slots; i++) {
+            plant(g, CAP + i, prior[i], g->enemy[i].pos, alive(g->enemy + i));
+        }
+    }
     projectiles(g, r);
     supplies(g, r);
     if (g->p->hp > 0 && g->p->hp <= 2 && !(g->tick % 75)) {
@@ -194,11 +240,15 @@ static void step(void *data, LcRound *r) {
 #include "hud.h"
 static void draw(const void *data, const LcRound *r, LcScene *s) {
     const Battle *g = data;
+    if (g->sand.width) {
+        s->sand = g->sand;
+        s->sand.tick = g->tick;
+    }
     battlefield(g, r, s, -1);
     display(g, r, s);
 }
-LC_GAME(.id = "frontline_arcade", .actor_capacity = CROWD + 1, .state_size = sizeof(Battle),
-        .bindings = bindings, .initialize = initialize, .step = step, .draw = draw,
-        .practice = {.mode = LC_GAME_PRACTICE},
+LC_GAME(.id = "frontline_arcade", .actor_capacity = LC_PLAYERS, .configure = configure,
+        .tutorial = tutorial, .state_size = sizeof(Battle), .bindings = bindings, .initialize = initialize,
+        .step = step, .draw = draw, .practice = {.mode = LC_GAME_PRACTICE},
         .cinematic = {.policy = LC_FIRST_PER_SESSION, .timing = timing, .draw = intro},
         .badge = "Hold the line", .description = "Eliminate ten attackers without going down.")

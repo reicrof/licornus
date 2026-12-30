@@ -13,10 +13,22 @@ static void court_tests(void) {
     assert(!sight((LcVec){2.51f, .55f, 0}, (LcVec){2.51f, .55f, -7}, .08f));
     assert(sight((LcVec){0, 1, 0}, (LcVec){0, 1, -10}, .08f));
     assert(cast((LcVec){0, 9, 0}, (LcVec){0, 7, 0}, .36f).normal.y < 0);
+    LcVec corner = {17.22f, 4, 6.85f}, rise = {0, 14, 0};
+    Contact c = cast(corner, rise, disc_radius);
+    assert(c.t > 1.f / 14 && c.t < .4f && c.normal.y < 0 && c.normal.x < 0);
+    assert(fabsf(vault(along(corner, rise, c.t), disc_radius)) < .0001f);
     assert(fabsf(lc_ion_decay(36, 3)) < .001f && lc_ion_decay(36, 2.8f) > 0);
     assert(fabsf(lc_vlength(lc_ion_return((LcVec){0, 0, 24}, (LcVec){1, 0, 1}, 1.f / 60)) - 22) < .001f);
 }
 static void movement(void) {
+    LcRound r = {.time = .375f, .count = 1};
+    for (int k = 1; k <= 2; k++) {
+        LcScene s = {0};
+        Runner runner = {.speed = {4 * k, 0}, .thrown = 12, .grounded = true};
+        show_player(&runner, &r, &s, 0);
+        assert(s.upperBody == 1 && !strcmp(s.blend[0].clip, "serve"));
+        assert(!strcmp(s.actor[0].clip, k == 1 ? "walk" : "run") && s.actor[0].time == r.time);
+    }
     Runner p = {.grounded = true, .p = {0, 0, 1}, .battery = 1};
     float dt = 1.f / 60;
     acrobatics(&p, (Intent){.jump = true}, dt);

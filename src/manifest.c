@@ -13,6 +13,14 @@ bool valid_audio(const char *path) {
     return ok;
 }
 
+bool valid_effect_sheet(const char *path, const char *name) {
+    int width = !strcmp(name, "warning") ? 1024 : !strcmp(name, "blood") ? 512 : 0;
+    SDL_Surface *png = SDL_LoadPNG(path);
+    bool valid = png && png->w == width && png->h == 512;
+    SDL_DestroySurface(png);
+    return valid;
+}
+
 // The host and exported checker resolve the same implicit dependencies.
 // Every character has a body and idle pose, even a stationary one.
 static const struct {
@@ -30,7 +38,10 @@ static const struct {
     {"character.shove", LC_SHOVE, "animations.shove", {"sound.hit"}},
     {"character.tackle", LC_TACKLE, "animations.tackle", {"sound.hit", "sound.wind"}},
     {"character.ragdoll", LC_RAGDOLL, "animations.stumble", {"faces.hurt", "sound.fall"}},
-    {"character.dismember", LC_DISMEMBER, NULL, {"effects.blood", "sound.laser", "faces.hurt"}},
+    {"character.dismember",
+     LC_DISMEMBER,
+     "animations.crawl",
+     {"effects.blood", "sound.laser", "faces.hurt"}},
     {"character.throw", LC_THROW, NULL, {NULL}},
 };
 _Static_assert(MAX_MIXED_EFFECTS - MAX_EFFECTS >=
@@ -54,7 +65,13 @@ static bool feature(const char *name) {
            !strcmp(name, "scene.extras") || !strcmp(name, "props.copies") || !strcmp(name, "audio.loops") ||
            !strcmp(name, "audio.spatial") || !strcmp(name, "scene.bloom") ||
            !strcmp(name, "scene.lights") || !strcmp(name, "scene.emission") ||
+           !strcmp(name, "animation.upperBody") || !strcmp(name, "scene.sand") ||
+           !strcmp(name, "scene.sandTracks") || !strcmp(name, "props.scenery") ||
+           !strcmp(name, "props.gain") || !strcmp(name, "canvas.neon") || !strcmp(name, "canvas.tile") ||
+           !strcmp(name, "canvas.marker") || !strcmp(name, "scene.groundWarning") ||
            !strcmp(name, "scene.particles") || !strcmp(name, "scene.sun") ||
+           !strcmp(name, "canvas.sectors") || !strcmp(name, "animation.blend") ||
+           !strcmp(name, "input.startHeld") || !strcmp(name, "scene.labelFade") ||
            !strcmp(name, "media.collections");
 }
 bool manifest_id(const char *id) {
@@ -68,7 +85,7 @@ static AssetKind kind(const char *id) {
         return KINDS;
     }
     const char *name = dot + 1;
-    if (!strcmp(id, "effects.blood")) {
+    if (!strcmp(id, "effects.blood") || !strcmp(id, "effects.warning")) {
         return EFFECT_SHEET;
     }
     if (!strncmp(id, "faces.", 6)) {
@@ -374,7 +391,7 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
         m->preview = v->text[t->begin] == 't';
     }
     const unsigned limits[KINDS] = {512,       MAX_CLIPS, MAX_LIBRARIES, MAX_EFFECTS,
-                                    MAX_FACES, 1,         MAX_IMAGES,    16};
+                                    MAX_FACES, 2,         MAX_IMAGES,    16};
     unsigned counts[KINDS] = {0};
     const char *fields[] = {"features", "assets", "optionalAssets"};
     for (int k = 0; k < 3; k++) {
@@ -509,7 +526,7 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
         if (m->ion) {
             implied[total++] = "wardrobe.body7_0";
             implied[total++] = "wardrobe.body7_1";
-            implied[total++] = "wardrobe.helmet";
+            implied[total++] = "wardrobe.ion_guard";
         }
         for (unsigned t = 0; t < sizeof profiles / sizeof profiles[0]; t++) {
             if ((capabilities & profiles[t].ability) && profiles[t].clip) {

@@ -18,6 +18,7 @@ Under **Customize → Materials**, **Metal I** and **Metal II** control the two 
 
 In a release directory, start `app/licornus` on Linux or `app/licornus.exe` on Windows. Keep the adjacent assets, shaders, bundled games and licenses together. With the ZIP downloads, extract the application archive first. A Vulkan driver is required.
 
+* Scroll the game selector and long instructions with the wheel or drag the scrollbar. Use arrow keys, Page Up/Down, Home and End to navigate the game list. Reduced motion makes wheel scrolling immediate.
 * **Quick Play** opens a shared tutorial with rules, controls and optional illustrated content when you pick a game. Click **Try controls** or its practice viewport to experiment; Esc returns focus to the tutorial; Tab also does so unless the game binds it. Change **Bot rivals** there to restart practice with the new roster. Press Enter while navigating the tutorial or **Start round** to play. Games can bind Enter inside focused practice and live gameplay. Games can opt into an opening cinematic on their first play per session. Repeat rounds skip it; Home or a new Party series resets that history. Esc pauses the match. Enter or **Skip** votes to skip an opening; a strict majority of connected human participants is required. Bots do not vote, so the current one-human host needs one vote. Required briefings still run. Replays can be skipped immediately.
 * **Party Mode** starts with the selected pool and a random first game. Set a target from 1 to 25 wins and choose random without repeats, voting without repeats, or voting with repeats. Rematches are optional. The host draws one vote uniformly from the player and bot votes. It counts only played rounds when refilling the pool. Each winner gets one point. Draws leave the scores alone.
 * Hold **Backspace** to rewind a live round, interactive practice or Playground. Release it to play from the selected moment. Pausing preserves the buffer. A restart, roster change or new round clears it.
@@ -31,7 +32,7 @@ In a release directory, start `app/licornus` on Linux or `app/licornus.exe` on W
 | Quick Tap | Press Space or click the button. Your five charges refill one at a time. The last press at the target or the 60-second deadline wins. |
 | Ball Race | Roll with WASD or arrows. Brake by letting go. Reach the green center before your ball breaks. |
 | A Date With Her | Click or press 1–4 to answer. At 100 points, swim with WASD and boost with Space. |
-| Beer Miles | E drinks, W runs and Shift walks. Finish the beer and run 500 m. |
+| Beer Miles | Hold E to brake and drink. Keep holding until empty. W moves and Shift walks. Finish the beer and run 500 m. |
 | PachiPachi | Pick with A/D and send with Space or Enter. Neighbors react away from the receiver, then toward them. |
 | DoubleDBounce | A/D steers, Space jumps. Collect hearts and stay on the springs. Steer rescue bubbles with WASD. |
 | Lord of the Forest | WASD moves, mouse turns and Space flies. Click to peck or eat. Charge a slam in the air. |
@@ -66,7 +67,7 @@ cd build/linux-x64-release
 cp -a packages/neon_rash app/installed/
 ```
 
-Open **Quick Play** or **Party Mode** and click the two circular arrows in the upper right of the [game selector](docs/game-selector.png). Refresh keeps your current page and Party exclusions when those games are still available. The arena appears in Quick Play and Party Mode, and you can press **P** in Customize to see your rider on the bike. Return Home before removing or replacing the folder, then refresh again. Use only trusted packages. They execute native code inside the host process.
+Open **Quick Play** or **Party Mode** and click the two circular arrows in the upper right of the [game selector](docs/game-selector.png). Refresh keeps your scroll position and Party exclusions when those games are still available. The arena appears in Quick Play and Party Mode, and you can press **P** in Customize to see your rider on the bike. Return Home before removing or replacing the folder, then refresh again. Use only trusted packages. They execute native code inside the host process.
 
 ![The optional bike preview](docs/bike.png)
 
