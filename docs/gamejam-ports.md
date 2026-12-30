@@ -54,3 +54,13 @@ Compared start, chase and drinking captures. The provided still is closer than t
 Ran individual tests for acceleration, speed cap, eight-second drink, 37-second sprint, braking, burps, sight and sound ranges, wet tracks and 28 complete 12-seat simulations. Played full headless host rounds with 1 and 11 bots.
 
 Post-commit review moved the angled segment shared with Dawnstone into Licornus and verified the original laser pitch. The host samples each mounted actor once and rejects missing joints, severed regions and singular transforms before batching. The scene importer now sorts objects and quantizes normal noise, while the GLB writer embeds each texture once. The spectator prop dropped from 6.0 to 2.3 MiB. Rechecked Beer Miles and Dawnstone at both roster extremes.
+
+## PachiPachi
+
+A 3–12 seat table, 4-seat practice with retry and a scripted 13-second introduction. Selection includes yourself. Hold both responses to the same deadline, ignore repeated away moves, reject simultaneous inputs, and pass the turn to the receiver after a one-second pose hold. Time windows lose a tenth of a second per turn down to two seconds. The two-player neighbor has both roles. After 120 seconds the unique surviving high score wins, otherwise the round draws. Bots use the original editor harness's 400–800 ms delays and coin-flip reactions. Demonstration partners in practice always respond correctly.
+
+Rebuild with `python3 games/pachi_pachi/export.py /path/to/GameJam2026`. The supplied assets include all eight voices and three cues per voice with PachiBoard's measured gains. The original music comes from the user-supplied project. Check recording rights before release. The four seated poses use the Licornus rig. Prompts and the table adapt to the current seat count. Licornus reports Top Hands as the round badge. Door, scream, smoke and fire use PachiTable's timings with the shared Quick Tap pit. The 3D pointer, crowd-free backdrop and seated hand poses use Licornus presentation.
+
+Verified neighbor logic, button order, self-passes, points, simultaneous input, timeout ties, practice reset and perfect play with 3 through 12 seats. Compared the eight-seat circle and captured the instruction sequence separately. Ran the minimum and maximum host rosters, plus Quick Tap and the runtime conformance suite with rendering.
+
+Review found a retry late in practice could inherit the original session's 120-second deadline. Each retry now starts a fresh clock. The shared nameplate renderer can show per-player point totals and preserves Unicode names. The neighbor and timer logic remains local to PachiPachi. Corrected the demonstration seating to show away and toward on the proper sides.

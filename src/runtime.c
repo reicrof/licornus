@@ -717,3 +717,50 @@ const LcRuntime lc_runtime_v1 = {
 #undef LC_SERVICE
 #undef LC_VOID
 };
+// PlayerStation/TrapdoorPit has a 1.2x footprint and two independent
+// hinges along local Z. Rotate the long axis of each box onto the leaf.
+static void pit_piece(LcScene *s, float angle, float cx, float cz, float x, float y, float z, float w,
+                      float h, float d, float tilt, unsigned color) {
+    float sn = sinf(angle), cs = cosf(angle);
+    LcBox *b = lc_box(s, cx + z * sn + x * cs, y, cz + z * cs - x * sn, d, h, w, color);
+    if (b) {
+        b->yaw = angle + LC_PI * .5f;
+        b->tilt = tilt;
+    }
+}
+void lc_trapdoor(LcScene *s, float cx, float cz, float angle, float open) {
+    cx += .18f * sinf(angle);
+    cz += .18f * cosf(angle);
+    float turn = lc_smooth(open) * 105 * LC_PI / 180;
+    for (int side = -1; side <= 1; side += 2) {
+        pit_piece(s, angle, cx, cz, side * .696f, -.055f, 0, .072f, .11f, .96f, 0, 0x545860);
+        pit_piece(s, angle, cx, cz, 0, -.055f, side * .456f, 1.32f, .11f, .072f, 0, 0x545860);
+        if (open > 0) {
+            pit_piece(s, angle, cx, cz, side * .684f, -1.6f, 0, .048f, 3.1f, .864f, 0, 0x100805);
+            pit_piece(s, angle, cx, cz, 0, -1.6f, side * .432f, 1.32f, 3.1f, .048f, 0, 0x100805);
+        }
+        float x = side * (.66f - .33f * cosf(turn)), y = -.33f * sinf(turn);
+        float tilt = -side * turn;
+        pit_piece(s, angle, cx, cz, x + side * .04f * sinf(turn), y - .04f * cosf(turn), 0, .66f, .08f,
+                  .84f, tilt, 0x73401e);
+        for (int j = -1; j <= 1; ++j) {
+            pit_piece(s, angle, cx, cz, x, y, .228f * j, .552f, .006f, .03f, tilt, 0x999ca0);
+        }
+    }
+}
+
+void lc_confetti(LcScene *s, float x, float z, float time, unsigned color, bool sparks) {
+    for (int i = 0; i < (sparks ? 22 : 108); i++) {
+        float a = i * 2.4f, t = sparks ? time : fmodf(time + i * .023f, 2.2f);
+        float dist = t * (.32f + .31f * (i % 7));
+        float h = sparks ? -3.6f + t * (11 + i % 5) - 14 * t * t : 4.7f - t * t;
+        LcBox *b = lc_box(s, x + dist * sinf(a), h, z + dist * cosf(a), .065f, .128f, .025f,
+                          sparks  ? (i % 2 ? 0xff6c18 : 0xffcc35)
+                          : i % 3 ? color
+                                  : 0xffd953);
+        if (b) {
+            b->yaw = t * 5 + a;
+            b->tilt = a + t * 8;
+        }
+    }
+}

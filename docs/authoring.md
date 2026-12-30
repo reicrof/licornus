@@ -241,7 +241,7 @@ The original `lc_character_view` still accepts the compact `LcCamera` value with
 
 The game ABI is **6**. This release deliberately changes `LcGame`, `LcRound` and the preparation/input types; rebuild every native package against the exported SDK. ABI 1–5 packages are rejected. There is no binary compatibility adapter. Keep the `LC_GAME` entry guard.
 
-The runtime service table remains version 1 because its services have not changed. The packager records `runtime`, `runtimeBytes`, `sceneBytes` and `roundBytes` from the matching checker. Discovery validates these requirements before loading code, and the entry checks host, scene, round and service sizes. Source manifests should omit the generated size requirements. Runtime implementations live in `src/runtime.c`; games include only `<licornus/game.h>` and standard C headers.
+Runtime 1 preserves the original service offsets and appends new functions at the end. The packager records `runtime`, `runtimeBytes`, `sceneBytes` and `roundBytes` from the matching checker. Discovery validates these requirements before loading code, and the entry checks host, scene, round and service sizes. Source manifests should omit the generated size requirements. Runtime implementations live in `src/runtime.c`; games include only `<licornus/game.h>` and standard C headers.
 
 For future releases, treat the published ABI as a compatibility boundary. Changing a layout or callback signature requires an explicit ABI/version decision and coordinated package rebuilds. This release is that boundary for the pregame API.
 
@@ -535,3 +535,9 @@ Music defaults to the optional `assets/audio/music.ogg`. Games with phase change
 `lc_attach(scene, seat, "RightHand", "part", offset, yaw, scale, tint)` places a declared prop in a named joint's local frame. It accepts the same height, tilt and quaternion overrides as lc_prop. The host uses the final animated or physics pose, including avatar scale. A missing or detached joint suppresses the prop. Author the grip with the motion and compute changing fill levels or other dimensions in the game. Beer Miles provides an example.
 
 `lc_look_at` takes an eye, a focus point and vertical field of view in radians. Use `lc_segment` for a solid beam between two 3D points. For opaque FBX and OBJ geometry see tools/blender_parts.py. Generate game-specific motions alone with `animations.export(root, game=folder.name)`.
+
+## Trapdoors and celebrations
+
+`lc_trapdoor(s, x, z, outwardYaw, open)` draws the shared two-leaf pit relative to the actor. Supply a normalized opening fraction. The caller owns the timer and the seat's fall distance. `lc_confetti(s, x, z, seconds, rgb, sparks)` emits a timed burst. Both services are appended to Runtime 1. Door, fire and screams live in the shared audio library under door, flame and cry0 through cry11. See assets/audio/Elimination-Credits.md.
+
+Use `lc_score_label(scene, seat, points)` to include an integer total in a player's nameplate. It works with both a scene actor and an explicit `lc_player_label` position and uses the same overlap handling.

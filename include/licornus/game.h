@@ -169,6 +169,8 @@ typedef struct {
     LcCanvas canvas;
     unsigned mounted;
     LcAttachment mount[128];
+    unsigned scoredLabels;
+    int labelScore[LC_PLAYERS];
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -182,6 +184,13 @@ static inline bool lc_radial_copies(LcScene *s, unsigned first, unsigned count) 
     s->radialLength = s->boxes - first;
     s->radialCopies = count;
     return true;
+}
+static inline void lc_score_label(LcScene *s, unsigned seat, int score) {
+    if (s && seat < LC_PLAYERS) {
+        s->nameplates = true;
+        s->scoredLabels |= 1u << seat;
+        s->labelScore[seat] = score;
+    }
 }
 static inline void lc_player_label(LcScene *s, unsigned seat, LcVec at) {
     if (s && seat < LC_PLAYERS) {

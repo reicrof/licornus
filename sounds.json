@@ -9,7 +9,21 @@
     "step2": "Art/Courtyard/Audio/step2.ogg",
     "step3": "Art/Courtyard/Audio/step3.ogg",
     "step4": "Art/Courtyard/Audio/step4.ogg",
-    "laser": "Art/Laser/EyeLaser.flac"
+    "laser": "Art/Laser/EyeLaser.flac",
+    "door": "../../QuickTap/Audio/Elimination/Trapdoor.flac",
+    "flame": "../../QuickTap/Audio/Elimination/Fire.flac",
+    "cry0": "../../QuickTap/Audio/Elimination/aargh0.ogg",
+    "cry1": "../../QuickTap/Audio/Elimination/aargh1.ogg",
+    "cry2": "../../QuickTap/Audio/Elimination/aargh2.ogg",
+    "cry3": "../../QuickTap/Audio/Elimination/aargh3.ogg",
+    "cry4": "../../QuickTap/Audio/Elimination/aargh4.ogg",
+    "cry5": "../../QuickTap/Audio/Elimination/aargh5.ogg",
+    "cry6": "../../QuickTap/Audio/Elimination/aargh6.ogg",
+    "cry7": "../../QuickTap/Audio/Elimination/aargh7.ogg",
+    "cry8": "../../QuickTap/Audio/Elimination/Scream9.flac",
+    "cry9": "../../QuickTap/Audio/Elimination/Scream10.flac",
+    "cry10": "../../QuickTap/Audio/Elimination/Scream11.flac",
+    "cry11": "../../QuickTap/Audio/Elimination/Scream12.flac"
   },
   "gain_db": {
     "fall": -7,

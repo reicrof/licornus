@@ -631,6 +631,11 @@ static void play_labels(App *a, const fw_view_t *v, float factor) {
             float x = (at.x / a->ui.scale - a->xoff) / factor;
             float y = (at.y / a->ui.scale - a->yoff) / factor - 22;
             const char *name = player(a, p);
+            char scored[128];
+            if (s->scoredLabels & (1u << p)) {
+                SET(scored, "%s   %d", name, s->labelScore[p]);
+                name = scored;
+            }
             float w = lc_clamp(24 + fw_ui_text_width(FW_UI_BODY, 15, 0, name), 49, 139);
             x -= w * .5f;
             if (x < 0 || x + w > 1280 || y < 0 || y > 690 || (a->screen == HOW && y > 579)) {

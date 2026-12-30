@@ -39,3 +39,5 @@ LC_SERVICE(LcIntent, lc_player_intent, (LcInput input), (input))
 LC_VOID(void, lc_characters_touch,
         (LcRoster *team, LcRound *r, unsigned targets, LcTouches *hits), (team, r, targets, hits))
 LC_SERVICE(bool, lc_character_recover, (LcCharacter *p, float now), (p, now))
+LC_VOID(void, lc_trapdoor, (LcScene *s, float x, float z, float angle, float open), (s, x, z, angle, open))
+LC_VOID(void, lc_confetti, (LcScene *s, float x, float z, float time, unsigned color, bool sparks), (s, x, z, time, color, sparks))

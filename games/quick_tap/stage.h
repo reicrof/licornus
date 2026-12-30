@@ -1,50 +1,3 @@
-// PlayerStation/TrapdoorPit has a 1.2x footprint and two independent
-// hinges along local Z. Rotate the long axis of each box onto the leaf.
-static void pit_piece(LcScene *s, float angle, float radius, float x, float y, float z, float w, float h,
-                      float d, float tilt, unsigned color) {
-    float sn = sinf(angle), cs = cosf(angle);
-    LcBox *b = lc_box(s, (radius + z) * sn + x * cs, y, (radius + z) * cs - x * sn, d, h, w, color);
-    if (b) {
-        b->yaw = angle + LC_PI * .5f;
-        b->tilt = tilt;
-    }
-}
-static void door(LcScene *s, float radius, float angle, float open) {
-    radius += .18f;
-    float turn = lc_smooth(open) * 105 * LC_PI / 180;
-    for (int side = -1; side <= 1; side += 2) {
-        pit_piece(s, angle, radius, side * .696f, -.055f, 0, .072f, .11f, .96f, 0, 0x545860);
-        pit_piece(s, angle, radius, 0, -.055f, side * .456f, 1.32f, .11f, .072f, 0, 0x545860);
-        if (open > 0) {
-            pit_piece(s, angle, radius, side * .684f, -1.6f, 0, .048f, 3.1f, .864f, 0, 0x100805);
-            pit_piece(s, angle, radius, 0, -1.6f, side * .432f, 1.32f, 3.1f, .048f, 0, 0x100805);
-        }
-        float x = side * (.66f - .33f * cosf(turn)), y = -.33f * sinf(turn);
-        float tilt = -side * turn;
-        pit_piece(s, angle, radius, x + side * .04f * sinf(turn), y - .04f * cosf(turn), 0, .66f, .08f,
-                  .84f, tilt, 0x73401e);
-        for (int j = -1; j <= 1; ++j) {
-            pit_piece(s, angle, radius, x, y, .228f * j, .552f, .006f, .03f, tilt, 0x999ca0);
-        }
-    }
-}
-
-static void burst(LcScene *s, float x, float z, float time, unsigned color, bool sparks) {
-    for (int i = 0; i < (sparks ? 22 : 108); i++) {
-        float a = i * 2.4f, t = sparks ? time : fmodf(time + i * .023f, 2.2f);
-        float dist = t * (.32f + .31f * (i % 7));
-        float h = sparks ? -3.6f + t * (11 + i % 5) - 14 * t * t : 4.7f - t * t;
-        LcBox *b = lc_box(s, x + dist * sinf(a), h, z + dist * cosf(a), .065f, .128f, .025f,
-                          sparks  ? (i % 2 ? 0xff6c18 : 0xffcc35)
-                          : i % 3 ? color
-                                  : 0xffd953);
-        if (b) {
-            b->yaw = t * 5 + a;
-            b->tilt = a + t * 8;
-        }
-    }
-}
-
 static void stage_draw(const void *data, const LcRound *r, LcScene *s, float story) {
     const Counter *c = data;
     float elapsed = c->locked ? r->time - c->endTime : 0;
@@ -90,10 +43,10 @@ static void stage_draw(const void *data, const LcRound *r, LcScene *s, float sto
         float dt = c->player[i].taps ? r->time - c->player[i].press : 2;
         unsigned order = (i + r->count - c->last) % r->count;
         float drop = order && c->locked ? elapsed - door_at(order, r->count) : 0;
-        door(s, radius, angle, lc_clamp(drop / doorDuration, 0, 1));
+        lc_trapdoor(s, x, z, angle, lc_clamp(drop / doorDuration, 0, 1));
         float landed = drop - doorDuration - fallDuration;
         if (landed > 0 && landed < .82f) {
-            burst(s, x, z, landed, 0, true);
+            lc_confetti(s, x, z, landed, 0, true);
         }
         if (landed >= 0 && victory < 1 && r->tick % 15 == i % 15) {
             lc_burst(s, LC_FIRE, x, -1.86f, z, 0xff630e, r->tick + i);
@@ -146,7 +99,7 @@ static void stage_draw(const void *data, const LcRound *r, LcScene *s, float sto
             lc_burst(s, LC_BLAST, wx, 1.21f, wz, r->color[c->last], c->target);
         }
         lc_prop(s, "crown", wx, 1.728f, wz, winnerAngle, .73f, 0xffce49);
-        burst(s, wx, wz, victory, r->color[c->last], false);
+        lc_confetti(s, wx, wz, victory, r->color[c->last], false);
     }
     lc_heading(s, "%d of %d presses", c->hits, c->target);
     if (c->locked) {

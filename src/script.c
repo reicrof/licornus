@@ -2720,6 +2720,9 @@ void script_step(fw_game_t *g) {
         }
         a->mode = getenv("LC_MODE") ? atoi(getenv("LC_MODE")) : 0;
         a->rematch = !!getenv("LC_REMATCH");
+        if (!a->party) {
+            a->bots = lc_clamp(a->bots, a->items[found].min - 1, a->items[found].max - 1);
+        }
         a->current = found;
         const char *probe = getenv("LC_CHECK_CLIP");
         if (probe) {
@@ -2804,6 +2807,8 @@ void script_step(fw_game_t *g) {
             }
             return;
         } else if (!getenv("LC_ONLY") && ++a->script < a->total) {
+            int requested = getenv("LC_BOTS") ? atoi(getenv("LC_BOTS")) : 1;
+            a->bots = lc_clamp(requested, a->items[a->script].min - 1, a->items[a->script].max - 1);
             start(g, a->script);
         } else {
             fw_game_exit(g, 0);

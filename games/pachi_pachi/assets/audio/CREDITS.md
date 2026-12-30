@@ -1,0 +1,1 @@
+GameJam2026 PachiPachi voice performances, adjusted using the 24 offline gain measurements in PachiBoard. The soundtrack is the project's supplied recording of Mombasa by Hans Zimmer. Confirm clearance before public distribution. The pit uses Licornus's shared elimination audio.
