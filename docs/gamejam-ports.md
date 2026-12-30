@@ -13,7 +13,7 @@ FW_TEST_OFFSCREEN=1 SDL_AUDIO_DRIVER=dummy LC_REVIEW_GAME=quick_tap LC_BOTS=11 \
   build/linux-x64-release/app/licornus --smoke
 ```
 
-The RGBA filename includes the frame number, width and height. Compare with the corresponding PNG in GameJam2026/Assets/MinigameMedia/Screenshots. The frames exercise the real game camera, renderer, HUD and wardrobe. The Unity references are supplied source, assets and captures. Direct simultaneous Unity playtests have not been performed.
+For a recap, add `LC_REVIEW_FAST=1 LC_REVIEW_RESULT=1` and set the tick past the end of the round. Use fast forward only for rules that do not depend on frame-by-frame physics. The RGBA filename includes the frame number, width and height. Compare with the corresponding PNG in GameJam2026/Assets/MinigameMedia/Screenshots. The frames exercise the real game camera, renderer, HUD and wardrobe. The Unity references are supplied source, assets and captures. Direct simultaneous Unity playtests have not been performed.
 
 ## Quick Tap
 
@@ -108,3 +108,13 @@ Practice uses the same rules with $100 near the docks, stationary rivals and no 
 Checked independent cooldowns, pickup refresh, beam entry and one-hit masks, turret targeting, respawn, immunity, spending, deflections, gravity after death, gold fragmentation, fuses, timed events, elimination and timeout order. Ran two, seven and twelve-seat simulations with both Zig and address/undefined behaviour sanitizers. Captured radio, base damage, spectating, practice and gold warning offscreen.
 
 Review moved the repeated planar rotation into Licornus and verified the Ball Race course orientation. Added the canvas.plot manifest feature and bounded invalid, offscreen and full stroke batches. Fixed an extra tick of pilot projectile travel, preserving turret deadlines through a deflection. LC_REVIEW_AUDIO=1 verified the host mixer loaded all 86 cues. Health, shopping and offensive abilities remain specific to the sector rules.
+
+## Outrace the Sun
+
+Ports the Race mode of the supplied Outrace family. The 4,266 m narrowing highway uses its distance-to-world curve, muscle car, 43 checkpoints, 76 orbs and 38 hazards. The five enabled powers have separate charges and timers. Aim and release the mouse for the triple missile volley or hook. Hooks can catch moving cars, steal a charge or swing around the triangular rock faces. The host compares finish times or remaining progress at 90 s, draws winning ties and records the four original result columns. Practice starts solo with a clean road. Space toggles hazards and orbs.
+
+Rebuild with `python3 games/outrace_the_sun/export.py /path/to/GameJam2026` with ufbx 0.0.13, Pillow and ffmpeg. The exporter converts the supplied Awbmecreations car and paint palette, generates the same road spine for driving and rendering, and samples the mountain, neon and solar shaders into static geometry and a gradient. Audio uses the supplied track and tone parameters with discrete engine speeds and nearby cues. Bot driving, line antialiasing, the placement of HUD cards and camera smoothing are local approximations.
+
+Validated pickup sweeps, rock edges, weapon ranges, field protection, contact order, hooking, checkpoint progress, finish times and timeout. A clean run takes 71.85 seconds. Ran one, two, seven and twelve-seat cases with sanitizers and loaded all 17 cues offscreen.
+
+Review put pointer unprojection, swept geometry and optional ranked result columns in Licornus. Track coordinates, jumps and hook ownership remain in the game. Removed unused camera and input state, stopped the motor cue masking a simultaneous effect, prevented a new shot overwriting a volley on its impact tick, and cleared aiming and weapon hints on finish. Checked the full twelve-row results screen including badges, standings and wins.

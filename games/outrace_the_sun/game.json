@@ -1,0 +1,102 @@
+{
+  "manifestVersion": 1,
+  "id": "outrace_the_sun",
+  "version": "1.0.0",
+  "title": "Outrace the Sun",
+  "instructions": "Beat the pack to the sunset. Collect power orbs, avoid the rocks and keep control as the highway narrows. If nobody finishes within 90 seconds the farthest car wins.",
+  "controls": "A/D or arrows steer. S or Down brakes. Hold and release left to aim and fire a volley or hook. Right always uses the hook. Left honks when unarmed.",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": ["round.stats"],
+    "assets": [
+      "props.highway",
+      "images.tutorial"
+    ],
+    "parts": [
+      "paint",
+      "trim",
+      "left_wheel",
+      "right_wheel",
+      "highway",
+      "floor",
+      "peaks",
+      "sun",
+      "sun_bands",
+      "rock",
+      "ice",
+      "hoop",
+      "aura",
+      "ring"
+    ]
+  },
+  "optionalAssets": [
+    "sound.motor0",
+    "sound.motor1",
+    "sound.motor2",
+    "sound.motor3",
+    "sound.motor4",
+    "sound.field",
+    "sound.fieldoff",
+    "sound.jump",
+    "sound.bounce",
+    "sound.wall",
+    "sound.shove",
+    "sound.bump",
+    "sound.ghost",
+    "sound.ghostoff",
+    "sound.ice",
+    "sound.rock",
+    "sound.horn"
+  ],
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Beat the pack to the sunset. Collect power orbs, avoid the rocks and keep control as the highway narrows. If nobody finishes within 90 seconds the farthest car wins.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{left} {right}",
+        "text": "Steer. You accelerate automatically. Avoid the guardrails.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{brake}",
+        "text": "Brake. On black ice you slide for two seconds.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{primary}",
+        "text": "Aim at the highway. Release for three missiles. With no missiles this fires a hook or honks.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{hook}",
+        "text": "Grapple a car for speed and a power, or swing over a rock. You can retry once.",
+        "gesture": "hold"
+      },
+      {
+        "type": "text",
+        "text": "Ghost phases through cars and rocks. Field shoves rivals. Land a Jump on another roof to bounce higher."
+      },
+      {
+        "type": "text",
+        "text": "Solo practice starts with a clean road. Toggle hazards and pickups to rehearse the full race."
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Outrace the Sun"
+      }
+    ]
+  },
+  "input": {
+    "look": "off"
+  }
+}

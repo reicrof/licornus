@@ -49,7 +49,7 @@ static int number(fw_json_view_t *v, int obj, const char *k) {
 static bool feature(const char *name) {
     return !strcmp(name, "skin.hits") || !strcmp(name, "sprint") || !strcmp(name, "humanoid.hands") ||
            !strcmp(name, "race_movement") || !strcmp(name, "trails") ||
-           !strcmp(name, "canvas.plot");
+           !strcmp(name, "canvas.plot") || !strcmp(name, "round.stats");
 }
 bool manifest_id(const char *id) {
     return id && id[0] >= 'a' && id[0] <= 'z' && strlen(id) <= 43 &&

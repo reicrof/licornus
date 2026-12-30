@@ -122,3 +122,91 @@ static inline float lc_cast_cylinder(LcVec delta, LcVec travel, float radius, fl
     float fraction = lc_cast_sphere(offset, lc_vmul(travel, end - t), radius);
     return fraction <= 1 ? t + (end - t) * fraction : 2;
 }
+
+static inline LcVec lc_vcross(LcVec a, LcVec b) {
+    return (LcVec){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+static inline LcVec lc_ray(LcVec forward, float verticalFov, float aspect, LcPointer pointer) {
+    forward = lc_vunit(forward);
+    LcVec right = lc_vunit((LcVec){-forward.z, 0, forward.x});
+    if (!right.x && !right.z) {
+        right = (LcVec){1, 0, 0};
+    }
+    LcVec up = lc_vcross(right, forward);
+    float tangent = tanf(verticalFov * .5f);
+    return lc_vunit(lc_vadd(forward, lc_vadd(lc_vmul(right, (2 * pointer.x - 1) * tangent * aspect),
+                                             lc_vmul(up, (1 - 2 * pointer.y) * tangent))));
+}
+// First contact with a rounded box. Split at the six slab planes. Inside
+// each interval the closest feature stays fixed and the distance is quadratic.
+static inline float lc_cast_rounded_box(LcVec p, LcVec v, LcVec half, float radius) {
+    float x[] = {p.x, p.y, p.z}, d[] = {v.x, v.y, v.z}, h[] = {half.x, half.y, half.z};
+    float split[8] = {0, 1};
+    int count = 2;
+    for (int i = 0; i < 3; i++) {
+        if (fabsf(x[i]) > h[i] + radius + fabsf(d[i])) {
+            return 2;
+        }
+        if (fabsf(d[i]) < 1e-8f) {
+            continue;
+        }
+        for (int sign = -1; sign <= 1; sign += 2) {
+            float t = (sign * h[i] - x[i]) / d[i];
+            if (t <= 0 || t >= 1) {
+                continue;
+            }
+            int k = count++;
+            while (k && split[k - 1] > t) {
+                split[k] = split[k - 1];
+                k--;
+            }
+            split[k] = t;
+        }
+    }
+    for (int j = 1; j < count; j++) {
+        float a = split[j - 1], b = split[j], mid = (a + b) * .5f, q[3] = {0}, w[3] = {0};
+        for (int i = 0; i < 3; i++) {
+            float at = x[i] + mid * d[i];
+            if (fabsf(at) > h[i]) {
+                q[i] = x[i] + a * d[i] - copysignf(h[i], at);
+                w[i] = (b - a) * d[i];
+            }
+        }
+        float f = lc_cast_sphere((LcVec){q[0], q[1], q[2]}, (LcVec){w[0], w[1], w[2]}, radius);
+        if (f <= 1) {
+            return a + f * (b - a);
+        }
+    }
+    return 2;
+}
+
+// Swept sphere against a two-sided triangle, including rounded edges and vertices.
+static inline float lc_cast_triangle(LcVec start, LcVec v, float radius, LcVec a, LcVec b, LcVec c) {
+    LcVec normal = lc_vunit(lc_vcross(lc_vsub(b, a), lc_vsub(c, a)));
+    float gap = lc_vdot(normal, lc_vsub(start, a)), speed = lc_vdot(normal, v);
+    if (fabsf(gap) > radius + fabsf(speed)) {
+        return 2;
+    }
+    float t = fabsf(gap) <= radius ? 0 : fabsf(speed) > 1e-8f ? (copysignf(radius, gap) - gap) / speed : 2;
+    LcVec point = lc_vadd(start, lc_vmul(v, t)), corners[] = {a, b, c, a};
+    bool inside = t >= 0 && t <= 1 && lc_vdot(normal, normal) > .5f;
+    float best = 2;
+    for (int i = 0; i < 3; i++) {
+        LcVec e = lc_vsub(corners[i + 1], corners[i]), p = lc_vsub(start, corners[i]);
+        inside = inside && lc_vdot(lc_vcross(e, lc_vsub(point, corners[i])), normal) >= -1e-6f;
+        if (radius <= 0) {
+            continue;
+        }
+        best = fminf(best, lc_cast_sphere(p, v, radius));
+        float length = lc_vdot(e, e);
+        if (length < 1e-10f) {
+            continue;
+        }
+        float u = lc_vdot(p, e) / length, d = lc_vdot(v, e) / length;
+        float f = lc_cast_sphere(lc_vsub(p, lc_vmul(e, u)), lc_vsub(v, lc_vmul(e, d)), radius);
+        if (u + f * d >= 0 && u + f * d <= 1) {
+            best = fminf(best, f);
+        }
+    }
+    return inside ? fminf(t, best) : best;
+}

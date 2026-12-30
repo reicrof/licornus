@@ -1591,6 +1591,10 @@ static void review_game(fw_game_t *g, const char *id) {
         a->prep.flow.age = a->prep.flow.go_at - .5f / RATE;
     } else if (getenv("LC_REVIEW_INTRO") && a->screen == COUNTDOWN) {
         fw_game_exit(g, 0);
+    } else if (getenv("LC_REVIEW_RESULT") && a->screen == PLAYBACK) {
+        a->screen = RESULT;
+    } else if (getenv("LC_REVIEW_RESULT") && a->screen == RESULT) {
+        fw_game_exit(g,0);
     } else if (a->screen == LIVE) {
         if (a->round.tick >= review_tick()) {
             fw_game_exit(g, 0);
@@ -3155,6 +3159,9 @@ void presented(fw_game_t *g, fw_frame_info_t info) {
                                                : (a->screen == LIVE && a->round.tick == review_tick());
         if (getenv("LC_REVIEW_PRACTICE")) {
             ready = a->screen == HOW && a->clock == 5;
+        }
+        if (getenv("LC_REVIEW_RESULT")) {
+            ready = a->screen == RESULT;
         }
         if (!ready) {
             return;

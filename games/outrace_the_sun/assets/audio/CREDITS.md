@@ -1,0 +1,1 @@
+NeonInferno.mp3 and the power sound parameters come from the supplied GameJam2026 OutraceTheSun family. The local exporter renders the motor, horn, impacts and effects to PCM using the project's tone settings. For local game jam builds.

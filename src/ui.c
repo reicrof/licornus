@@ -612,6 +612,41 @@ static void roster(App *a, int x, int y, bool score) {
         }
     }
 }
+static void result_stats(App *a) {
+    const LcRound *r = &a->round;
+    int seats[LC_PLAYERS];
+    unsigned winners = lc_winners(r);
+    for (int i = 0; i <= a->bots; i++) {
+        // Stable ties, unranked players last.
+        int j = i;
+        while (j && r->place[i] && (!r->place[seats[j - 1]] || r->place[seats[j - 1]] > r->place[i])) {
+            seats[j] = seats[j - 1];
+            j--;
+        }
+        seats[j] = i;
+    }
+    tag(a, 693, 94, "STANDINGS");
+    for (int k = 0; k < 4; k++) {
+        label(a, 882 + 75 * k, 95, 72, 15, MUTED, "%.11s", r->stats[k].label);
+    }
+    tag(a, 1186, 94, "WINS");
+    for (int j = 0; j <= a->bots; j++) {
+        int i = seats[j], y = 148 + j * 36;
+        bool win = !!(winners & (1u << i));
+        if (win) {
+            rect(a, 683, y - 5, 562, 32, 5, T.accent, 38);
+        }
+        if (r->place[i]) {
+            label(a, 693, y, 26, 16, MUTED, "%u", r->place[i]);
+        }
+        rect(a, 720, y + 5, 14, 14, 5, a->colors[i], 255);
+        label(a, 742, y, 133, 17, win ? T.accent : WHITE, "%s", player(a, i));
+        for (int k = 0; k < 4; k++) {
+            label(a, 882 + 75 * k, y, 72, 16, WHITE, "%.15s", r->stats[k].cell[i]);
+        }
+        label(a, 1199, y, 43, 18, T.accent, "%d", a->wins[i]);
+    }
+}
 static void thumbnails(App *a) {
     if (a->artPage == a->page) {
         return;
@@ -1163,6 +1198,7 @@ static void screens(App *a) {
     case RESULT:
     case CHAMPION: {
         bool final = a->screen == CHAMPION;
+        bool detailed = !final && a->round.stats[0].label[0];
         int w = final ? a->champion : a->round.winner;
         tag(a, 78, 97, final ? "PARTY CHAMPION" : "ROUND RESULTS");
         unsigned mask = lc_winners(&a->round);
@@ -1175,9 +1211,10 @@ static void screens(App *a) {
             }
         }
         if (mask & (mask - 1)) {
-            label(a, 75, 152, 671, 66, T.accent, "Shared victory");
+            label(a, 75, 152, detailed ? 600 : 671, 66, T.accent, "Shared victory");
         } else {
-            label(a, 75, 152, 671, 66, T.accent, "%s%s", player(a, w), w < 0 ? "" : " wins!");
+            label(a, 75, 152, detailed ? 600 : 671, 66, T.accent, "%s%s", player(a, w),
+                  w < 0 ? "" : " wins!");
         }
         if (!final) {
             label(a, 78, 269, 605, 27, WHITE, "%s", i->title);
@@ -1190,15 +1227,19 @@ static void screens(App *a) {
                 }
             }
             if (row) {
-                label(a, 78, 535, 650, 18, MUTED, "%s", i->description);
+                label(a, 78, 535, detailed ? 590 : 650, 18, MUTED, "%s", i->description);
             }
         }
-        tag(a, 829, 94, "STANDINGS");
-        if (!final && a->round.pointMask) {
-            tag(a, 1026, 94, "POINTS");
+        if (detailed) {
+            result_stats(a);
+        } else {
+            tag(a, 829, 94, "STANDINGS");
+            if (!final && a->round.pointMask) {
+                tag(a, 1026, 94, "POINTS");
+            }
+            tag(a, 1114, 94, "WINS");
+            roster(a, 829, 148, true);
         }
-        tag(a, 1114, 94, "WINS");
-        roster(a, 829, 148, true);
         if (!final) {
             button(a, 78, 601, 310, 62, a->party ? CONTINUE : REPLAY, 0, true,
                    a->party ? "Continue" : "Play again");

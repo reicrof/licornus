@@ -559,3 +559,9 @@ Use `lc_xz` and `lc_xyz` to switch between planar and spatial motion. `lc_vadd`,
 For dense 2D geometry, draw into `scene->plot` with `lc_stroke` before overlaying text and sprites via the canvas. Coordinates use the same logical board. An optional nonzero background fills the board. Each stroke holds endpoints, width, RGB, opacity and halo strength. Up to 1856 strokes are stored with the frame. Invalid, offscreen or excess strokes return false. Submit gameplay-critical lines first.
 
 Require the `canvas.plot` feature before writing to the plot extension. `lc_rotate` uses yaw in radians, positive from +Z toward +X. The offscreen smoke capture accepts `LC_REVIEW_AUDIO=1` to check every declared cue was decoded, including optional effects.
+
+### Aiming and results
+
+`lc_ray(forward, verticalFov, aspect, pointer)` unprojects a normalised pointer into world space. `lc_cast_rounded_box` and `lc_cast_triangle` test a swept sphere against a centred axis-aligned box or a two-sided triangle. Both return the first fraction in [0,1], or 2 on a miss.
+
+For multi-column recaps require the `round.stats` feature. Use `lc_stat(r, seat, 0, "Time (s)", "%.2f", seconds)` before declaring a winner. Columns 0–3 use short labels and formatted cells (11 and 15 bytes respectively). Column zero switches on the table in place of the single points column. `lc_place(r, seat, rank)` optionally orders rows by one-based place, preserving ties and putting unranked rows last. Placement never declares a winner. Party wins remain host-owned.

@@ -210,7 +210,28 @@ typedef struct {
     int points[LC_PLAYERS];
     unsigned pointMask, winners;
     unsigned pointScale; // Integer units per displayed point. Zero keeps integer scoring.
+    // Optional game-owned statistics, copied by value for recording and rewind.
+    struct {
+        char label[12], cell[LC_PLAYERS][16];
+    } stats[4];
+    unsigned place[LC_PLAYERS];
 } LcRound;
+static inline void lc_stat(LcRound *r, unsigned seat, unsigned col, const char *heading, const char *fmt,
+                           ...) {
+    if (seat >= LC_PLAYERS || seat >= r->count || col >= 4 || !heading || !fmt) {
+        return;
+    }
+    snprintf(r->stats[col].label, sizeof r->stats[col].label, "%s", heading);
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(r->stats[col].cell[seat], sizeof r->stats[col].cell[seat], fmt, ap);
+    va_end(ap);
+}
+static inline void lc_place(LcRound *r, unsigned seat, unsigned place) {
+    if (seat < LC_PLAYERS && seat < r->count && place <= r->count) {
+        r->place[seat] = place;
+    }
+}
 enum { LC_MUSIC_SILENT = 9 };
 static inline LcInput lc_input(const LcRound *r) {
     return (LcInput){.held = r->held,
