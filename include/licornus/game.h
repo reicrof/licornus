@@ -172,6 +172,7 @@ typedef struct {
     unsigned scoredLabels;
     int labelScore[LC_PLAYERS];
     float boardLight; // positive for flat lighting on an orthographic board
+    LcPlot plot;
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.

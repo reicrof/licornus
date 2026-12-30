@@ -22,6 +22,11 @@ static inline LcXZ lc_limit(LcXZ v, float maximum) {
     return len > maximum ? lc_mul(v, maximum / len) : v;
 }
 static inline LcXZ lc_forward(float a) { return (LcXZ){sinf(a), cosf(a)}; }
+// Positive yaw carries +Z toward +X, matching lc_forward.
+static inline LcXZ lc_rotate(LcXZ p, float yaw) {
+    float c = cosf(yaw), s = sinf(yaw);
+    return (LcXZ){p.x * c + p.z * s, p.z * c - p.x * s};
+}
 static inline float lc_bearing(LcXZ a) { return atan2f(a.x, a.z); }
 static inline LcXZ lc_reflect(LcXZ a, LcXZ normal) {
     return lc_sub(a, lc_mul(normal, 2 * lc_dot(a, normal)));

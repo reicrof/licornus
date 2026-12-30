@@ -92,3 +92,36 @@ static inline bool lc_reserve_label(LcLabels *labels, float x, float y, float w,
     labels->box[i].h = h;
     return true;
 }
+
+// A dense line layer below the ordinary canvas. Compact eighth-pixel endpoints
+// keep recorded frames independent of the renderer and of transient game memory.
+enum { LC_STROKES = 1856 };
+typedef struct {
+    int16_t x, y, u, v;
+    uint32_t rgb;
+    uint16_t weight;
+    uint8_t alpha, glow;
+} LcStroke;
+typedef struct {
+    unsigned count, background;
+    LcStroke strokes[LC_STROKES];
+} LcPlot;
+static inline bool lc_stroke(LcPlot *p, float x, float y, float u, float v, float weight, uint32_t color,
+                             uint8_t alpha, uint8_t glow) {
+    if (!p || p->count >= LC_STROKES || !isfinite(x + y + u + v + weight) || weight <= 0 || !alpha) {
+        return false;
+    }
+    float edge = weight * .5f + 4;
+    if (fmaxf(x, u) < -edge || fminf(x, u) > 1280 + edge || fmaxf(y, v) < -edge ||
+        fminf(y, v) > 720 + edge) {
+        return false;
+    }
+    float scale = fmaxf(fabsf(x), fmaxf(fabsf(y), fmaxf(fabsf(u), fabsf(v))));
+    if (scale > 4095 || weight > 4095) {
+        return false;
+    }
+    p->strokes[p->count++] =
+        (LcStroke){lroundf(x * 8), lroundf(y * 8),       lroundf(u * 8), lroundf(v * 8),
+                   color,          lroundf(weight * 16), alpha,          glow};
+    return true;
+}

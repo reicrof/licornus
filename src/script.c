@@ -1567,10 +1567,16 @@ static void review_game(fw_game_t *g, const char *id) {
         Item *item = a->items + k;
         a->bots = lc_clamp(getenv("LC_BOTS") ? atoi(getenv("LC_BOTS")) : 5, item->min - 1, item->max - 1);
         start(g, k);
-        if (a->screen != HOW) {
-            return fail(g, "review activation");
+        if (a->screen != HOW || (getenv("LC_REVIEW_AUDIO") && !effects_ready(a))) {
+            return fail(g, "review activation or audio");
         }
     } else if (a->screen == HOW) {
+        if (getenv("LC_REVIEW_PRACTICE")) {
+            if (a->clock > 5) {
+                fw_game_exit(g, 0);
+            }
+            return;
+        }
         countdown(g);
         if (getenv("LC_REVIEW_INTRO")) {
             if (!a->intro || review_tick() >= a->prep.flow.cinematic_end * RATE) {
@@ -3147,6 +3153,9 @@ void presented(fw_game_t *g, fw_frame_info_t info) {
     if (getenv("LC_REVIEW_GAME")) {
         bool ready = getenv("LC_REVIEW_INTRO") ? (a->screen == COUNTDOWN && a->intro)
                                                : (a->screen == LIVE && a->round.tick == review_tick());
+        if (getenv("LC_REVIEW_PRACTICE")) {
+            ready = a->screen == HOW && a->clock == 5;
+        }
         if (!ready) {
             return;
         }

@@ -1,0 +1,1 @@
+The supplied GameJam2026 VoidWars project provides space-music.mp3, the board sounds and both takes of each of five radio calls for seven pilots, plus the two extra frog greetings. See the original project's Audio folder and VoidWarsBoard prefab for assignments. Local game jam build only.

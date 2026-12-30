@@ -64,7 +64,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc >= 4 && !strcmp(argv[2], "--images")) {
-        if (argc > 19) return 1;
+        if (argc > MAX_IMAGES + 3) return 1;
         SDL_Surface *sheet = SDL_CreateSurface(2048, ((argc-4)/4+1)*512, SDL_PIXELFORMAT_RGBA32);
         if (!sheet) return 1;
         SDL_ClearSurface(sheet,0,0,0,0);

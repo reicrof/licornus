@@ -41,10 +41,6 @@ static void initialize(void *state, LcRound *r, const LcPregameContext *context)
 }
 // Simulate each ball in its own identical starting sector. Unfold into
 // world coordinates only for drawing. Balls intentionally never collide.
-static LcXZ rotate(LcXZ p, float angle) {
-    float c = cosf(angle), s = sinf(angle);
-    return (LcXZ){p.x * c + p.z * s, p.z * c - p.x * s};
-}
 static LcXZ bot(Ball *b, const Maze *m, float now) {
     if (now < b->reaction) {
         return (LcXZ){0};
@@ -89,7 +85,7 @@ static bool collide(Ball *b, const Course *c, LcXZ *out) {
         float angle = atan2f(b->at.x, -b->at.z);
         sector = floorf((angle / m->angle + .5f) / COLUMNS) * COLUMNS * m->angle;
     }
-    LcXZ p = rotate(b->at, sector), normal = {0};
+    LcXZ p = lc_rotate(b->at, sector), normal = {0};
     const float reach = ball_radius + thickness * .5f;
     bool hit = false;
     // The next rendered sector supplies our right boundary. Collide with
@@ -113,8 +109,8 @@ static bool collide(Ball *b, const Course *c, LcXZ *out) {
         }
     }
     if (hit) {
-        *out = lc_direction(rotate(normal, -sector));
-        b->at = rotate(p, -sector);
+        *out = lc_direction(lc_rotate(normal, -sector));
+        b->at = lc_rotate(p, -sector);
     }
     return hit;
 }

@@ -48,7 +48,8 @@ static int number(fw_json_view_t *v, int obj, const char *k) {
 }
 static bool feature(const char *name) {
     return !strcmp(name, "skin.hits") || !strcmp(name, "sprint") || !strcmp(name, "humanoid.hands") ||
-           !strcmp(name, "race_movement") || !strcmp(name, "trails");
+           !strcmp(name, "race_movement") || !strcmp(name, "trails") ||
+           !strcmp(name, "canvas.plot");
 }
 bool manifest_id(const char *id) {
     return id && id[0] >= 'a' && id[0] <= 'z' && strlen(id) <= 43 &&
@@ -347,7 +348,7 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
         }
         m->preview = v->text[t->begin] == 't';
     }
-    const unsigned limits[KINDS] = {512, MAX_CLIPS, MAX_LIBRARIES, MAX_EFFECTS, MAX_FACES, 1, 16, 16};
+    const unsigned limits[KINDS] = {512, MAX_CLIPS, MAX_LIBRARIES, MAX_EFFECTS, MAX_FACES, 1, MAX_IMAGES, 16};
     unsigned counts[KINDS] = {0};
     const char *fields[] = {"features", "assets", "optionalAssets"};
     for (int k = 0; k < 3; k++) {
@@ -415,8 +416,8 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
     for (unsigned k = 0; k < m->assets; ++k) {
         image_count += kind(m->ids[k]) == IMAGE;
     }
-    if (image_count > 16) {
-        INVALID("At most 16 pregame images per game");
+    if (image_count > MAX_IMAGES) {
+        INVALID("At most 24 pregame images per game");
     }
     for (unsigned k = 0; k < m->tutorial.count; ++k) {
         const char *image = m->tutorial.blocks[k].image;

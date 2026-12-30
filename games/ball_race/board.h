@@ -1,5 +1,5 @@
 static void marble(LcScene *s, const Ball *b, const LcRound *r, unsigned i, float angle, float zoom) {
-    LcXZ p = rotate(b->respawn ? b->broken : b->at, angle);
+    LcXZ p = lc_rotate(b->respawn ? b->broken : b->at, angle);
     float age = r->time - b->lastHit;
     if (b->respawn) {
         if (age < .65f) {

@@ -793,11 +793,26 @@ static bool guide_image(App *a, const char *id, LcRect box, float opacity) {
 }
 static void game_canvas(App *a, LcRect area) {
     const LcCanvas *c = &a->scene.canvas;
-    if (!c->count) {
+    const LcPlot *plot = &a->scene.plot;
+    if (!c->count && !plot->count) {
         return;
     }
     float sx = area.w / 1280, sy = area.h / 720, scale = fminf(sx, sy);
     unsigned start = a->ui.count;
+    if (plot->background) {
+        rect(a, area.x, area.y, area.w, area.h, 0, plot->background, 255);
+    }
+    for (unsigned k = 0; k < plot->count && k < LC_STROKES; k++) {
+        const LcStroke *p = plot->strokes + k;
+        float x = area.x + p->x * (sx / 8), y = area.y + p->y * (sy / 8), x2 = area.x + p->u * (sx / 8),
+              y2 = area.y + p->v * (sy / 8);
+        float width = fmaxf(.7f, p->weight * (scale / 16));
+        if (p->glow) {
+            line(a, x, y, x2, y2, width + 6 * scale, p->rgb, p->glow / 3);
+            line(a, x, y, x2, y2, width + 2.5f * scale, p->rgb, p->glow);
+        }
+        line(a, x, y, x2, y2, width, p->rgb, p->alpha);
+    }
     for (unsigned k = 0; k < c->count && k < sizeof c->ink / sizeof *c->ink; k++) {
         const LcInk *p = &c->ink[k];
         float x = area.x + p->x * sx, y = area.y + p->y * sy, w = p->w * sx, h = p->h * sy,

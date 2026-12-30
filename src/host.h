@@ -56,9 +56,9 @@ typedef struct {
     bool faceRequired[MAX_FACES + 1];
     LcTutorial *tutorial;
     LcCinematicPolicy cinematic;
-    char images[16][32];
+    char images[MAX_IMAGES][32];
     unsigned imageCount;
-    float imageAspect[16];
+    float imageAspect[MAX_IMAGES];
     const fw_sprite_atlas_t *pregameAtlas;
     LcEntry entry;
     LcNetworkEncoder network_encode;
