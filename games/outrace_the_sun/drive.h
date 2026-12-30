@@ -72,9 +72,9 @@ static void drive(Race *g, LcRound *r, int i, float steer, bool brake) {
             steer = 0;
         }
         float target = brake ? 0 : top(g, p, t) * (t < p->wall ? .72f : 1), old = p->speed;
-        p->speed = toward(old, target, (brake ? 65 : 40) * dt);
-        p->lateral = toward(p->lateral, steer * 13, dt * (sliding ? .4f : 55));
-        p->shove = toward(p->shove, 0, 7 * dt);
+        p->speed = lc_approach(old, target, (brake ? 65 : 40) * dt);
+        p->lateral = lc_approach(p->lateral, steer * 13, dt * (sliding ? .4f : 55));
+        p->shove = lc_approach(p->shove, 0, 7 * dt);
         const float maxTurn = 16 * LC_PI / 180;
         p->yaw = lc_clamp(atan2f(p->lateral, fmaxf(4, p->speed)), -maxTurn, maxTurn);
         float a = swing(p, t), b = swing(p, t + 1);

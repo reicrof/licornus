@@ -48,8 +48,8 @@ static int number(fw_json_view_t *v, int obj, const char *k) {
 }
 static bool feature(const char *name) {
     return !strcmp(name, "skin.hits") || !strcmp(name, "sprint") || !strcmp(name, "humanoid.hands") ||
-           !strcmp(name, "race_movement") || !strcmp(name, "trails") || !strcmp(name, "canvas.plot") ||
-           !strcmp(name, "round.stats") || !strcmp(name, "props.copies") ||
+           !strcmp(name, "race_movement") || !strcmp(name, "trails") || !strcmp(name, "canvas.sprites") ||
+           !strcmp(name, "canvas.plot") || !strcmp(name, "round.stats") || !strcmp(name, "props.copies") ||
            !strcmp(name, "audio.spatial") || !strcmp(name, "scene.sun");
 }
 bool manifest_id(const char *id) {

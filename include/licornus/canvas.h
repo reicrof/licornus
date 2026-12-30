@@ -125,3 +125,36 @@ static inline bool lc_stroke(LcPlot *p, float x, float y, float u, float v, floa
                    color,          lroundf(weight * 16), alpha,          glow};
     return true;
 }
+
+// A 512-square sheet in the game artwork atlas. Mutually exclusive with the
+// line plot to keep the recorded scene size bounded. Both precede the HUD.
+enum { LC_SPRITES = 1472 };
+typedef struct {
+    int16_t x, y, w, h;
+    uint16_t u, v, sw, sh;
+    uint32_t rgb; // high byte holds opacity
+} LcSprite;
+typedef struct {
+    unsigned count, background;
+    char image[32];
+    LcSprite items[LC_SPRITES];
+} LcSprites;
+_Static_assert(sizeof(LcSprites) <= sizeof(LcPlot), "sprite views fit the recorded plot storage");
+static inline bool lc_sprite(LcSprites *s, int u, int v, int sw, int sh, float x, float y, float w, float h,
+                             uint32_t color, uint8_t alpha) {
+    if (!s || !s->image[0] || s->count >= LC_SPRITES || u < 0 || v < 0 || sw <= 0 || sh <= 0 || sw > 512 ||
+        sh > 512 || u > 512 - sw || v > 512 - sh || !isfinite(x + y + w + h) || x >= 1280 || y >= 720 ||
+        x + w <= 0 || y + h <= 0 || w < .125f || h < .125f || w > 8191 || h > 8191 || !alpha) {
+        return false;
+    }
+    s->items[s->count++] = (LcSprite){lroundf(x * 4),
+                                      lroundf(y * 4),
+                                      lroundf(w * 4),
+                                      lroundf(h * 4),
+                                      u,
+                                      v,
+                                      sw,
+                                      sh,
+                                      (color & 0xffffffu) | ((uint32_t)alpha << 24)};
+    return true;
+}

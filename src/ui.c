@@ -826,10 +826,35 @@ static bool guide_image(App *a, const char *id, LcRect box, float opacity) {
     }
     return false;
 }
+static void sprite_layer(App *a, LcRect area, float sx, float sy) {
+    const Item *item = current(a);
+    const LcSprites *layer = &a->scene.sprites;
+    if (!item || !item->pregameAtlas || !memchr(layer->image, 0, sizeof layer->image)) {
+        return;
+    }
+    unsigned slot = 0;
+    while (slot < item->imageCount && strcmp(item->images[slot], layer->image)) {
+        slot++;
+    }
+    if (slot == item->imageCount || item->imageAspect[slot] <= 0) {
+        return;
+    }
+    for (unsigned k = 0; k < layer->count && k < LC_SPRITES; k++) {
+        const LcSprite *p = &layer->items[k];
+        if (p->u + p->sw > 512 || p->v + p->sh > 512 || p->w <= 0 || p->h <= 0) {
+            continue;
+        }
+        fw_ui_image(&a->ui,
+                    (fw_ui_rect_t){area.x + p->x * (sx / 4), area.y + p->y * (sy / 4), p->w * (sx / 4),
+                                   p->h * (sy / 4)},
+                    (fw_ui_rect_t){(slot % 4) * 512 + p->u, (slot / 4) * 512 + p->v, p->sw, p->sh},
+                    rgba(p->rgb, p->rgb >> 24), FW_UI_FLAT_IMAGE);
+    }
+}
 static void game_canvas(App *a, LcRect area) {
     const LcCanvas *c = &a->scene.canvas;
     const LcPlot *plot = &a->scene.plot;
-    if (!c->count && !plot->count) {
+    if (!c->count && !plot->count && !a->scene.spriteLayer) {
         return;
     }
     float sx = area.w / 1280, sy = area.h / 720, scale = fminf(sx, sy);
@@ -837,16 +862,20 @@ static void game_canvas(App *a, LcRect area) {
     if (plot->background) {
         rect(a, area.x, area.y, area.w, area.h, 0, plot->background, 255);
     }
-    for (unsigned k = 0; k < plot->count && k < LC_STROKES; k++) {
-        const LcStroke *p = plot->strokes + k;
-        float x = area.x + p->x * (sx / 8), y = area.y + p->y * (sy / 8), x2 = area.x + p->u * (sx / 8),
-              y2 = area.y + p->v * (sy / 8);
-        float width = fmaxf(.7f, p->weight * (scale / 16));
-        if (p->glow) {
-            line(a, x, y, x2, y2, width + 6 * scale, p->rgb, p->glow / 3);
-            line(a, x, y, x2, y2, width + 2.5f * scale, p->rgb, p->glow);
+    if (a->scene.spriteLayer) {
+        sprite_layer(a, area, sx, sy);
+    } else {
+        for (unsigned k = 0; k < plot->count && k < LC_STROKES; k++) {
+            const LcStroke *p = plot->strokes + k;
+            float x = area.x + p->x * (sx / 8), y = area.y + p->y * (sy / 8), x2 = area.x + p->u * (sx / 8),
+                  y2 = area.y + p->v * (sy / 8);
+            float width = fmaxf(.7f, p->weight * (scale / 16));
+            if (p->glow) {
+                line(a, x, y, x2, y2, width + 6 * scale, p->rgb, p->glow / 3);
+                line(a, x, y, x2, y2, width + 2.5f * scale, p->rgb, p->glow);
+            }
+            line(a, x, y, x2, y2, width, p->rgb, p->alpha);
         }
-        line(a, x, y, x2, y2, width, p->rgb, p->alpha);
     }
     for (unsigned k = 0; k < c->count && k < sizeof c->ink / sizeof *c->ink; k++) {
         const LcInk *p = &c->ink[k];

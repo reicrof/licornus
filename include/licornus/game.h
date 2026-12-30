@@ -172,7 +172,10 @@ typedef struct {
     unsigned scoredLabels;
     int labelScore[LC_PLAYERS];
     float boardLight; // positive for flat lighting on an orthographic board
-    LcPlot plot;
+    union {
+        LcPlot plot;
+        LcSprites sprites;
+    };
     // Repeat rigid world props with individual placements without using attachment slots.
     unsigned copies;
     struct {
@@ -181,6 +184,7 @@ typedef struct {
         unsigned source;
     } copy[256];
     LcVec sunDirection, sunColor, ambient;
+    bool spriteLayer;
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -193,6 +197,15 @@ static inline bool lc_radial_copies(LcScene *s, unsigned first, unsigned count) 
     s->radialFirst = first;
     s->radialLength = s->boxes - first;
     s->radialCopies = count;
+    return true;
+}
+static inline bool lc_sheet(LcScene *s, const char *image, unsigned background) {
+    if (!s || !image || !*image || strlen(image) >= sizeof s->sprites.image || s->plot.count) {
+        return false;
+    }
+    strcpy(s->sprites.image, image);
+    s->sprites.background = background;
+    s->spriteLayer = s->canvas.images = true;
     return true;
 }
 static inline void lc_sunlight(LcScene *s, LcVec direction, LcVec color, LcVec ambient) {

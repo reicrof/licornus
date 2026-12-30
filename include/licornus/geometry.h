@@ -40,6 +40,9 @@ static inline float lc_sweep(LcXZ start, LcXZ travel, float *fraction) {
     }
     return lc_length(lc_add(start, lc_mul(travel, t)));
 }
+static inline float lc_approach(float current, float target, float change) {
+    return current + lc_clamp(target - current, -change, change);
+}
 static inline float lc_smooth(float t) {
     t = lc_clamp(t, 0, 1);
     return t * t * (3 - 2 * t);

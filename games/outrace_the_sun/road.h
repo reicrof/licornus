@@ -69,9 +69,6 @@ static LcVec forward(float z) {
     float a = heading(z);
     return (LcVec){sinf(a), 0, -cosf(a)};
 }
-static float toward(float current, float target, float change) {
-    return current + lc_clamp(target - current, -change, change);
-}
 static float lateral(float z, float lane, bool ice) {
     float w = width(z), half = ice ? 2.5f : 1.05f;
     return copysignf(lc_clamp(w * fabsf(lane), half + 1.5f, w - half - .4f), lane);
