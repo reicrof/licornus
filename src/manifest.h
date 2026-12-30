@@ -24,14 +24,14 @@ typedef struct {
     int min, max;
     unsigned capabilities, studioTools;
     InputMap input;
-    bool preview, sprint, skinHits, studio;
+    bool preview, sprint, skinHits, studio, ion;
     unsigned assets, required;
     char ids[512][48];
     unsigned partCount;
     char parts[MAX_REQUIRED_PARTS][64];
 } Manifest;
 
-typedef enum { CHARACTER, CLIP, PROP, SOUND, FACE, EFFECT_SHEET, IMAGE, KINDS } AssetKind;
+typedef enum { CHARACTER, CLIP, PROP, SOUND, FACE, EFFECT_SHEET, IMAGE, GARMENT, KINDS } AssetKind;
 typedef struct {
     AssetKind kind;
     bool local, required;

@@ -106,7 +106,7 @@ void preparation_context(App *a) {
     c->audio_assets = a->audioAssets;
     c->audio_asset_count = current(a)->effectCount;
     c->reduced_motion = a->profile.reducedMotion;
-    c->round_info = (LcRound){.count = c->count,
+    c->round_info = (LcRoundInfo){.count = c->count,
                               .seed = c->seed,
                               .dt = FW_TICK_DT,
                               .winner = -1,

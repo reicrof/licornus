@@ -12,17 +12,21 @@
     "licornusApi": 6,
     "features": [
       "humanoid.hands",
-      "trails"
+      "trails",
+      "uniform.ion"
     ],
     "parts": [
-      "bike0"
+      "bike0",
+      "disc0",
+      "disc1"
     ],
     "assets": [
       "characters.humanoid",
       "props.ion",
       "animations.idle",
       "local.ride",
-      "local.throw"
+      "local.throw",
+      "sharedProps.ion_disc"
     ]
   },
   "optionalAssets": [

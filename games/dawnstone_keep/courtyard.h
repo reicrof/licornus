@@ -353,14 +353,14 @@ static LcPregameTiming intro_timing(const LcPregameContext *c) {
 }
 static void intro_begin(void *data, const LcPregameContext *c, LcPrepPhase phase) {
     (void)phase;
-    LcRound r = c->round_info;
+    LcRound r = lc_pregame_round(c);
     r.count = INTRO_CAST;
     initialize(data, &r);
 }
 static void intro_draw(const void *data, const LcPregameContext *c, const LcPresentationTime *t, LcScene *s,
                        LcPresentationOverlay *o) {
     (void)o;
-    LcRound cast = c->round_info;
+    LcRound cast = lc_pregame_round(c);
     cast.count = INTRO_CAST;
     courtyard_draw(data, &cast, s, c->reduced_motion ? 9.99f : t->elapsed);
     intro_audio(&s->audio, t);

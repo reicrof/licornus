@@ -1,5 +1,10 @@
 #include "../src/camera_placement.h"
 #include <assert.h>
+#include <stddef.h>
+_Static_assert(offsetof(LcRound, music) == sizeof(LcRoundInfo), "live-only fields follow the API 6 prefix");
+_Static_assert(sizeof(void *) != 8 ||
+                   (sizeof(LcPregameContext) == 1592 && offsetof(LcPregameContext, settings) == 1288),
+               "preserve API 6 preparation offsets");
 
 static void fall_step(void *state, LcRound *r) {
     LcCharacter *players = state;
@@ -47,7 +52,7 @@ static void landings(void) {
 
 static void practice_fall_step(void *state, const LcPregameContext *c, const LcInput *in, float dt) {
     /* A custom exercise owns its simulation snapshot instead of using host state. */
-    LcRound round = c->round_info;
+    LcRound round = lc_pregame_round(c);
     round.pressed = in->pressed;
     round.dt = dt;
     fall_step(state, &round);
@@ -58,7 +63,8 @@ static void practice_fall_draw(const void *state, const LcPregameContext *c, LcS
     const LcCharacter *players = state;
     LcCameraProfile view = lc_camera_profile(LC_CHASE);
     view.pitch = 0;
-    lc_character_view_profile(scene, &players[0], 0, &c->round_info, &view);
+    LcRound frame = lc_pregame_round(c);
+    lc_character_view_profile(scene, &players[0], 0, &frame, &view);
 }
 static void practice_landings(void) {
     LcPractice practice = {.step = practice_fall_step, .draw = practice_fall_draw};
@@ -91,7 +97,7 @@ static void practice_landings(void) {
 }
 
 static void presentation_fall_step(void *state, const LcPregameContext *c, const LcPresentationTime *t) {
-    LcRound r = c->round_info;
+    LcRound r = lc_pregame_round(c);
     r.time = t->elapsed;
     r.pressed = ACTION;
     fall_step(state, &r);
@@ -344,6 +350,16 @@ static void touches(unsigned i) {
     }
 }
 int main(void) {
+    LcVec travel = {0, 0, -4}, start = {0, 0, 3}, normal = {0};
+    assert(lc_cast_sphere(start, travel, 1) == .5f);
+    assert(lc_cast_sphere(start, lc_vmul(travel, -1), 1) > 1);
+    assert(lc_cast_cylinder((LcVec){0, 3, 0}, (LcVec){0, -4, 0}, .4f, 0, 1) == .5f);
+    assert(lc_cast_cylinder((LcVec){0, 3, 0}, travel, .4f, 0, 1) > 1);
+    assert(lc_cast_box(start, travel, (LcVec){1, 1, 1}, &normal) == .5f && normal.z == 1);
+    assert(lc_cast_box((LcVec){2, 0, 3}, travel, (LcVec){1, 1, 1}, NULL) > 1);
+    assert(lc_vreflect(travel, normal).z == 4 && lc_aim(0, 0).z == -1);
+    assert(lc_ion_launch(0) == 18 && lc_ion_launch(lc_ion_charge(0, 5)) == 63);
+    assert(lc_ion_battery(1, true, 6) == 0 && lc_ion_battery(0, false, 10) == 1);
     LcBindings moveKeys = {0};
     lc_bind_movement(&moveKeys);
     assert(moveKeys.count == 4 && moveKeys.actions[0].bit == LEFT && moveKeys.actions[0].keys[0] == 'A');

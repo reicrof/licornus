@@ -201,31 +201,14 @@ static inline void lc_player_label(LcScene *s, unsigned seat, LcVec at) {
     }
 }
 typedef struct {
-    unsigned count, tick, seed, held, pressed, released;
-    float dt, time, aimX, aimY;
-    uint32_t color[LC_PLAYERS], metal[2], logo;
-    bool practice;
-    LcPointer pointer;
-    bool inputActive;
-    int winner; // -1 running, -2 draw
-    int rank, hero;
-    unsigned badges;
-    char event[56], sound[48];
-    // A successful skin hit is delivered for one fixed tick.
-    struct {
-        bool hit;
-        unsigned player;
-        LcRegion region;
-        LcVec at, from;
-    } laser;
-    LcHit hit;
-    unsigned capabilities;
-    bool firstPerson;
-    bool fallRequested;
-    LcAudioFrame audio; /* host snapshot; read only */
+#include "round_fields.inc"
+} LcRoundInfo;
+typedef struct {
+#include "round_fields.inc"
     unsigned music; // zero for music.ogg, 1..8 for musicN.ogg, or LC_MUSIC_SILENT
     int points[LC_PLAYERS];
     unsigned pointMask, winners;
+    unsigned pointScale; // Integer units per displayed point. Zero keeps integer scoring.
 } LcRound;
 enum { LC_MUSIC_SILENT = 9 };
 static inline LcInput lc_input(const LcRound *r) {
@@ -601,6 +584,7 @@ static inline void lc_bind_movement(LcBindings *b) {
     lc_bind(b, "down", GUARD, 'S', LC_KEY_DOWN);
 }
 #include "geometry.h"
+#include "ion.h"
 #include "character.h"
 #include "camera.h"
 #include "runtime.h"

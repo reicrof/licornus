@@ -39,3 +39,81 @@ static inline float lc_smooth(float t) {
     t = lc_clamp(t, 0, 1);
     return t * t * (3 - 2 * t);
 }
+
+static inline LcXZ lc_xz(LcVec p) { return (LcXZ){p.x, p.z}; }
+static inline LcVec lc_xyz(LcXZ p, float y) { return (LcVec){p.x, y, p.z}; }
+static inline LcVec lc_vadd(LcVec a, LcVec b) { return (LcVec){a.x + b.x, a.y + b.y, a.z + b.z}; }
+static inline LcVec lc_vsub(LcVec a, LcVec b) { return (LcVec){a.x - b.x, a.y - b.y, a.z - b.z}; }
+static inline LcVec lc_vmul(LcVec a, float k) { return (LcVec){a.x * k, a.y * k, a.z * k}; }
+static inline float lc_vdot(LcVec a, LcVec b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline float lc_vlength(LcVec a) { return sqrtf(lc_vdot(a, a)); }
+static inline LcVec lc_vunit(LcVec a) {
+    float len = lc_vlength(a);
+    return len > .000001f ? lc_vmul(a, 1 / len) : (LcVec){0};
+}
+static inline LcVec lc_vreflect(LcVec a, LcVec n) { return lc_vsub(a, lc_vmul(n, 2 * lc_vdot(a, n))); }
+// The camera looks down -Z at yaw 0, unlike a model's +Z forward.
+static inline LcVec lc_aim(float yaw, float pitch) {
+    return (LcVec){sinf(yaw) * cosf(pitch), sinf(pitch), -cosf(yaw) * cosf(pitch)};
+}
+// Fraction of this displacement to the first hit, or 2 for a miss. Use relative motion for moving targets.
+static inline float lc_cast_sphere(LcVec delta, LcVec travel, float radius) {
+    float c = lc_vdot(delta, delta) - radius * radius;
+    if (c <= 0) {
+        return 0;
+    }
+    float b = lc_vdot(delta, travel), a = lc_vdot(travel, travel);
+    if (b >= 0 || a < 1.e-12f) {
+        return 2;
+    }
+    float h = b * b - a * c;
+    if (h < 0) {
+        return 2;
+    }
+    float t = c / (-b + sqrtf(h));
+    return t <= 1 ? t : 2;
+}
+static inline bool lc_clip_slab(float at, float travel, float extent, float *enter, float *leave) {
+    if (fabsf(travel) < 1.e-8f) {
+        return fabsf(at) <= extent;
+    }
+    float x = (-extent - at) / travel, y = (extent - at) / travel;
+    *enter = fmaxf(*enter, fminf(x, y));
+    *leave = fminf(*leave, fmaxf(x, y));
+    return *enter <= *leave;
+}
+static inline float lc_cast_box(LcVec offset, LcVec travel, LcVec half, LcVec *normal) {
+    float t = -INFINITY, end = 1;
+    if (!lc_clip_slab(offset.x, travel.x, half.x, &t, &end)) {
+        return 2;
+    }
+    LcVec n = {travel.x > 0 ? -1 : 1, 0, 0};
+    float last = t;
+    if (!lc_clip_slab(offset.y, travel.y, half.y, &t, &end)) {
+        return 2;
+    }
+    if (t > last) {
+        n = (LcVec){0, travel.y > 0 ? -1 : 1, 0};
+    }
+    last = t;
+    if (!lc_clip_slab(offset.z, travel.z, half.z, &t, &end) || t < -.00001f) {
+        return 2;
+    }
+    if (t > last) {
+        n = (LcVec){0, 0, travel.z > 0 ? -1 : 1};
+    }
+    if (normal) {
+        *normal = n;
+    }
+    return fmaxf(t, 0);
+}
+static inline float lc_cast_cylinder(LcVec delta, LcVec travel, float radius, float low, float high) {
+    float t = 0, end = 1;
+    if (!lc_clip_slab(delta.y - .5f * (low + high), travel.y, .5f * (high - low), &t, &end)) {
+        return 2;
+    }
+    LcVec offset = lc_vadd(delta, lc_vmul(travel, t));
+    offset.y = travel.y = 0;
+    float fraction = lc_cast_sphere(offset, lc_vmul(travel, end - t), radius);
+    return fraction <= 1 ? t + (end - t) * fraction : 2;
+}

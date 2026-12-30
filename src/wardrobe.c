@@ -1,4 +1,5 @@
 #include "wardrobe_mesh.h"
+#include "wardrobe_part.h"
 #include "studio.h"
 #include "catalog_names.h"
 // Each fitted appearance uses the exported skeleton and inverse bind matrices.
@@ -34,28 +35,16 @@ const unsigned palette[] = {0x44ded0, 0xffcb5c, 0xf37593, 0x9675ff, 0x549aff, 0x
 const char *styles[] = {
     "Casual", "Knight of the Decagon", "Clue", "High Noon Sharpshooter", "High Noon Bandit", "Space Suit"};
 const unsigned skin[] = {0xf6d1b4, 0xe9a375, 0xd78761, 0xb36e4b, 0x96543e, 0x743e2c, 0x593325, 0x3e241d};
-static uint32_t get32(const void *p) {
-    uint32_t n;
-    memcpy(&n, p, 4);
-    return n;
-}
 static bool piece(Part *p, const char *format, int first, int second) {
     char name[80], path[128];
     snprintf(name, sizeof name, format, first, second);
     SET(path, "assets/characters/%s.part", name);
     size_t n;
     p->data = lc_read(path, &n);
-    if (n >= 8) {
-        p->n = get32(p->data);
-        p->t = get32(p->data + 4);
-        if (p->n && p->t && p->n < 200000 && p->t < 1500000 && n == 8 + 52 * p->n + 4 * p->t) {
-            unsigned j = 0;
-            for (; j < p->t && get32(p->data + 8 + 52 * p->n + 4 * j) < p->n; j++) {
-            }
-            if (j == p->t) {
-                return true;
-            }
-        }
+    if (wardrobe_part_valid(p->data, n)) {
+        p->n = wardrobe_u32(p->data);
+        p->t = wardrobe_u32(p->data + 4);
+        return true;
     }
     fprintf(stderr, "wardrobe: unavailable %s\n", path);
     free(p->data);
@@ -72,11 +61,27 @@ static unsigned char *assemble(Avatar *actor, const Appearance *profile, uint32_
                                   palette[v[HAIR_COLOR]]}};
     unsigned char *doc = NULL;
     Part parts[6] = {0};
-    if (!piece(&parts[0], "body%d_%d", v[OUTFIT], fit) && !piece(&parts[0], "body%d_%d", 0, fit)) {
+    bool equipped = piece(&parts[0], "body%d_%d", v[OUTFIT], fit);
+    if (!equipped && !piece(&parts[0], "body%d_%d", 0, fit)) {
         goto fail;
     }
     if (!piece(&parts[1], "head%d", fit, 0)) {
         goto fail;
+    }
+    if (equipped && v[OUTFIT] == 7) {
+        // Use the original fitted hands and fingers beneath the armour.
+        if (piece(&parts[5], "body0_%d", fit, 0)) {
+            // The shared hands remain articulated inside the gloves.
+            float underlay = 9.5f / 16;
+            for (unsigned j = 0; j < parts[5].n; ++j) {
+                memcpy(parts[5].data + 8 + 52 * j + 24, &underlay, sizeof underlay);
+            }
+        }
+        style.colors[5] = 0x2b3246;
+        style.colors[7] = 0x505874;
+        style.colors[9] = 0x151b2b;
+        style.colors[4] = 0x343c49;
+        style.colors[2] = style.colors[3] = 0x191e29;
     }
     if (v[HAT] == 1) {
         piece(&parts[2], "body6_0", 0, 0);
@@ -354,6 +359,10 @@ bool prepare(fw_game_t *g, unsigned count) {
             bot.value[HAT] = bot.value[BEARD] = bot.value[MOUSTACHE] = 0;
             bot.value[SKIN] = j % 8;
             bot.value[FABRIC2] = (j + 2) % 8;
+        }
+        if (i && i->ion) {
+            bot.value[OUTFIT] = 7;
+            bot.value[HAT] = 3;
         }
         if (!avatar_load(g, v, NULL, &bot, a->colors[j])) {
             report(a, i, "Cannot load assets/characters/humanoid.glb %.100s", SDL_GetError());

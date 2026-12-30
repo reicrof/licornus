@@ -225,7 +225,7 @@ static void equipment(Rider *p, Input in, LcRound *r) {
     bool raising = (held & GUARD) && !p->empty && p->thrown <= 0;
     p->raise = lc_clamp(p->raise + (raising ? 5 : -5) * r->dt, 0, 1);
     p->guard = raising && p->raise >= .999f;
-    p->battery = lc_clamp(p->battery + (p->guard ? -1.f / 6 : .1f) * r->dt, 0, 1);
+    p->battery = lc_ion_battery(p->battery, p->guard, r->dt);
     if (p->battery <= 0) {
         p->empty = true;
         p->guard = false;
@@ -245,12 +245,12 @@ static void equipment(Rider *p, Input in, LcRound *r) {
         return;
     }
     if (held & THROW) {
-        p->charge = fminf(1, p->charge + r->dt / 5);
+        p->charge = lc_ion_charge(p->charge, r->dt);
         return;
     }
     if (p->charge > 0) {
         V axis = lc_forward(p->heading + p->aim);
-        float speed = 18 + 45 * p->charge;
+        float speed = lc_ion_launch(p->charge);
         p->disc =
             (Disc){true,
                    lc_add(p->pos, lc_mul(axis, 1.7f)),

@@ -88,3 +88,13 @@ The larger animation library exposed a Model Studio smoke test that clicked merg
 Review replaced a duplicate mouse-relative motion transform with lc_character_input and checked diagonals at 90 degrees. Flight, cylindrical clearance and feeding remain local. Dawn's blockers are wall openings with material and damage states, so substituting the forest's cylinder test there would be incorrect. Added early flight recharge feedback and made the Studio test scroll only when needed.
 
 The sanitizer run and Zig rule checks passed. In the 11-seat bot test GCC with the system math library completed in 795 ticks and Zig in 610. These continuous simulations support host-side replay. Cross-toolchain lockstep is unverified.
+
+## Ultimatron - Disc Arena
+
+The active Unity mode is a 90 second points match. One disc per runner, five second charge, bank shots, changing deflection credit, blocked recalls, expanding shields on flips, double jumps, buffered cartwheels, swept clashes with half credit, ten second revivals and two seconds of protection. Spectate with the next binding or try repeated shots on stationary practice targets. Bots play the local seats. The original network match uses human rivals.
+
+The arena importer reads the serialized court and meshes, including all 24 platforms. A sampled envelope of Arena Pulse drives the floor and dome colours. Rebuild with `python3 games/disc_arena/export.py /path/to/GameJam2026`. See docs/assets.md for the shared suit and discs. The recordings listed in assets/audio/CREDITS.md include proprietary prototype material that must be replaced or cleared before distribution.
+
+The port uses the common avatar with seven local clips. The arena approximates Unity's transparent shield, bloom and particles with a wire shell, emissive-looking strips and bursts. Collisions use expanded platform boxes and upright targets, so corner hits can differ. Cues replace seamless charge loops. No optional emote shortcuts. The finale rotates between tied winners. Tested charge, cover, reflection, explosive kills, return lockout, double jumps, queued rolls, ties and respawn under address and undefined behaviour sanitizers. Captured the countdown, live arena and victory offscreen.
+
+Review fixed the shield release delay, streak badge after death, near-wall throw clearance, overlapping practice spawns and duplicate underlay on equipment failure. The two Ion games share gear data and power functions. The court, deflection scoring and runner moves stay in Disc Arena. Pregame snapshots preserve the original API 5 offsets even with the new live score and soundtrack fields. Verified both header layouts, the earlier cinematic callers, native controller tests and an offscreen installed Neon Rash capture.

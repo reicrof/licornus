@@ -156,7 +156,8 @@ static void intro_draw(const void *data, const LcPregameContext *c, const LcPres
                        LcScene *s, LcPresentationOverlay *o) {
     (void)data;
     (void)o;
-    const LcRound *r = &c->round_info;
+    LcRound frame = lc_pregame_round(c);
+    const LcRound *r = &frame;
     Mile m = {0};
     float t = time->elapsed, first = lane_x(r, 0), last = -first;
     street(&m, r, s, t);

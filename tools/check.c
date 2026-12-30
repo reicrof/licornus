@@ -1,5 +1,6 @@
 #include "../src/model_export.h"
 #include "../src/manifest.h"
+#include "../src/wardrobe_part.h"
 #include "../src/face.h"
 #include "../src/decals.h"
 #include <fieldwork/parts.h>
@@ -142,6 +143,11 @@ int main(int argc, char **argv) {
     }
     size_t n;
     void *bytes = lc_read(argv[1], &n);
+    if (!strcmp(argv[2], "--garment")) {
+        bool valid = wardrobe_part_valid(bytes, n);
+        free(bytes);
+        return valid ? 0 : 1;
+    }
     fw_alloc_t *a = fw_alloc_create("rig", 256u << 20, 0),
                *scratch = fw_alloc_create("scratch", 512u << 20, 0);
     if (!bytes) {

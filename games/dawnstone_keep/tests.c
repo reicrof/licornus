@@ -164,7 +164,8 @@ static void check_audio(void) {
                                 .dt = r.dt,
                                 .duration = 10};
         frame = (LcScene){0};
-        LcPregameContext context = {.round_info = r};
+        LcPregameContext context = {0};
+        memcpy(&context.round_info, &r, sizeof context.round_info);
         LcPresentationOverlay overlay = {0};
         intro_draw(&c, &context, &t, &frame, &overlay);
         if (!i) {

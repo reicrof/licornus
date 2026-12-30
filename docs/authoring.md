@@ -551,3 +551,7 @@ For 2D art submitted through rigid parts, set boardView and a positive boardLigh
 Use `lc_limit(v, maximum)` for bounded movement or impulses in a plane. It preserves direction and returns zero for a nonpositive bound.
 
 Use `lc_bind_movement(b)` in a game's bindings callback to map WASD and the arrow keys to the left, right, up and down actions (LEFT, RIGHT, BOOST and GUARD). For solid surfaces without atlas seams, `tools/parts.py` provides `cuboid`. Legacy FBX sources can be sampled offline with ufbx 0.0.13 and `tools/fbx_parts.py`. The helper duplicates UV seams consistently across sampled positions and generates normals. Use triangulated meshes or convex faces.
+
+Use `lc_pregame_round(context)` when drawing a cinematic that shares gameplay drawing. The embedded `LcRoundInfo` is the original fixed-size input snapshot. Keeping its size stable preserves context offsets for previously installed games. Extend live round state only at the tail. Set `r->pointScale` for fractional results, e.g. 2 for scores in half points.
+
+Use `lc_xz` and `lc_xyz` to switch between planar and spatial motion. `lc_vadd`, `lc_vsub`, `lc_vmul`, `lc_vdot`, `lc_vlength`, `lc_vunit` and `lc_vreflect` work on LcVec. `lc_aim` takes yaw and pitch in radians. Sphere, box and cylinder casts use offset from centre and full tick displacement. They return a contact fraction in [0,1] or 2 for a miss.

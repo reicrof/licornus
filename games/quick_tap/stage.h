@@ -119,11 +119,12 @@ static LcPregameTiming intro_timing(const LcPregameContext *c) {
 }
 static void intro_begin(void *data, const LcPregameContext *c, LcPrepPhase phase) {
     (void)phase;
-    LcRound r = c->round_info;
+    LcRound r = lc_pregame_round(c);
     initialize(data, &r, c);
 }
 static void intro_draw(const void *data, const LcPregameContext *c, const LcPresentationTime *t, LcScene *s,
                        LcPresentationOverlay *o) {
     (void)o;
-    stage_draw(data, &c->round_info, s, c->reduced_motion ? 5.99f : t->elapsed);
+    LcRound frame = lc_pregame_round(c);
+    stage_draw(data, &frame, s, c->reduced_motion ? 5.99f : t->elapsed);
 }

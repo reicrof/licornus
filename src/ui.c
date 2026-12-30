@@ -597,7 +597,13 @@ static void roster(App *a, int x, int y, bool score) {
             unsigned wins = lc_winners(&a->round);
             bool final = a->screen == CHAMPION;
             if (!final && (a->round.pointMask & (1u << i))) {
-                label(a, x + 197, top, 85, 17, WHITE, "%d", a->round.points[i]);
+                unsigned units = a->round.pointScale;
+                int score = a->round.points[i];
+                if (units > 1) {
+                    label(a, x + 197, top, 85, 17, WHITE, "%.6g", (double)score / units);
+                } else {
+                    label(a, x + 197, top, 85, 17, WHITE, "%d", score);
+                }
             }
             if (final ? a->wins[i] >= a->target : (wins & (1u << i)) != 0) {
                 label(a, x + 350, top, 55, 16, T.accent, "Win");

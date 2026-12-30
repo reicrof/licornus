@@ -73,6 +73,9 @@ static AssetKind kind(const char *id) {
     if (strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789") != strlen(name)) {
         return KINDS;
     }
+    if (!strncmp(id, "wardrobe.", 9)) {
+        return GARMENT;
+    }
     if (!strncmp(id, "characters.", 11)) {
         return CHARACTER;
     }
@@ -104,7 +107,7 @@ Asset resolve_asset(const char *id, const char *folder, bool required) {
     strcpy(a.name, strchr(id, '.') + 1);
     static const char *const formats[KINDS] = {
         "characters/%s.glb",       "animations/%s.clip", "%s.glb",       "audio/%s.wav",
-        "characters/faces/%s.png", "effects/%s.png",     "images/%s.png"};
+        "characters/faces/%s.png", "effects/%s.png",     "images/%s.png", "characters/%s.part"};
     snprintf(a.file, sizeof a.file, formats[a.kind], a.name);
     a.local = a.kind == IMAGE || (a.kind == CLIP && id[0] == 'l') || (a.kind == PROP && id[0] == 'p');
     if (a.kind == SOUND) {
@@ -344,7 +347,7 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
         }
         m->preview = v->text[t->begin] == 't';
     }
-    const unsigned limits[KINDS] = {512, MAX_CLIPS, MAX_LIBRARIES, MAX_EFFECTS, MAX_FACES, 1, 16};
+    const unsigned limits[KINDS] = {512, MAX_CLIPS, MAX_LIBRARIES, MAX_EFFECTS, MAX_FACES, 1, 16, 16};
     unsigned counts[KINDS] = {0};
     const char *fields[] = {"features", "assets", "optionalAssets"};
     for (int k = 0; k < 3; k++) {
@@ -371,6 +374,9 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
                     m->skinHits = true;
                 }
                 bool known = feature(id);
+                if (!strcmp(id, "uniform.ion")) {
+                    m->ion = known = true;
+                }
                 for (unsigned t = 0; t < sizeof profiles / sizeof profiles[0]; t++) {
                     if (!strcmp(id, profiles[t].feature)) {
                         capabilities |= profiles[t].ability;
@@ -468,12 +474,17 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
                          (m->skinHits && (capabilities & LC_DISMEMBER) ? TOOL_LASER : 0);
     }
     m->capabilities = capabilities;
-    if (capabilities) {
+    if (capabilities || m->ion) {
         // The explicit game budget was already checked. Reserve independent space for controller cues.
         m->sprint |= (capabilities & LC_TACKLE) != 0;
-        const char *implied[6 + 6 * (sizeof profiles / sizeof profiles[0])] = {"characters.humanoid",
+        const char *implied[9 + 6 * (sizeof profiles / sizeof profiles[0])] = {"characters.humanoid",
                                                                                "animations.idle"};
         unsigned total = 2;
+        if (m->ion) {
+            implied[total++] = "wardrobe.body7_0";
+            implied[total++] = "wardrobe.body7_1";
+            implied[total++] = "wardrobe.helmet";
+        }
         for (unsigned t = 0; t < sizeof profiles / sizeof profiles[0]; t++) {
             if ((capabilities & profiles[t].ability) && profiles[t].clip) {
                 implied[total++] = profiles[t].clip;

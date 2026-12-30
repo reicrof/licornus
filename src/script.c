@@ -1901,7 +1901,8 @@ static void inspect(fw_game_t *g) {
         int k = (a->clock - 6) / 2;
         if (!(a->clock % 2)) {
             a->profile.value[OUTFIT] = 0;
-            a->bots = getenv("LC_VIEW_BOTS") ? lc_clamp(atoi(getenv("LC_VIEW_BOTS")), 1, 11) : 1;
+            int requested = getenv("LC_VIEW_BOTS") ? atoi(getenv("LC_VIEW_BOTS")) : 1;
+            a->bots = lc_clamp(requested, a->items[k].min - 1, a->items[k].max - 1);
             start(g, k);
             if (a->screen != HOW) {
                 fail(g, "game unavailable");

@@ -125,3 +125,7 @@ python3 tools/sounds.py games/dawnstone_keep ../GameJam2026
 blender --factory-startup -b --python-exit-code 1 -P games/dawnstone_keep/export.py -- ../GameJam2026
 python3 games/neon_rash/export.py ../GameJam2026
 ```
+
+### Ion equipment
+
+Run `PYTHONPATH=build/pydeps python3 tools/ion.py /path/to/GameJam2026` with ufbx 0.0.13, then regenerate the bike with `python3 games/neon_rash/export.py /path/to/GameJam2026`. The importer maps the Unity human dummy skin to the real Licornus joints by name and adjusts the armour to their heights. Request `uniform.ion` with the humanoid for the suit and helmet. Both the catalog and release check validate the fitted body7 parts. Request `sharedProps.ion_disc` with disc0 and disc1 for `lc_ion_disc`. The two Ultimatron games also share charge, launch speed and battery tuning in licornus/ion.h. Keep contact rules specific to each arena.

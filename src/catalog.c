@@ -1,4 +1,5 @@
 #include "host.h"
+#include "wardrobe_part.h"
 #include "face.h"
 #include "model_export.h"
 #include <stdarg.h>
@@ -119,6 +120,12 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
         }
     }
     bool present = ref.kind == CLIP && !ref.local ? available(name, "animation") : file_ok(path);
+    if (ref.kind == GARMENT && present) {
+        size_t bytes;
+        unsigned char *data = lc_read(path, &bytes);
+        present = wardrobe_part_valid(data, bytes);
+        free(data);
+    }
     if (ref.kind == CLIP && present) {
         i->clips[i->clip_count++] = ref;
     }
@@ -127,7 +134,7 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
             SET(path, "%s", HUMANOID_GLB);
         }
 #ifndef LC_RELEASE
-        if (required && (ref.kind == CLIP || ref.kind == SOUND)) {
+        if (required && (ref.kind == CLIP || ref.kind == SOUND || ref.kind == GARMENT)) {
             fprintf(stderr, "%s / %s / humanoid: missing %s\n", i->id, id, path);
             return true;
         }
@@ -189,6 +196,7 @@ static void read_item(App *a, Item *i, const char *folder) {
     memcpy(i->parts, m.parts, sizeof m.parts);
     i->studioTools = m.studioTools;
     i->skinHits = m.skinHits;
+    i->ion = m.ion;
     i->studio = m.studio;
     i->capabilities = m.capabilities;
     i->input = m.input;

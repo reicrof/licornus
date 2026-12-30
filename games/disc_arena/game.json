@@ -1,0 +1,122 @@
+{
+  "manifestVersion": 1,
+  "id": "disc_arena",
+  "version": "1.0.0",
+  "title": "Ultimatron - Disc Arena",
+  "instructions": "Score the most points in 90 seconds. Kills earn one, self-kills cost one. Colliding discs explode and split the credit.",
+  "controls": "WASD move. Shift sprint. Space jump twice. Q/E cartwheel. Hold left to charge, release to throw. Right recalls. Middle or Ctrl shields.",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "humanoid.hands",
+      "uniform.ion",
+      "sprint"
+    ],
+    "assets": [
+      "props.parkour",
+      "sharedProps.ion_disc",
+      "characters.humanoid",
+      "animations.idle",
+      "animations.walk",
+      "animations.run",
+      "local.cartwheel_l",
+      "local.cartwheel_r",
+      "local.forward_flip",
+      "local.windup",
+      "local.serve",
+      "local.guard",
+      "local.victory",
+      "images.tutorial"
+    ],
+    "parts": [
+      "disc0",
+      "disc1",
+      "floor",
+      "dome",
+      "seams",
+      "core",
+      "ribs",
+      "perimeter",
+      "edge0",
+      "edge1",
+      "edge2",
+      "edge3",
+      "step1",
+      "step2",
+      "step3",
+      "step4",
+      "step5",
+      "step6",
+      "lattice",
+      "shell"
+    ]
+  },
+  "optionalAssets": [
+    "sound.spin",
+    "sound.launch",
+    "sound.blast",
+    "sound.charge",
+    "sound.charged",
+    "sound.plus",
+    "sound.minus",
+    "sound.bank1",
+    "sound.bank2",
+    "sound.bank3",
+    "sound.lightning"
+  ],
+  "cinematic": {
+    "policy": "first_per_session"
+  },
+  "tutorial": {
+    "objective": "Score the most points in 90 seconds. Kills earn one, self-kills cost one. Colliding discs explode and split the credit.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{fire}",
+        "text": "Charge up to five seconds. Release to throw. A fast bank can kill you.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{pull}",
+        "text": "Recall through clear space. Press again after a deflection.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{shield}",
+        "text": "Reflect discs. During a flip your shield curves around you.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{jump}",
+        "text": "Jump, then jump again to flip.",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{roll_l} / {roll_r}",
+        "text": "Cartwheel, including once in midair.",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{next}",
+        "text": "Follow another player while waiting to respawn.",
+        "gesture": "press"
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Ultimatron - Disc Arena"
+      }
+    ]
+  },
+  "input": {
+    "look": "free"
+  }
+}

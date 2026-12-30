@@ -145,8 +145,7 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         }
         const Disc *d = &q->disc;
         if (d->active) {
-            lc_prop(s, "disc0", d->pos.x, d->height, d->pos.z, r->time * 7, 1, 0xeeefff);
-            lc_prop(s, "disc1", d->pos.x, d->height, d->pos.z, r->time * 7, 1, r->color[i]);
+            lc_ion_disc(s, (LcVec){d->pos.x, d->height, d->pos.z}, r->time * 7, 1, r->color[i]);
         }
         if (q->hitFlash > 0) {
             lc_box(s, q->pos.x, q->height + 1.6f, q->pos.z, .54f, .54f, .54f, 0xff5451);
