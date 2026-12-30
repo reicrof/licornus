@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -20,10 +21,12 @@ parser = argparse.ArgumentParser()
 parser.add_argument('build', type=Path, nargs='?', default=Path('build', PLATFORM + '-release'))
 parser.add_argument('--dev', action='store_true')
 parser.add_argument('--render', action='store_true')
+parser.add_argument('--secondary-only', action='store_true',
+                    help='Run secondary geometry, controls and physics checks without arcade games')
 args = parser.parse_args()
 build = args.build.resolve()
 env = {k: v for k, v in os.environ.items() if not k.startswith(('LC_', 'LICORNUS_'))}
-env.update(FW_TEST_OFFSCREEN='1', SDL_AUDIO_DRIVER='dummy')
+env.update(FW_TEST_OFFSCREEN='1', SDL_AUDIO_DRIVER='dummy', LC_SECONDARY_CAGE='0')
 
 
 def run(*cmd, error=False, **extra):
@@ -70,17 +73,133 @@ def extended_rig(rig, target):
 
 def suite(tmp):
     print(run(sys.executable, 'tests/animations.py').strip(), flush=True)
-    for unit in [Path('tests/controller.c'), *sorted(Path('games').glob('*/tests.c'))]:
-        binary = tmp / ('rules_' + unit.parent.name + EXT)
-        run('zig', 'cc', '-std=c11', '-Iinclude', 'src/runtime.c', unit, '-o', binary, '-lm')
-        run(binary)
-    print('PASS  Game rule tests', flush=True)
+    print(run(sys.executable, 'tests/secondary_mesh.py').strip(), flush=True)
+    shape_test = tmp / ('secondary_shapes' + EXT)
+    run('zig', 'cc', '-std=c11', 'src/secondary_shape.c', 'tests/secondary_shapes.c', '-o', shape_test, '-lm')
+    for fit in (0, 1):
+        print(run(shape_test, f'assets/characters/body0_{fit}.part',
+                  f'assets/characters/body0_{fit}.sizes', str(fit)).strip(), flush=True)
+    if not args.secondary_only:
+        for unit in [Path('tests/controller.c'), *sorted(Path('games').glob('*/tests.c'))]:
+            binary = tmp / ('rules_' + unit.parent.name + EXT)
+            run('zig', 'cc', '-std=c11', '-Iinclude', 'src/runtime.c', unit, '-o', binary, '-lm')
+            run(binary)
+        print('PASS  Game rule tests', flush=True)
     app = tmp / 'app'
     shutil.copytree(build/'app', app, ignore=shutil.ignore_patterns('installed'))
     installed = app / 'installed'
     installed.mkdir()
     exe = app / ('licornus'+EXT)
     check = build / ('check'+EXT)
+    secondary = run(exe, "--secondary-test")
+    assert "Secondary preview passed" in secondary and "Secondary size controls passed" in secondary, secondary
+    assert "Secondary tuning controls passed" in secondary, secondary
+    print("PASS  Both secondary rigs, size sliders, pose application and fixed-step simulation", flush=True)
+    sag = []
+    for female_size, male_size in ((.3,.6),(.6,1),(1,1.5)):
+        report = run(exe, '--secondary-test', LC_SECONDARY_MODE='3', LC_SECONDARY_TICKS='480',
+                     LC_SECONDARY_FEMALE_SIZE=str(female_size), LC_SECONDARY_MALE_SIZE=str(male_size))
+        match = re.search(r'sag female ([\d.-]+) cm, male ([\d.-]+) cm', report)
+        assert match, report
+        sag.append(tuple(map(float, match.groups())))
+    for fit in range(2):
+        assert 0 < sag[0][fit] < sag[1][fit] < sag[2][fit] < 8, sag
+        assert sag[2][fit] > sag[1][fit] + .3, sag
+    sway = run(exe, '--secondary-test', LC_SECONDARY_MODE='4', LC_SECONDARY_TICKS='480')
+    match = re.search(r'Secondary cloth: sideways female ([\d.-]+) cm, male ([\d.-]+) cm', sway)
+    assert match and 4 < float(match.group(2)) < 12, sway
+    baseline_side = tuple(map(float, match.groups()))
+    for value in (0, 2):
+        report = run(exe, '--secondary-test', LC_SECONDARY_MODE='3', LC_SECONDARY_TICKS='480',
+                     LC_SECONDARY_FEMALE_GRAVITY=str(value), LC_SECONDARY_MALE_GRAVITY=str(value))
+        match = re.search(r'sag female ([\d.-]+) cm, male ([\d.-]+) cm', report)
+        assert match, report
+        for fit, drop in enumerate(map(float, match.groups())):
+            assert abs(drop) < .1 if value == 0 else (sag[2][0] if fit == 0 else sag[1][1]) * 1.2 < drop < 8, report
+        report = run(exe, '--secondary-test', LC_SECONDARY_MODE='4', LC_SECONDARY_TICKS='480',
+                     LC_SECONDARY_FEMALE_SIDE=str(value), LC_SECONDARY_MALE_SIDE=str(value))
+        match = re.search(r'Secondary cloth: sideways female ([\d.-]+) cm, male ([\d.-]+) cm', report)
+        assert match, report
+        for fit, amount in enumerate(map(float, match.groups())):
+            assert amount < .1 if value == 0 else baseline_side[fit] + .3 < amount < 20, report
+    print('PASS  Independent gravity and side-to-side sliders: pointer/key controls, zero and maximum response', flush=True)
+    for mode in (3, 1, 4):
+        report = run(exe, '--secondary-test', LC_SECONDARY_MODE=str(mode), LC_SECONDARY_TICKS='480',
+                     LC_SECONDARY_FEMALE_SIZE='1', LC_SECONDARY_MALE_SIZE='1.5',
+                     LC_SECONDARY_FEMALE_GRAVITY='10', LC_SECONDARY_MALE_GRAVITY='10',
+                     LC_SECONDARY_FEMALE_SIDE='2', LC_SECONDARY_MALE_SIDE='2')
+        assert 'Secondary preview passed' in report and 'effective gravity 40.00 / 40.00 m/s2' in report, report
+        if mode == 3:
+            match = re.search(r'sag female ([\d.-]+) cm, male ([\d.-]+) cm', report)
+            assert match, report
+            assert all(sag[2][fit] + .5 < drop < 20 for fit, drop in enumerate(map(float, match.groups()))), report
+    print('PASS  1000% gravity at both model size maxima: settling, jumping and sideways motion', flush=True)
+    print('PASS  Visible cloth sway and increasing settled weight across each model size range', flush=True)
+    cage_sag = []
+    for female_size, male_size in ((.3,.6),(.6,1),(1,1.5)):
+        report = run(exe, '--secondary-test', LC_SECONDARY_CAGE='1', LC_SECONDARY_VALIDATE='1',
+                     LC_SECONDARY_MODE='3', LC_SECONDARY_TICKS='240',
+                     LC_SECONDARY_FEMALE_SIZE=str(female_size), LC_SECONDARY_MALE_SIZE=str(male_size))
+        assert 'Secondary cage controls passed' in report and 'points 24 / 12' in report, report
+        match = re.search(r'sag female ([\d.-]+) cm, male ([\d.-]+) cm', report)
+        assert match, report
+        cage_sag.append(tuple(map(float, match.groups())))
+        strain = re.search(r'surface strain ([\d.]+) / ([\d.]+)', report)
+        # The fitted cage must retain visible ordinary-gravity motion.
+        assert strain and float(strain.group(1)) > .25, report
+        binding = re.search(r'fit error ([\d.]+) / ([\d.]+) mm; end mass ([\d.]+)x / ([\d.]+)x; '
+                            r'middle sag ([\d.-]+) / ([\d.-]+) cm; end sag ([\d.-]+) / ([\d.-]+) cm', report)
+        assert binding, report
+        female_fit, male_fit, female_mass, male_mass, female_mid, male_mid, female_end, male_end = map(float, binding.groups())
+        assert female_fit < 15 and male_fit < 22, report
+        assert abs(female_mass - 1.375) < .01 and abs(male_mass - 3) < .01, report
+        assert .35 * female_end < female_mid < .96 * female_end and female_mid > 0, report
+        assert male_end > male_mid > 0, report
+        layout = re.search(r'free points 16 / 8; male axis ([\d.-]+) ([\d.-]+) ([\d.-]+); '
+                           r'minimum middle sag ([\d.-]+) / ([\d.-]+) cm; root drift ([\d.-]+) / ([\d.-]+) mm', report)
+        assert layout, report
+        axis_x, axis_y, axis_z, female_min, male_min, female_root, male_root = map(float, layout.groups())
+        assert abs(axis_x) < .01 and -.5 < axis_y < 0 and axis_z > .85, report
+        assert female_min > .35 * female_mid and male_min > 0, report
+        assert female_root < .001 and male_root < .001, report
+        mass = re.search(r'Secondary size physics: mass ([\d.]+)% / ([\d.]+)%; gravity ([\d.]+) / ([\d.]+)', report)
+        assert mass, report
+        female_mass, male_mass, female_g, male_g = map(float, mass.groups())
+        assert abs(female_mass - 100 * female_size**3) < .1 and abs(male_mass - 100 * male_size**3) < .1, report
+        assert female_g == 4 and male_g == 4, report
+    for fit in range(2):
+        assert 0 < cage_sag[0][fit] < cage_sag[1][fit] < cage_sag[2][fit] < 10, cage_sag
+    landing = run(exe, '--secondary-test', LC_SECONDARY_CAGE='1', LC_SECONDARY_VALIDATE='1',
+                  LC_SECONDARY_MODE='1', LC_SECONDARY_TICKS='180')
+    peaks = re.search(r'landing response: female ([\d.-]+) / ([\d.-]+) cm; '
+                      r'male ([\d.-]+) / ([\d.-]+) cm surface/cage', landing)
+    assert peaks, landing
+    # The surface must follow the weighted cage through landing, rather than
+    # having a steep attachment mask silently suppress most of its motion.
+    female_cloth, female_end, male_cloth, male_end = map(float, peaks.groups())
+    # Measure the largest actual surface response over the landing window.
+    # A single frame can fall on a zero crossing after a cage geometry change.
+    # Require visible follow-through aligned with the cage at that same instant.
+    assert female_cloth * female_end > 0 and abs(female_cloth) > .55 * abs(female_end) > .5, landing
+    assert male_cloth * male_end > 0 and abs(male_cloth) > .2 * abs(male_end) > .2, landing
+    for mode in (0, 1, 2, 3, 4):
+        for female_size, male_size, gravity, side in ((.3,.6,0,0),(1,1.5,10,2)):
+            report = run(exe, '--secondary-test', LC_SECONDARY_CAGE='1', LC_SECONDARY_VALIDATE='1',
+                         LC_SECONDARY_MODE=str(mode), LC_SECONDARY_TICKS='240',
+                         LC_SECONDARY_FEMALE_SIZE=str(female_size), LC_SECONDARY_MALE_SIZE=str(male_size),
+                         LC_SECONDARY_FEMALE_GRAVITY=str(gravity), LC_SECONDARY_MALE_GRAVITY=str(gravity),
+                         LC_SECONDARY_FEMALE_SIDE=str(side), LC_SECONDARY_MALE_SIDE=str(side))
+            assert 'Secondary cage: active' in report and 'Secondary preview passed' in report, report
+            if mode == 3 and gravity == 0:
+                match = re.search(r'minimum middle sag ([\d.-]+)', report)
+                assert match and abs(float(match.group(1))) < .02, report
+    report = run(exe, '--secondary-test', LC_SECONDARY_CAGE='1', LC_SECONDARY_VALIDATE='1',
+                 LC_SECONDARY_TICKS='240', LC_SECONDARY_SIZE_SWEEP='1', LC_SECONDARY_TOGGLE_SWEEP='1')
+    assert 'Secondary preview passed' in report, report
+    print('PASS  Fitted deformation cages: heavier ends, two-cell male cage, comparison toggle, tuning extremes and live resizing', flush=True)
+    if args.secondary_only:
+        return
+
     catalog = run(exe, '--catalog')
     bundled_games = sum(json.loads(p.read_text()).get('role') != 'studio' for p in (app/'bundled').glob('*/game.json'))
     assert bundled_games >= 2 and f'Catalog: {bundled_games} games' in catalog and catalog.count('available') == bundled_games, catalog

@@ -29,6 +29,11 @@ static const char *bind_body(const fw_rig_t *rig, fw_alloc_t *memory, DollForm *
                 continue;
             }
             const char *bone = fw_rig_joint_name(rig, k);
+            // Secondary helpers follow their parent; names such as Chest must
+            // not turn a cosmetic leaf into another rigid torso collider.
+            if (!strncmp(bone, "Secondary.", 10)) {
+                continue;
+            }
             fw_ragdoll_part_t p = {.bone = bone,
                                    .damping = 3,
                                    .parent =

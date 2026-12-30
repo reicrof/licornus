@@ -62,7 +62,8 @@ static bool piece(Part *p, const char *format, int first, int second) {
     *p = (Part){0};
     return false;
 }
-static unsigned char *assemble(Avatar *actor, const Appearance *profile, uint32_t color, size_t *size) {
+void *wardrobe_document(Avatar *actor, const Appearance *profile, uint32_t color, const Part *body,
+                        size_t *size) {
     const int *v = profile->value;
     int fit = v[BODY];
     FaceStyle style = {.colors = {skin[v[SKIN]], color, palette[v[FABRIC2]], palette[v[FABRIC1]],
@@ -72,7 +73,16 @@ static unsigned char *assemble(Avatar *actor, const Appearance *profile, uint32_
                                   palette[v[HAIR_COLOR]]}};
     unsigned char *doc = NULL;
     Part parts[6] = {0};
-    if (!piece(&parts[0], "body%d_%d", v[OUTFIT], fit) && !piece(&parts[0], "body%d_%d", 0, fit)) {
+    if (body) {
+        if (!body->data || !body->n || body->n > 200000 || !body->t || body->t > 1500000 || body->t % 3)
+            goto fail;
+        parts[0] = *body;
+        size_t bytes = 8 + 52u * body->n + 4u * body->t;
+        parts[0].data = malloc(bytes);
+        if (!parts[0].data)
+            goto fail;
+        memcpy(parts[0].data, body->data, bytes);
+    } else if (!piece(&parts[0], "body%d_%d", v[OUTFIT], fit) && !piece(&parts[0], "body%d_%d", 0, fit)) {
         goto fail;
     }
     if (!piece(&parts[1], "head%d", fit, 0)) {
@@ -210,7 +220,7 @@ bool avatar_load(fw_game_t *g, Avatar *v, const char *path, const Appearance *lo
         prepare_wounds(a, v);
         return true;
     }
-    void *bytes = path ? lc_read(path, &n) : assemble(v, look, color, &n);
+    void *bytes = path ? lc_read(path, &n) : wardrobe_document(v, look, color, NULL, &n);
     if (bytes) {
         if (g->renderer) {
             v->model = interactive

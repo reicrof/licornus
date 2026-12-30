@@ -1,5 +1,6 @@
 #include "host.h"
 #include "studio.h"
+#include "secondary_demo.h"
 #include "face.h"
 #ifdef _WIN32
 #include <direct.h>
@@ -119,10 +120,22 @@ int main(int argc, char **argv) {
                           .shutdown = shutdown_app,
                           .presented = presented,
                           .sample_track = record};
+    bool secondary_test = mode && !strcmp(mode, "--secondary-test");
+    bool secondary = secondary_test || (mode && !strcmp(mode, "--secondary-demo"));
+    if (secondary) {
+        m.init = secondary_demo_init;
+        m.event = secondary_demo_input;
+        m.fixed_update = secondary_demo_tick;
+        m.build_scene = secondary_demo_scene;
+        m.overlay = secondary_demo_overlay;
+        m.shutdown = secondary_demo_shutdown;
+        m.presented = secondary_demo_presented;
+        m.sample_track = NULL;
+    }
     // Fieldwork selects the material pipeline once, before loading any rigs or props.
     const fw_hdr_t hdr = {.pbr = true, .exposure_ev = -.55f};
     fw_game_config_t config = {.hdr = &hdr,
-                               .title = "Licornus",
+                               .title = secondary ? "Licornus - Secondary Motion Prototype" : "Licornus",
                                .input = {.actions = controls, .count = KEY_COUNT},
                                .width = 1280,
                                .height = 720,
@@ -131,9 +144,9 @@ int main(int argc, char **argv) {
                                .resizable = true,
                                .player_names = true,
                                .ui_artwork = {.width = 192, .height = 6 * 108},
-                               .fixed_frame = mode != NULL,
-                               .offscreen = mode || getenv("FW_TEST_OFFSCREEN")};
-    if (mode && strcmp(mode, "--smoke")) {
+                               .fixed_frame = secondary ? getenv("LC_SECONDARY_TICKS") != NULL : mode != NULL,
+                               .offscreen = (mode && !secondary) || getenv("FW_TEST_OFFSCREEN")};
+    if (secondary_test || (mode && !secondary && strcmp(mode, "--smoke"))) {
         return fw_game_run_headless(&config, &m, mode);
     }
     return fw_game_run(&config, &m, mode);

@@ -1,0 +1,47 @@
+{
+  "description": "Reference mesh contour transfer onto the host garment. Medium is sampled from med.glb; large uses the straightened unobstructed cup from large.glb. Small uses the medium contour with reduced width, height and fullness. Units are metres.",
+  "targets": [
+    {
+      "size": 0.3,
+      "center_x": 0.064,
+      "center_y": 1.14,
+      "width": 0.075,
+      "upper_height": 0.075,
+      "lower_height": 0.065,
+      "projection": 0.04,
+      "donor": "medium",
+      "source_scale_x": 1.6,
+      "source_scale_y": 1.35,
+      "source_scale_z": 1.55,
+      "source_offset_z": 0.035
+    },
+    {
+      "size": 0.6,
+      "center_x": 0.084,
+      "center_y": 1.12,
+      "width": 0.099,
+      "upper_height": 0.095,
+      "lower_height": 0.075,
+      "projection": 0.1,
+      "donor": "medium",
+      "source_scale_x": 2.1,
+      "source_scale_y": 1.8,
+      "source_scale_z": 2.1,
+      "source_offset_z": 0.035
+    },
+    {
+      "size": 1.0,
+      "center_x": 0.095,
+      "center_y": 1.1,
+      "width": 0.115,
+      "upper_height": 0.145,
+      "lower_height": 0.115,
+      "projection": 0.12,
+      "donor": "large",
+      "source_scale_x": 1.15,
+      "source_scale_y": 0.9,
+      "source_scale_z": 1.0,
+      "source_offset_z": 0.025
+    }
+  ]
+}

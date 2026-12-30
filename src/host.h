@@ -198,6 +198,7 @@ typedef struct {
     Page screen, previous, interrupted;
     fw_action_map_t *bindings;
     struct Studio *studio;
+    struct SecondaryDemo *secondary;
     bool party, rematch, editing, practice, scripted, headless, testing;
     int bots, target, mode, wins[LC_PLAYERS], ballot[5], choices, champion;
     unsigned seed;
