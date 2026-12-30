@@ -194,6 +194,7 @@ typedef struct {
     bool freeCursor;
     float fogStart, fogEnd, fogStrength;
     LcVec fogColor;
+    unsigned skyProp;
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -642,6 +643,14 @@ static inline bool lc_attach(LcScene *s, unsigned seat, const char *joint, const
     s->mounted |= 1u << seat;
     return true;
 }
+// One camera-centered background, unpickable and excluded from shadow and probe passes.
+static inline bool lc_sky(LcScene *s, const char *name, float radius, unsigned color) {
+    if (!s || s->skyProp || !lc_prop(s, name, s->eye.x, s->eye.y, s->eye.z, 0, radius, color)) {
+        return false;
+    }
+    s->skyProp = s->props;
+    return true;
+}
 static inline void lc_ion_wrist(LcScene *s, unsigned seat, float scale, unsigned color) {
     for (int j = 0; j < 2; j++) {
         lc_attach(s, seat, "RightHand", j ? "disc1" : "disc0", (LcVec){.06f, 0, .12f}, 0, scale,
@@ -759,3 +768,23 @@ static inline void lc_bind_movement(LcBindings *b) {
 #include "character.h"
 #include "camera.h"
 #include "runtime.h"
+
+// The first member of each team is slot zero. Return the number of teams dealt.
+typedef struct {
+    unsigned side[LC_PLAYERS], slot[LC_PLAYERS], members[LC_PLAYERS], size[LC_PLAYERS];
+} LcTeams;
+static inline unsigned lc_teams(LcTeams *out, LcRound *r, unsigned sides) {
+    if (!out || !r || !sides || sides > r->count || r->count > LC_PLAYERS) {
+        return 0;
+    }
+    *out = (LcTeams){0};
+    unsigned order[LC_PLAYERS];
+    lc_shuffle(&r->seed, order, r->count);
+    for (unsigned j = 0; j < r->count; j++) {
+        unsigned i = order[j], team = j % sides;
+        out->side[i] = team;
+        out->slot[i] = out->size[team]++;
+        out->members[team] |= 1u << i;
+    }
+    return sides;
+}

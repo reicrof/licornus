@@ -1554,6 +1554,30 @@ static unsigned review_tick(void) {
     const char *tick = getenv("LC_REVIEW_TICK");
     return tick ? (unsigned)lc_clamp(atoi(tick), 1, 36000) : 60;
 }
+// Optional comma-separated tick:held[:dx:dy:wheel] commands for offscreen comparison.
+static void review_input(LcRound *r) {
+    const char *step = getenv("LC_REVIEW_STEPS");
+    while (step && *step) {
+        unsigned tick = 0, held = 0;
+        float x = 0, y = 0, wheel = 0;
+        if (sscanf(step, "%u:%u:%f:%f:%f", &tick, &held, &x, &y, &wheel) >= 2 && tick == r->tick &&
+            isfinite(x) && isfinite(y) && isfinite(wheel)) {
+            r->pressed |= held & ~r->held;
+            r->released |= r->held & ~held;
+            r->held = held;
+            r->pointer.dx = x;
+            r->pointer.dy = y;
+            r->pointer.wheel = wheel;
+        }
+        step = strchr(step, ',');
+        if (step) {
+            step++;
+        }
+    }
+    if (getenv("LC_REVIEW_ACTION") && !(r->tick % 12)) {
+        r->pressed |= ACTION;
+    }
+}
 static void review_game(fw_game_t *g, const char *id) {
     App *a = g->state;
     if (a->clock == 1) {
@@ -1605,15 +1629,11 @@ static void review_game(fw_game_t *g, const char *id) {
         if (getenv("LC_REVIEW_FAST")) {
             unsigned goal = review_tick();
             while (a->round.tick + 1 < goal && a->round.winner == -1) {
-                if (getenv("LC_REVIEW_ACTION") && !(a->round.tick % 12)) {
-                    a->round.pressed |= ACTION;
-                }
+                review_input(&a->round);
                 sample_round(a);
             }
         }
-        if (getenv("LC_REVIEW_ACTION") && !(a->round.tick % 12)) {
-            a->round.pressed |= ACTION;
-        }
+        review_input(&a->round);
     } else if (a->screen != COUNTDOWN || a->clock > 600) {
         fail(g, "review frame unavailable");
     }

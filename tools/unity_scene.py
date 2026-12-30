@@ -81,3 +81,43 @@ class Scene:
     def point(vertex, pose):
         at, q, scale = pose
         return add(at,rotate(q,tuple(a*b for a,b in zip(vertex,scale))))
+
+
+def primitive(model, kind, at, size, color, rotation=(0,0,0,1), sides=24):
+    """Append one oriented Unity primitive to an Assembly in destination space.
+
+    The caller converts axes before supplying the pose. Include the native
+    height of the two-metre cylinder and capsule in the scale conversion.
+    """
+    from parts import Assembly
+    from math import hypot
+    unit_mesh = Assembly()
+    if kind==10202:
+        unit_mesh.box((0,0,0),(1,1,1),color)
+    elif kind==10206:
+        unit_mesh.drum((0,0,0),.5,2,color,sides=sides)
+    elif kind in (10207,10208):
+        unit_mesh.ball((0,0,0),(1,1,1),color,sides=sides)
+        if kind==10208:
+            # Add a band between the two equators of the capsule.
+            points,normals,tris=unit_mesh.groups[color]
+            row=(sides//4)*sides
+            points[row:row]=points[row:row+sides]
+            normals[row:row]=normals[row:row+sides]
+            for k,tri in enumerate(tris):
+                if min(tri)>=row:
+                    tris[k]=tuple(i+sides for i in tri)
+            for k in range(sides):
+                a,b=row+k,row+(k+1)%sides
+                tris.extend([(a,b,b+sides),(a,b+sides,a+sides)])
+            points[:]=[(x,y+(-.5 if k<row+sides else .5),z) for k,(x,y,z) in enumerate(points)]
+    else:
+        raise ValueError(f'Unexpected primitive {kind}')
+    points,normals,tris=unit_mesh.groups[color]
+    xyz=[Scene.point(p,(at,rotation,size)) for p in points]
+    directions=[]
+    for n in normals:
+        v=tuple(x/s for x,s in zip(n,size))
+        directions.append(rotate(rotation, tuple(x/hypot(*v) for x in v)))
+    model.pose=(0,0,0),(1,1,1),False
+    model.add('',xyz,directions,tris,color)

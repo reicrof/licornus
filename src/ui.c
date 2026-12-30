@@ -856,7 +856,14 @@ static void canvas_label(App *a, const LcInk *p, float x, float y, float w, floa
         float width = fw_ui_text_width(size > 21 ? FW_UI_HEADING : FW_UI_BODY, size, 0, text);
         x += fmaxf(w - width, 0) * .5f;
     }
+    unsigned first = a->ui.count;
     label(a, x, y, w, size, p->color, "%s", text);
+    if (p->alpha < 255) {
+        for (unsigned i = first; i < a->ui.count; i++) {
+            uint8_t *alpha = &a->ui.quads[i].color[3];
+            *alpha = (uint8_t)((*alpha * p->alpha + 127) / 255);
+        }
+    }
 }
 static void game_canvas(App *a, LcRect area) {
     const LcCanvas *c = &a->scene.canvas;

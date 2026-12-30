@@ -50,8 +50,8 @@ static bool feature(const char *name) {
     return !strcmp(name, "skin.hits") || !strcmp(name, "sprint") || !strcmp(name, "humanoid.hands") ||
            !strcmp(name, "race_movement") || !strcmp(name, "trails") || !strcmp(name, "canvas.sprites") ||
            !strcmp(name, "canvas.center") || !strcmp(name, "canvas.plot") || !strcmp(name, "round.stats") ||
-           !strcmp(name, "input.cursor") || !strcmp(name, "scene.fog") || !strcmp(name, "scene.extras") ||
-           !strcmp(name, "props.copies") || !strcmp(name, "audio.loops") ||
+           !strcmp(name, "input.cursor") || !strcmp(name, "scene.fog") || !strcmp(name, "scene.sky") ||
+           !strcmp(name, "scene.extras") || !strcmp(name, "props.copies") || !strcmp(name, "audio.loops") ||
            !strcmp(name, "audio.spatial") || !strcmp(name, "scene.sun");
 }
 bool manifest_id(const char *id) {

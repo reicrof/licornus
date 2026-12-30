@@ -41,6 +41,16 @@ static inline void lc_ink(LcCanvas *c, LcInk ink, const char *text) {
     }
     c->ink[c->count++] = ink;
 }
+// Fade a group after laying out its text, artwork and backing rectangles.
+static inline void lc_canvas_fade(LcCanvas *c, unsigned first, float factor) {
+    if (!isfinite(factor)) {
+        return;
+    }
+    factor = fmaxf(0, fminf(1, factor));
+    for (unsigned i = first; i < c->count; i++) {
+        c->ink[i].alpha = (uint8_t)(c->ink[i].alpha * factor + .5f);
+    }
+}
 static inline void lc_panel(LcCanvas *c, float x, float y, float w, float h, float radius, uint32_t rgb,
                             uint8_t opacity) {
     if (w > 0 && h > 0) {

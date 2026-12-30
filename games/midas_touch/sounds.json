@@ -1,0 +1,13 @@
+{
+  "source": "MidasTouch",
+  "effects": {
+    "pickup": "Resources/Audio/Pickup.wav",
+    "gold": "Resources/Audio/Gold.wav",
+    "score": "Resources/Audio/Score.wav"
+  },
+  "gain_db": {
+    "pickup": -6,
+    "gold": -5,
+    "score": -7
+  }
+}

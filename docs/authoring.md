@@ -593,3 +593,11 @@ Use `uniform.ion` for the shared suit and helmet and `sharedProps.ion_disc` for 
 Require `audio.loops` to submit `lc_loop_at(round, slot, id, position, near, far, gain, pitch)` each step. Use a stable slot below `LC_PLAYERS` per moving sound. The listener is the active camera. Gain ranges from 0 to 1 and pitch from 0.25 to 4. Omitting a slot fades the sound out. A sound ID or distance change restarts it. Declare sounds as usual. Playback handles stay in the host so a rewind can recreate the right mix.
 
 For games with captured look, require `input.cursor` and call `lc_free_cursor(scene)` on each draw of a pointer-driven picker. For distance haze, require `scene.fog` and submit `lc_fog(scene, linearRgb, start, end, strength)` in world units. Use `lc_turn_toward` and `lc_wrap_angle` with radians. `lc_push_disk` resolves a disk in box-local coordinates and `lc_disk_exit` returns the movement fraction to a circular boundary.
+
+### Balanced teams and presentation
+
+`lc_teams(&teams, round, count)` deals the shuffled seats in order around the teams. Use `teams.side[seat]`, the zero-based `teams.slot[seat]`, `teams.size[team]` and `lc_share_win(round, teams.members[team])`. Keep roles, control of shared items and score rules inside the game.
+
+Require `scene.sky` for a camera-centered inward-facing background. Call `lc_sky(scene, name, radius, tint)` after setting the camera. The host excludes this one prop from shadow casting, capture probes, picking and decals. For time-based overlays, save the canvas count before adding commands, then use `lc_canvas_fade(canvas, first, factor)` to fade that group.
+
+For repeatable offscreen checks, `LC_REVIEW_STEPS` takes comma-separated `tick:held[:dx:dy:wheel]` samples. The mask uses the game's logical input bits. It persists to the next sample, and the host derives press and release edges. Mouse deltas and wheel apply once. For example, `LC_REVIEW_STEPS=0:8,90:1,390:0` holds forward for 90 steps, then Action for 300, then releases.

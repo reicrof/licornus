@@ -533,10 +533,11 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
         fw_overlays_t layers = wardrobe_prop_logo(a, f, s, k);
         unsigned batch = out->parts.count;
         bool ground = game->blood && s->groundProp == k + 1;
-        if (!layers.count && !ground) {
+        bool sky = s->skyProp == k + 1;
+        if (!layers.count && !ground && !sky) {
             for (unsigned j = 0; j < batch; j++) {
                 if (parts[j].part == part && color[j] == p->color && !parts[j].overlays.count &&
-                    parts[j].geometry.mobility != FW_GEOMETRY_STATIC) {
+                    parts[j].geometry.mobility != FW_GEOMETRY_STATIC && !parts[j].geometry.disable) {
                     batch = j;
                     break;
                 }
@@ -547,6 +548,10 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
                 (fw_part_batch_t){.part = part, .overlays = layers, .tint = world_color(p->color)};
             if (ground) {
                 parts[batch].geometry = fw_geometry_static();
+            }
+            if (sky) {
+                parts[batch].geometry.disable = FW_GEOMETRY_CAST_SHADOW | FW_GEOMETRY_CAPTURE |
+                                                FW_GEOMETRY_PICK | FW_GEOMETRY_DECALS;
             }
             color[batch] = p->color;
             out->parts.count++;
