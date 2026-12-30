@@ -1,0 +1,1 @@
+Converted from the supplied GameJam2026 Roulette resources and Shared/StandoffReuse (dry_1). Includes both of the user's local tension tracks and the tkov voice set. No external recordings were fetched. Private prototype use only. Distribution rights have not been verified.

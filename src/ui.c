@@ -851,6 +851,13 @@ static void sprite_layer(App *a, LcRect area, float sx, float sy) {
                     rgba(p->rgb, p->rgb >> 24), FW_UI_FLAT_IMAGE);
     }
 }
+static void canvas_label(App *a, const LcInk *p, float x, float y, float w, float size, const char *text) {
+    if (p->kind == LC_INK_CENTER_NAME || p->kind == LC_INK_CENTER) {
+        float width = fw_ui_text_width(size > 21 ? FW_UI_HEADING : FW_UI_BODY, size, 0, text);
+        x += fmaxf(w - width, 0) * .5f;
+    }
+    label(a, x, y, w, size, p->color, "%s", text);
+}
 static void game_canvas(App *a, LcRect area) {
     const LcCanvas *c = &a->scene.canvas;
     const LcPlot *plot = &a->scene.plot;
@@ -888,17 +895,17 @@ static void game_canvas(App *a, LcRect area) {
             line(a, x, y, area.x + w, area.y + h, size, p->color, p->alpha);
         } else if (p->kind == LC_INK_RECT) {
             rect(a, x, y, w, h, size, p->color, p->alpha);
-        } else if (p->kind == LC_INK_NAME) {
+        } else if (p->kind == LC_INK_NAME || p->kind == LC_INK_CENTER_NAME) {
             if (p->offset < a->round.count && p->offset < LC_PLAYERS) {
-                label(a, x, y, w, size, p->color, "%s", player(a, p->offset));
+                canvas_label(a, p, x, y, w, size, player(a, p->offset));
             }
         } else if (p->offset < sizeof c->strings &&
                    memchr(c->strings + p->offset, 0, sizeof c->strings - p->offset)) {
             const char *str = c->strings + p->offset;
             if (p->kind == LC_INK_IMAGE) {
                 guide_image(a, str, (LcRect){x, y, w, h}, p->alpha / 255.f);
-            } else if (p->kind == LC_INK_TEXT) {
-                label(a, x, y, w, size, p->color, "%s", str);
+            } else if (p->kind == LC_INK_TEXT || p->kind == LC_INK_CENTER) {
+                canvas_label(a, p, x, y, w, size, str);
             }
         }
     }

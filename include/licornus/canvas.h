@@ -1,7 +1,15 @@
 #pragma once
 // Fixed-size drawing commands live in the recorded scene. No host handles or
 // frame pointers. Coordinates use a 1280 by 720 board, including in practice.
-enum { LC_INK_RECT, LC_INK_LINE, LC_INK_TEXT, LC_INK_IMAGE, LC_INK_NAME };
+enum {
+    LC_INK_RECT,
+    LC_INK_LINE,
+    LC_INK_TEXT,
+    LC_INK_IMAGE,
+    LC_INK_NAME,
+    LC_INK_CENTER,
+    LC_INK_CENTER_NAME
+};
 typedef struct {
     float x, y, w, h, size;
     uint32_t color;
@@ -56,6 +64,21 @@ static inline void lc_name(LcCanvas *c, float x, float y, float width, float siz
                            unsigned seat) {
     if (seat < LC_PLAYERS) {
         lc_ink(c, (LcInk){x, y, width, 0, size, rgb, (uint16_t)seat, LC_INK_NAME, 255}, NULL);
+    }
+}
+static inline void lc_center(LcCanvas *c, float x, float y, float width, float size, uint32_t rgb,
+                             const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    char text[192];
+    vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
+    lc_ink(c, (LcInk){x, y, width, 0, size, rgb, 0, LC_INK_CENTER, 255}, text);
+}
+static inline void lc_center_name(LcCanvas *c, float x, float y, float width, float size, uint32_t rgb,
+                                  unsigned seat) {
+    if (seat < LC_PLAYERS) {
+        lc_ink(c, (LcInk){x, y, width, 0, size, rgb, (uint16_t)seat, LC_INK_CENTER_NAME, 255}, NULL);
     }
 }
 static inline void lc_image(LcCanvas *c, const char *image, float x, float y, float w, float h,

@@ -53,6 +53,12 @@ static inline LcVec lc_xyz(LcXZ p, float y) { return (LcVec){p.x, y, p.z}; }
 static inline LcVec lc_vadd(LcVec a, LcVec b) { return (LcVec){a.x + b.x, a.y + b.y, a.z + b.z}; }
 static inline LcVec lc_vsub(LcVec a, LcVec b) { return (LcVec){a.x - b.x, a.y - b.y, a.z - b.z}; }
 static inline LcVec lc_vmul(LcVec a, float k) { return (LcVec){a.x * k, a.y * k, a.z * k}; }
+static inline LcVec lc_vlerp(LcVec a, LcVec b, float t) { return lc_vadd(a, lc_vmul(lc_vsub(b, a), t)); }
+// Cubic Hermite segment. Tangents are velocities per unit of track time.
+static inline LcVec lc_hermite(LcVec a, LcVec b, LcVec va, LcVec vb, float duration, float t) {
+    LcVec base = lc_vlerp(a, b, lc_smooth(t));
+    return lc_vadd(base, lc_vmul(lc_vlerp(va, lc_vmul(vb, -1), t), duration * t * (1 - t)));
+}
 static inline float lc_vdot(LcVec a, LcVec b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static inline float lc_vlength(LcVec a) { return sqrtf(lc_vdot(a, a)); }
 static inline LcVec lc_vunit(LcVec a) {
