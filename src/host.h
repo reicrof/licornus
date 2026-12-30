@@ -308,6 +308,11 @@ typedef struct {
     const fw_audio_clip_t *tracks[LC_MUSIC_SILENT - 1];
     unsigned loadedTracks, musicSlot;
     bool spatialAudio;
+    struct {
+        fw_audio_playback_t voice;
+        int clip;
+        float nearDistance, farDistance;
+    } loop[LC_PLAYERS];
     PendingCue pending[LC_PENDING_CUES];
     unsigned pendingCount;
     const fw_audio_clip_t *localSound, *localMusic, *effects[MAX_MIXED_EFFECTS];
@@ -424,6 +429,7 @@ void audio_restore(App *);
 void submit_cues(App *);
 void tick_cues(App *);
 void clear_cues(App *);
+void release_loops(App *);
 void stop_local(App *);
 void play_feedback(App *, const fw_audio_clip_t *);
 void pause_audio(App *, bool);

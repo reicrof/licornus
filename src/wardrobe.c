@@ -906,6 +906,12 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         env->sun.cast_shadows = false;
         env->fog_strength = 0;
     }
+    if (s->fogEnd > s->fogStart && s->fogStart >= 0) {
+        env->fog_start = s->fogStart;
+        env->fog_end = s->fogEnd;
+        env->fog_color = vec(s->fogColor);
+        env->fog_strength = s->fogStrength;
+    }
     out->environment = env;
     if (s->boxes) {
         unsigned first = s->radialFirst, count = s->radialLength, copies = s->radialCopies;

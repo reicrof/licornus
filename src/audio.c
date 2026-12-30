@@ -105,6 +105,7 @@ void tick_cues(App *a) {
     a->pendingCount = left;
 }
 void clear_cues(App *a) {
+    memset(a->loop, 0, sizeof a->loop);
     a->pendingCount = 0;
     a->speech = 0;
     if (a->localAudio) {
@@ -275,9 +276,55 @@ static void select_track(App *a, unsigned slot) {
         fw_audio_play(a->localAudio, MUSIC_BUS, clip, .27f, true);
     }
 }
+static void release_slot(App *a, unsigned j) {
+    if (a->loop[j].voice) {
+        fw_audio_fade_stop(a->localAudio, a->loop[j].voice, 45);
+        a->loop[j].voice = 0;
+    }
+}
+void release_loops(App *a) {
+    for (unsigned j = 0; j < LC_PLAYERS; j++) {
+        release_slot(a, j);
+    }
+}
+static void update_loops(App *a, bool ready) {
+    LcRound *r = &a->round;
+    for (unsigned j = 0; j < LC_PLAYERS; j++) {
+        if (!ready || r->winner != -1 || !(r->loops & (1u << j))) {
+            release_slot(a, j);
+            continue;
+        }
+        LcLoop *v = r->loop + j;
+        v->id[sizeof v->id - 1] = 0;
+        int k = effect_slot(a, v->id);
+        if (k < 0 || !a->effects[k] || !(lc_vlength(lc_vsub(a->scene.eye, v->at)) < v->farDistance)) {
+            release_slot(a, j);
+            continue;
+        }
+        fw_vec3_t p = fw_vec3(v->at.x, v->at.y, v->at.z);
+        fw_audio_playback_t id = a->loop[j].voice;
+        if (id && a->loop[j].clip == k && a->loop[j].nearDistance == v->nearDistance &&
+            a->loop[j].farDistance == v->farDistance && fw_audio_position(a->localAudio, id, p)) {
+            fw_audio_voice_pitch(a->localAudio, id, v->pitch, 45);
+            fw_audio_voice_gain(a->localAudio, id, v->gain, 45);
+            continue;
+        }
+        release_slot(a, j);
+        a->loop[j].clip = k;
+        a->loop[j].nearDistance = v->nearDistance;
+        a->loop[j].farDistance = v->farDistance;
+        a->loop[j].voice = fw_audio_play_at(a->localAudio, SFX_BUS, a->effects[k],
+                                            (fw_audio_source_t){.position = p,
+                                                                .min_distance = v->nearDistance,
+                                                                .max_distance = v->farDistance,
+                                                                .loop = true,
+                                                                .gain = v->gain,
+                                                                .pitch = v->pitch});
+    }
+}
 static void spatial_sounds(App *a) {
     LcRound *r = &a->round;
-    if (!a->localAudio || (!r->sources && !a->spatialAudio)) {
+    if (!a->localAudio || (!r->sources && !r->loops && !a->spatialAudio)) {
         return;
     }
     if (!a->spatialAudio) {
@@ -288,6 +335,7 @@ static void spatial_sounds(App *a) {
     LcVec dir = lc_aim(s->yaw, s->pitch), at = s->eye;
     bool ready = a->spatialAudio && fw_audio_listener(a->localAudio, fw_vec3(at.x, at.y, at.z),
                                                       fw_vec3(dir.x, dir.y, dir.z), fw_vec3(0, 1, 0));
+    update_loops(a, ready);
     for (unsigned j = 0; j < r->sources && j < ARRAY(r->soundAt); j++) {
         r->soundAt[j].id[sizeof r->soundAt[j].id - 1] = 0;
         int k = effect_slot(a, r->soundAt[j].id);

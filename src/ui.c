@@ -1206,7 +1206,7 @@ static void screens(App *a) {
             presentation_overlay(a, presentation_area(a));
         }
         countdown_overlay(a);
-        if (a->screen == LIVE && current(a)->input.look == LOOK_CAPTURED) {
+        if (a->screen == LIVE && current(a)->input.look == LOOK_CAPTURED && !a->scene.freeCursor) {
             rect(a, 1110, 35, 136, 40, 6, T.top, 223);
             label(a, 1123, 43, 116, 17, WHITE, "Esc    Pause");
         } else {
@@ -1327,7 +1327,7 @@ static void menu_pointer(fw_game_t *g) {
     // Only opt-in games own the pointer. Never change device state in scripted tests.
     if (!a->testing) {
         bool requested = (a->screen == LIVE || (a->screen == HOW && a->prep.focused)) && current(a) &&
-                         current(a)->input.look == LOOK_CAPTURED && !a->inputLost &&
+                         current(a)->input.look == LOOK_CAPTURED && !a->scene.freeCursor && !a->inputLost &&
                          fw_window_focused(g->window);
         if (requested != a->gameplayCapture && fw_window_capture(g->window, requested)) {
             a->gameplayCapture = requested;

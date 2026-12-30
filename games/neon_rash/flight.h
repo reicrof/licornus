@@ -12,7 +12,7 @@ static LcVec sight(const Rider *p) {
 }
 static void equipment(Rider *p, Input in, LcRound *r) {
     unsigned held = in.held;
-    p->aim = wrap(p->aim - in.yaw + (!!(held & AIM_LEFT) - !!(held & AIM_RIGHT)) * r->dt * 2);
+    p->aim = lc_wrap_angle(p->aim - in.yaw + (!!(held & AIM_LEFT) - !!(held & AIM_RIGHT)) * r->dt * 2);
     p->pitch =
         lc_clamp(p->pitch + in.pitch + (!!(held & AIM_UP) - !!(held & AIM_DOWN)) * r->dt, -1.117f, 1.047f);
     if (!(held & GUARD)) {

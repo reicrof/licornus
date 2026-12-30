@@ -321,6 +321,7 @@ void preparation_practice(fw_game_t *g) {
     controls_refresh(a);
     if (p->mode == LC_GAME_PRACTICE) {
         if (!a->round.inputActive) {
+            release_loops(a);
             draw_round(a);
             return;
         }

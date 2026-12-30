@@ -355,7 +355,7 @@ void sample_round(App *a) {
     bool stepped = r->winner == -1;
     if (stepped) {
         r->sound[0] = 0;
-        r->sources = 0;
+        r->sources = r->loops = 0;
         step_with_falls(i->game, a->state, r, fall_motion(a));
         r->tick++;
         r->time = r->tick * r->dt;

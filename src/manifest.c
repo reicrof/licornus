@@ -50,7 +50,8 @@ static bool feature(const char *name) {
     return !strcmp(name, "skin.hits") || !strcmp(name, "sprint") || !strcmp(name, "humanoid.hands") ||
            !strcmp(name, "race_movement") || !strcmp(name, "trails") || !strcmp(name, "canvas.sprites") ||
            !strcmp(name, "canvas.center") || !strcmp(name, "canvas.plot") || !strcmp(name, "round.stats") ||
-           !strcmp(name, "scene.extras") || !strcmp(name, "props.copies") ||
+           !strcmp(name, "input.cursor") || !strcmp(name, "scene.fog") || !strcmp(name, "scene.extras") ||
+           !strcmp(name, "props.copies") || !strcmp(name, "audio.loops") ||
            !strcmp(name, "audio.spatial") || !strcmp(name, "scene.sun");
 }
 bool manifest_id(const char *id) {
@@ -109,7 +110,7 @@ Asset resolve_asset(const char *id, const char *folder, bool required) {
     }
     strcpy(a.name, strchr(id, '.') + 1);
     static const char *const formats[KINDS] = {
-        "characters/%s.glb",       "animations/%s.clip", "%s.glb",       "audio/%s.wav",
+        "characters/%s.glb",       "animations/%s.clip", "%s.glb",        "audio/%s.wav",
         "characters/faces/%s.png", "effects/%s.png",     "images/%s.png", "characters/%s.part"};
     snprintf(a.file, sizeof a.file, formats[a.kind], a.name);
     a.local = a.kind == IMAGE || (a.kind == CLIP && id[0] == 'l') || (a.kind == PROP && id[0] == 'p');
@@ -352,7 +353,8 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
         }
         m->preview = v->text[t->begin] == 't';
     }
-    const unsigned limits[KINDS] = {512, MAX_CLIPS, MAX_LIBRARIES, MAX_EFFECTS, MAX_FACES, 1, MAX_IMAGES, 16};
+    const unsigned limits[KINDS] = {512,       MAX_CLIPS, MAX_LIBRARIES, MAX_EFFECTS,
+                                    MAX_FACES, 1,         MAX_IMAGES,    16};
     unsigned counts[KINDS] = {0};
     const char *fields[] = {"features", "assets", "optionalAssets"};
     for (int k = 0; k < 3; k++) {

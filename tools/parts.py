@@ -18,7 +18,7 @@ def unity_mesh(path):
 
     count = int(field('m_VertexCount'))
     raw = bytes.fromhex(field('_typelessdata'))
-    if count <= 0 or len(raw) not in tuple(n * count for n in (24, 48, 56, 96)):
+    if count <= 0 or len(raw) not in tuple(n * count for n in (24, 32, 48, 56, 96)):
         raise ValueError(f'{path}: invalid vertex stride')
     stride = len(raw) // count
     vertices = [struct.unpack_from('<6f', raw, i * stride) for i in range(count)]

@@ -23,7 +23,7 @@ static void step(void *data, LcRound *r) {
     Rider *watch = a->riders + a->watch;
     float old = watch->heading;
     if (a->riders->hp >= 3) {
-        a->orbit = wrap(a->orbit - local.yaw);
+        a->orbit = lc_wrap_angle(a->orbit - local.yaw);
         a->pitch = lc_clamp(a->pitch + local.pitch, -1.117f, 1.047f);
     }
     for (unsigned i = 0; i < r->count; i++) {
@@ -42,7 +42,7 @@ static void step(void *data, LcRound *r) {
     }
     contacts(a, r);
     if (a->watch) {
-        a->orbit = wrap(a->orbit + old - watch->heading);
+        a->orbit = lc_wrap_angle(a->orbit + old - watch->heading);
     }
     a->transition = fmaxf(0, a->transition - r->dt);
     unsigned alive = 0, last = 0;

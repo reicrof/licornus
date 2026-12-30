@@ -104,7 +104,7 @@ static Input bot(Arena *a, LcRound *r, unsigned id) {
         }
     }
     float want = lc_bearing(lc_sub(target, p->pos)) - angle;
-    float delta = atan2f(sinf(want), cosf(want));
+    float delta = lc_wrap_angle(want);
     unsigned buttons = 0, pressed = 0;
     bool danger = lc_length(pred) > 88 || wallhit(a, r, id, p->pos, pred, p->height);
     if (gap > 20 && gap < 72 && fabsf(delta) < .25f && r->time < 3) {
@@ -135,7 +135,6 @@ static Input bot(Arena *a, LcRound *r, unsigned id) {
 }
 // Steering is measured about +Z. An increasing angle turns the bike left
 // in Licornus, where the camera's zero heading looks down -Z.
-static float wrap(float a) { return atan2f(sinf(a), cosf(a)); }
 static V flank(V v) { return (V){-v.z, v.x}; }
 static V axle(const Rider *p) { return lc_mul(lc_forward(p->heading), .825f * cosf(p->slope)); }
 static float ground(V at) {
@@ -204,7 +203,7 @@ static void slide(Rider *p, V normal, float dt, V *to, float reach) {
     V tangent = lc_mul(flank(normal), p->slide);
     V radial = lc_direction(lc_add(p->pos, lc_mul(tangent, dt * p->speed)));
     tangent = lc_mul(flank(radial), p->slide);
-    float turn = wrap(lc_bearing(tangent) - p->heading);
+    float turn = lc_wrap_angle(lc_bearing(tangent) - p->heading);
     p->heading += lc_clamp(turn, -9.0757f * dt, 9.0757f * dt);
     V wheel = axle(p);
     float proj = fabsf(lc_dot(radial, wheel));
@@ -326,7 +325,7 @@ static void move(Arena *a, Rider *p, unsigned id, LcRound *r, Input input) {
         trail_contact(a, p, id, r);
     }
     if (!id) {
-        p->aim = wrap(p->aim + old - p->heading);
+        p->aim = lc_wrap_angle(p->aim + old - p->heading);
     }
     if (lc_dist(p->pos, p->lastPos) > 2.8f || (!(r->tick % 6) && lc_dist(p->pos, p->lastPos) > .05f)) {
         p->wall[p->head++ % SEGMENTS] = (Wall){p->lastPos, p->pos, (p->lastY + p->height) * .5f, r->time};

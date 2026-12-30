@@ -53,8 +53,42 @@ static inline float lc_segment_gap(LcXZ a, LcXZ b, LcXZ c, LcXZ d) {
     return fminf(fminf(lc_sweep(w, v, NULL), lc_sweep(lc_sub(c, b), v, NULL)),
                  fminf(lc_sweep(lc_sub(a, c), u, NULL), lc_sweep(lc_sub(a, d), u, NULL)));
 }
+// Move a disk out of an axis-aligned box in local XZ coordinates.
+static inline bool lc_push_disk(LcXZ *local, float radius, LcXZ half) {
+    LcXZ nearest = {lc_clamp(local->x, -half.x, half.x), lc_clamp(local->z, -half.z, half.z)};
+    LcXZ normal = lc_sub(*local, nearest);
+    float d2 = lc_dot(normal, normal);
+    if (d2 >= radius * radius) {
+        return false;
+    }
+    if (d2 > 1e-10f) {
+        *local = lc_add(nearest, lc_mul(normal, radius / sqrtf(d2)));
+    } else if (half.x - fabsf(local->x) < half.z - fabsf(local->z)) {
+        local->x = copysignf(half.x + radius, local->x);
+    } else {
+        local->z = copysignf(half.z + radius, local->z);
+    }
+    return true;
+}
+// Fraction at which a displacement leaves a circular arena. One is an unobstructed move.
+static inline float lc_disk_exit(LcXZ at, LcXZ delta, float radius) {
+    float c = lc_dot(at, at) - radius * radius;
+    if (c > 0) {
+        return 0;
+    }
+    LcXZ end = lc_add(at, delta);
+    if (lc_dot(end, end) <= radius * radius) {
+        return 1;
+    }
+    float a = lc_dot(delta, delta), b = lc_dot(at, delta);
+    return a > 1e-12f ? lc_clamp((sqrtf(fmaxf(0, b * b - a * c)) - b) / a, 0, 1) : 1;
+}
 static inline float lc_approach(float current, float target, float change) {
     return current + lc_clamp(target - current, -change, change);
+}
+static inline float lc_wrap_angle(float radians) { return atan2f(sinf(radians), cosf(radians)); }
+static inline float lc_turn_toward(float heading, float target, float change) {
+    return lc_wrap_angle(heading + lc_clamp(lc_wrap_angle(target - heading), -change, change));
 }
 static inline float lc_smooth(float t) {
     t = lc_clamp(t, 0, 1);

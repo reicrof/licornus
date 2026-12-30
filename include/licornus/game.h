@@ -191,6 +191,9 @@ typedef struct {
         unsigned source;
         LcActor actor;
     } extra[64];
+    bool freeCursor;
+    float fogStart, fogEnd, fogStrength;
+    LcVec fogColor;
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -204,6 +207,17 @@ static inline bool lc_radial_copies(LcScene *s, unsigned first, unsigned count) 
     s->radialLength = s->boxes - first;
     s->radialCopies = count;
     return true;
+}
+// Opt out of mouse capture while drawing a game-owned selection panel.
+static inline void lc_free_cursor(LcScene *s) { s->freeCursor = true; }
+static inline void lc_fog(LcScene *s, LcVec linearColor, float start, float end, float strength) {
+    if (start >= 0 && end > start && isfinite(end) && isfinite(strength) &&
+        isfinite(linearColor.x + linearColor.y + linearColor.z)) {
+        s->fogStart = start;
+        s->fogEnd = end;
+        s->fogStrength = fminf(1, fmaxf(0, strength));
+        s->fogColor = linearColor;
+    }
 }
 static inline bool lc_extra(LcScene *s, unsigned source, LcVec at, float yaw, float scale, const char *clip,
                             float seconds) {
@@ -272,6 +286,11 @@ typedef struct {
 #include "round_fields.inc"
 } LcRoundInfo;
 typedef struct {
+    LcVec at;
+    float nearDistance, farDistance, gain, pitch;
+    char id[32];
+} LcLoop;
+typedef struct {
 #include "round_fields.inc"
     unsigned music; // zero for music.ogg, 1..8 for musicN.ogg, or LC_MUSIC_SILENT
     int points[LC_PLAYERS];
@@ -288,6 +307,8 @@ typedef struct {
         float nearDistance, farDistance;
         char id[32];
     } soundAt[16];
+    unsigned loops;
+    LcLoop loop[LC_PLAYERS];
 } LcRound;
 static inline void lc_stat(LcRound *r, unsigned seat, unsigned col, const char *heading, const char *fmt,
                            ...) {
@@ -448,6 +469,22 @@ static inline bool lc_sound_at(LcRound *r, const char *id, LcVec at, float nearD
     r->soundAt[k].nearDistance = nearDistance;
     r->soundAt[k].farDistance = farDistance;
     strcpy(r->soundAt[k].id, id);
+    return true;
+}
+// Submit each active voice every step. The host owns playback and fades released slots.
+static inline bool lc_loop_at(LcRound *r, unsigned slot, const char *id, LcVec at, float nearDistance,
+                              float farDistance, float gain, float pitch) {
+    if (slot >= LC_PLAYERS || !id || !*id || strlen(id) >= sizeof r->loop[0].id ||
+        !(nearDistance > 0 && farDistance > nearDistance && gain >= 0 && gain <= 1 && pitch >= .25f &&
+          pitch <= 4) ||
+        !isfinite(farDistance) || !isfinite(at.x + at.y + at.z)) {
+        return false;
+    }
+    LcLoop *voice = r->loop + slot;
+    *voice = (LcLoop){
+        .at = at, .nearDistance = nearDistance, .farDistance = farDistance, .gain = gain, .pitch = pitch};
+    strcpy(voice->id, id);
+    r->loops |= 1u << slot;
     return true;
 }
 static inline bool lc_try_sound(LcRound *r, const char *id) {

@@ -587,3 +587,9 @@ Declare `props.copies` and start a zeroed `LcPropGroup` each draw for each disti
 ### Ion equipment
 
 Use `uniform.ion` for the shared suit and helmet and `sharedProps.ion_disc` for the shared disc. The default metal slots use graphite for Ion games. Custom swatches carry through previews and rounds. `lc_ion_wrist` binds the wearable to the right hand. `lc_ion_flight` evolves a free projectile with a remaining speed budget, `lc_ion_return` steers in the carrier's velocity frame, and each game owns its collision surfaces. `lc_segment_gap` measures the closest distance between two closed XZ segments, including a point and a segment.
+
+### Moving sound sources and scene controls
+
+Require `audio.loops` to submit `lc_loop_at(round, slot, id, position, near, far, gain, pitch)` each step. Use a stable slot below `LC_PLAYERS` per moving sound. The listener is the active camera. Gain ranges from 0 to 1 and pitch from 0.25 to 4. Omitting a slot fades the sound out. A sound ID or distance change restarts it. Declare sounds as usual. Playback handles stay in the host so a rewind can recreate the right mix.
+
+For games with captured look, require `input.cursor` and call `lc_free_cursor(scene)` on each draw of a pointer-driven picker. For distance haze, require `scene.fog` and submit `lc_fog(scene, linearRgb, start, end, strength)` in world units. Use `lc_turn_toward` and `lc_wrap_angle` with radians. `lc_push_disk` resolves a disk in box-local coordinates and `lc_disk_exit` returns the movement fraction to a circular boundary.

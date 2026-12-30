@@ -1,0 +1,144 @@
+{
+  "manifestVersion": 1,
+  "id": "tank_rumble",
+  "version": "1.0.0",
+  "title": "Tank Rumble",
+  "instructions": "Destroy ten rivals first or lead when three minutes expire. Tied scores favor fewer deaths. A self-destruct costs one point.",
+  "controls": "Choose with the mouse or 1–3. WASD drives. Aim with the mouse. Left fires. Right uses a power-up. Pick a new tank after a wreck.",
+  "min": 2,
+  "max": 8,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "canvas.center",
+      "round.stats",
+      "props.copies",
+      "input.cursor",
+      "scene.fog",
+      "audio.spatial",
+      "audio.loops",
+      "scene.sun"
+    ],
+    "assets": [
+      "props.arena",
+      "props.woods0",
+      "props.woods1",
+      "props.woods2",
+      "props.woods3",
+      "props.woods4",
+      "images.light",
+      "images.medium",
+      "images.heavy",
+      "images.health",
+      "images.turbo",
+      "images.mines",
+      "images.missiles",
+      "images.shield",
+      "images.tutorial"
+    ],
+    "parts": [
+      "body0",
+      "tire0",
+      "gun0",
+      "tire3",
+      "tire2",
+      "tire1",
+      "wreck0",
+      "body1",
+      "gun1",
+      "wreck1",
+      "gun2",
+      "body2",
+      "wreck2",
+      "dirt",
+      "woods5",
+      "woods8",
+      "woods7",
+      "woods1",
+      "woods6",
+      "woods2",
+      "woods4",
+      "rubble",
+      "woods3",
+      "woods0",
+      "logs",
+      "disk",
+      "mine",
+      "icon1",
+      "icon2",
+      "icon3",
+      "icon4",
+      "icon5"
+    ]
+  },
+  "optionalAssets": [
+    "sound.light",
+    "sound.medium",
+    "sound.heavy",
+    "sound.blast",
+    "sound.far",
+    "sound.car",
+    "sound.truck",
+    "sound.armorhit",
+    "sound.bulletimpact",
+    "sound.mineplace",
+    "sound.missilelaunch",
+    "sound.pickup",
+    "sound.respawn",
+    "sound.shieldhit",
+    "sound.shieldon",
+    "sound.turbo",
+    "sound.wallbreak"
+  ],
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Destroy ten rivals first or lead when three minutes expire. Tied scores favor fewer deaths. A self-destruct costs one point.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{first} / {second} / {third}",
+        "text": "Pick a Jeep, Striker or Rhino within eight seconds.",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{up} / {down}",
+        "text": "Drive forward or reverse.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{left} / {right}",
+        "text": "Turn the hull. Move the mouse to aim the turret.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{fire}",
+        "text": "Fire the main gun. Shooting ends spawn protection.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{use}",
+        "text": "Use a shield, turbo, homing missile or mine.",
+        "gesture": "press"
+      },
+      {
+        "type": "text",
+        "text": "Drive over a repair pad to refill health. You can carry one weapon or boost at a time."
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Tank Rumble"
+      }
+    ]
+  },
+  "input": {
+    "look": "captured"
+  }
+}
