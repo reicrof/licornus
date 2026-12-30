@@ -223,54 +223,6 @@ class Motion:
             self.leg(p, side)
         return p
 
-    def gait(self, t):
-        # A relaxed pendulum: shoulder reversal, arm swing, then elbow/wrist recovery.
-        arms = ((24,12,83,14),(26,10,84,12),(18,9,85,8),(3,10,86,4),
-                (-12,16,85,0),(-23,25,83,-5),(-25,30,82,-8),(-20,31,82,-6),
-                (-7,24,84,-1),(9,16,85,6),(20,12,84,12),(24,11,83,14))
-        p = dict(self.hands['relaxed'])
-        a = math.tau*t
-        turn, weight = math.cos(a), math.sin(a)
-        step = (t % .5)*2
-        # Lowest at double support, highest as the body passes the planted foot.
-        height = -.043+.023*math.sin(math.pi*step)**2
-        self.hips(p, x=-.027*weight, y=height,
-                  z=0, pitch=2,
-                  yaw=5*turn, roll=-2.5*weight)
-        lead, follow = math.cos(a+.08), math.cos(a-.08)
-        p['Spine'] = rotation(1.5+.5*math.sin(2*a),-7.5*lead,2*weight)
-        p['Chest'] = rotation(-1,-7*follow,-1.2*lead+.7*weight)
-        p['Neck'] = rotation(-1.5,6*lead,.6*lead-.5*weight)
-        p['Head'] = rotation(-1-.7*math.sin(2*a-.25),3.5*follow,.6*lead+.3*weight)
-        stance, stride = (.62,.18)
-        for side,s in SIDES:
-            phase = (t+(0 if s < 0 else .5)) % 1
-            if phase < stance:
-                u = phase/stance
-                forward = stride*(1-2*u)
-                clearance = 0
-                pitch = -12*(1-smooth(u/.22))+23*smooth((u-.5)/.5)
-            else:
-                u = (phase-stance)/(1-stance)
-                # Match the backwards contact speed at both ends of the swing.
-                speed = -2*stride*(1-stance)/stance
-                forward = -stride*(2*u**3-3*u*u+1)+speed*(u**3-2*u*u+u) \
-                          +stride*(-2*u**3+3*u*u)+speed*(u**3-u*u)
-                clearance = .075*math.sin(math.pi*u)**1.35
-                pitch = curve(u,[(0,23),(.28,8),
-                                  (.68,-4),(1,-12)])
-            self.grounded_leg(p,side,forward,clearance,pitch)
-            arm_phase = math.tau*phase
-            swing,bend,spread,roll = (cycle([row[j] for row in arms],phase) for j in range(4))
-            retract = 5.5*math.cos(arm_phase+.1)
-            lift = 1+1.8*math.cos(arm_phase+.05)
-            p[side+'Shoulder'] = rotation(-1.2*math.sin(arm_phase+.1),s*retract,s*lift)
-            self.swing_arm(p,side,swing,bend,spread,roll,pitch=2.5,
-                           wrist=(1.5*math.sin(arm_phase-.6),-3*math.sin(arm_phase-.7),
-                                  1.5*math.sin(arm_phase-.45)))
-            self.fingers(p,'closed',.06,side)
-        return p
-
     def run(self, t):
         """Silhouette and timing landmarks from the supplied run.mp4, 0.00–0.50 s.
 
@@ -286,9 +238,12 @@ class Motion:
         arms = ((80,88),(73,92),(45,82),(-12,55),(-39,56),(-45,76),
                 (-40,90),(-25,84),(-4,68),(54,108),(80,104),(84,96))
         coil = (1,.95,.55,-.05,-.7,-1,-1,-.9,-.45,.2,.8,1.05)
-        scapula = ((14,9,68,30),(13,8,70,28),(8,4,76,18),(-1,-1,84,3),
-                   (-10,-3,87,-18),(-12,-1,86,-28),(-10,0,85,-28),(-4,1,83,-18),
-                   (4,3,79,0),(12,6,73,18),(16,9,67,28),(16,10,66,32))
+        # Clavicle retraction and lift, then upper-arm spread and roll. Open
+        # the arm as the chest turns into the stride, keeping the elbow in
+        # line with its shoulder and allowing a slight inward arc at the fist.
+        scapula = ((14,9,46,33),(13,8,54,32),(8,4,77,22),(-1,-1,81,5),
+                   (-10,-3,54,9),(-12,-1,43,5),(-10,0,45,-1),(-4,1,55,-9),
+                   (4,3,72,-1),(12,6,74,11),(16,9,49,24),(16,10,37,31))
         p = dict(self.hands['fist'])
         a = math.tau*t
         turn, sway, bounce = math.cos(a), math.sin(a), math.cos(2*a)

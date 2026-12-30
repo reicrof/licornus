@@ -1,6 +1,6 @@
 """Two independent walks, authored from the supplied side/front reference videos.
 
-walk_m: walkm.mp4, 2.00–3.00 seconds. walk_f: walkf.mp4, 3.20–7.20 seconds,
+walk: walkm.mp4, 2.00–3.00 seconds. walk_f: walkf.mp4, 3.20–7.20 seconds,
 with its slowed cycle retimed to one second. Angles and spacing are adapted
 from the observed poses to the shared rig; no model or skeleton is duplicated.
 """
@@ -9,7 +9,7 @@ from motion import SIDES, add, cycle, inverse, mul, rotate, rotation, samples, s
 
 
 PROFILES = {
-    'walk_m': dict(
+    'walk': dict(
         # World thigh pitch, knee bend, ankle pitch through one complete stride.
         legs=((-30,5,-15),(-25,15,-2),(-17,18,0),(-5,9,0),(8,5,10),(20,6,25),
               (28,10,44),(22,38,55),(4,62,45),(-14,61,15),(-28,36,-8),(-32,12,-18)),

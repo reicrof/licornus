@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from motion import Motion, samples
 
 
-def export(root):
+def export(root, recovery_only=False):
     root = Path(root)
     raw = (root/'assets/characters/humanoid.glb').read_bytes()
     doc = json.loads(raw[20:20+struct.unpack_from('<I', raw, 12)[0]])
@@ -42,9 +42,12 @@ def export(root):
         folder.mkdir(parents=True, exist_ok=True)
         (folder/(name+'.clip')).write_text('\n'.join(lines)+'\n')
 
-    for name, duration, pose in [('idle', 3, motion.idle), ('walk', 1.2, motion.gait),
-                                 ('run', .5, motion.run)]:
-        write(shared, name, duration, samples(pose, {'idle': 33, 'walk': 37, 'run': 46}[name]))
+    from recovery_clips import export as recovery_clips
+    recovery_clips(motion, lambda name, duration, frames: write(shared, name, duration, frames))
+    if recovery_only:
+        return
+    write(shared, 'idle', 3, samples(motion.idle, 33))
+    write(shared, 'run', .5, samples(motion.run, 46))
     from walk_clips import export as walk_clips
     walk_clips(motion, lambda name, duration, frames: write(shared, name, duration, frames))
     from character_clips import export as character_clips
@@ -57,4 +60,6 @@ def export(root):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[1])
-    export(parser.parse_args().root)
+    parser.add_argument('--recovery-only', action='store_true')
+    args = parser.parse_args()
+    export(args.root, args.recovery_only)

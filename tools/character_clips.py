@@ -1,6 +1,31 @@
 """Shared sprint, push and loss-of-balance performances."""
 import math
-from motion import SIDES, curve, rotation, samples, smooth, add, mul, inverse, rotate, scale, blend, cycle
+from motion import SIDES, rotation, samples, smooth, add, mul, inverse, rotate, blend, cycle
+
+
+def path(t, keys):
+    """Cubic motion through timed landmarks. Zero velocity at reversals
+    and holds keeps planted hands and shoes from sliding between keys.
+    """
+    if t <= keys[0][0]:
+        return keys[0][1:]
+    if t >= keys[-1][0]:
+        return keys[-1][1:]
+    i = next(k for k in range(len(keys)-1) if t <= keys[k+1][0])
+    a, b = keys[i], keys[i+1]
+    dt = b[0]-a[0]
+    u = (t-a[0])/dt
+
+    def tangent(k, j):
+        if not k or k == len(keys)-1:
+            return 0
+        before, at, after = keys[k-1:k+2]
+        incoming = (at[j]-before[j])/(at[0]-before[0])
+        outgoing = (after[j]-at[j])/(after[0]-at[0])
+        return 2*incoming*outgoing/(incoming+outgoing) if incoming*outgoing > 0 else 0
+
+    return tuple(a[j]+smooth(u)*(b[j]-a[j]) +
+                 dt*u*(1-u)*((1-u)*tangent(i, j)-u*tangent(i+1, j)) for j in range(1, len(a)))
 
 
 def export(motion, write):
@@ -58,61 +83,166 @@ def export(motion, write):
         p['@translation:Hips'] = (root[0], max(base, *(height for height,_ in feet)), root[2])
         return p
 
+    neutral = motion.idle(0)
+    rest_hands = {side: motion.joint(neutral, side+'Hand') for side, _ in SIDES}
+
+    def step_leg(p, side, step, up, toe, spread):
+        # Allow for the rounded tip of the shoe beyond the toe joint.
+        roll = math.radians(max(0, toe))
+        motion.grounded_leg(p, side, step, up+.077*math.sin(roll), toe, spread)
+
     def shove(t):
-        neutral = motion.idle(0)
+        # Standing push from shove.mp4, 2.5–3.5 s. Hit at 0.20 s, then
+        # let the shoulders travel past contact before the elbows recoil.
+        t *= .7
+        if t <= 0 or t >= .7:
+            return neutral
         p = dict(neutral)
-        wind = curve(t,[(0,0),(.12,1),(.29,0),(1,0)])
-        drive = curve(t,[(0,0),(.12,.05),(.286,1),(.43,.90),(.75,.25),(1,0)])
-        follow = curve(t,[(0,0),(.27,0),(.46,1),(.8,.2),(1,0)])
-        step = curve(t,[(0,0),(.26,1),(.63,1),(1,0)])
-        lift = curve(t,[(0,0),(.13,.055),(.26,0),(.63,0),(.80,.04),(1,0)])
-        motion.hips(p,x=-.004-.045*drive,y=-.025-.045*wind-.025*drive,
-                    z=-.045*wind+.115*drive,pitch=6*drive,
-                    yaw=7*wind-8*drive,roll=2*drive)
-        p['Spine'] = rotation(1.1-5*wind+9*drive,10*wind-15*drive,-2*drive)
-        p['Chest'] = rotation(-.7-3*wind+5*follow,7*wind-10*follow)
-        p['Neck'] = rotation(-.3-8*drive,-8*wind+14*drive)
-        p['Head'] = rotation(-.2-9*drive,-12*wind+15*drive)
-        motion.grounded_leg(p,'Left',forward=.19*step,clearance=lift,spread=-.025*step)
-        motion.grounded_leg(p,'Right',pitch=18*drive)
-        p['RightShoulder'] = rotation(-5*drive,-5*drive,-2*follow)
-        p['LeftShoulder'] = rotation(-2*drive,3*drive,2*drive)
-        wrist,hand = motion.joint(neutral,'RightHand')
-        target = add(scale(wrist,1-drive),scale((.12,1.10,.65),drive))
-        target = add(target,(.025*wind,.10*wind,-.09*wind))
-        elbow = motion.joint(neutral,'RightLowerArm')[0]
-        pole = add(scale(elbow,1-drive),scale((.58,.95,.12),drive))
-        motion.reach(p,'RightHand',target,pole,
-                     blend(hand,rotation(0,-90,90),drive))
-        motion.arm(p,'Left',-7+32*drive+8*wind,13+33*drive,76.5-13*drive,
-                   twist=8*follow,wrist=6*follow)
-        motion.fingers(p,'open',drive,'Right')
-        motion.fingers(p,'open',.45*drive,'Left')
-        return neutral if t in (0,1) else p
+        x, height, z, lean, turn, bank = path(t, (
+            (0, -.004, .785, 0, 0, 0, 0),
+            (.09, .033, .692, -.065, 8, 18, -4),
+            (.14, .009, .687, .031, 16, 11, -2),
+            (.20, -.034, .708, .154, 30, -3, 2),
+            (.25, -.054, .69, .184, 33, -5, 3),
+            (.34, -.039, .676, .129, 26, -6, 2),
+            (.47, .015, .708, .043, 10, 7, -1),
+            (.60, .018, .766, -.006, -2, 3, -1),
+            (.70, -.004, .785, 0, 0, 0, 0)))
+        motion.hips(p, x, height-motion.rest['Hips'][1], z, lean*.48, turn*.36, bank)
+        lift, drive, brace = path(t, (
+            (0, 0, 0, 0), (.105, 1, -.65, .36), (.20, .75, 1, 1), (.26, .44, .96, 1),
+            (.40, .19, .05, .6), (.55, .06, -.23, .15), (.70, 0, 0, 0)))
+        p['Spine'] = rotation(1.1+lean*.33, turn*.35, -.6*bank)
+        p['Chest'] = rotation(-.7+lean*.19-3*lift, turn*.29, -.5*bank)
+        p['Neck'] = rotation(-.3-lean*.44, -turn*.52)
+        p['Head'] = rotation(-.2-lean*.46-7*drive, -turn*.43, bank*.45)
+
+        step, up, toe = path(t, ((0, 0, 0, 0), (.07, .135, .063, -7), (.148, .32, 0, 0),
+                                 (.407, .32, 0, 0), (.49, .208, .055, 14), (.61, 0, 0, 0), (.7, 0, 0, 0)))
+        step_leg(p, 'Left', step, up, toe, -.21*step)
+        back, up, toe = path(t, ((0, 0, 0, 0), (.137, 0, 0, 0), (.18, -.088, .018, 12),
+                                 (.235, -.217, 0, 22), (.29, -.217, 0, 22),
+                                 (.347, -.112, .032, 14), (.404, 0, 0, 0), (.7, 0, 0, 0)))
+        step_leg(p, 'Right', back, up, toe, -.15*back)
+
+        for side, sign in SIDES:
+            # Pull the elbows back and open both palms before the burst.
+            # A small lead on the right breaks symmetry without separating hits.
+            age = t + sign*.004*math.sin(math.pi*t/.7)
+            p[side+'Shoulder'] = rotation(-3*brace, -sign*17*drive, sign*(7*lift+4*drive))
+            start, palm = rest_hands[side]
+            width, y, reach, open_hand, spread = path(age, (
+                (0, abs(start[0]), start[1], start[2], 0, 0),
+                (.027, .265, .797, .121, .09, .21),
+                (.059, .271, .93, .141, .28, .57),
+                (.098, .224, 1.075, .108, .58, 1),
+                (.130, .212, 1.099, .220, .83, .96),
+                (.17, .190, 1.121, .602, .97, .73),
+                (.20, .175, 1.115, .758, 1, .66),
+                (.25, .177, 1.096, .796, 1, .55),
+                (.32, .203, 1.012, .661, .93, .6),
+                (.43, .23, .947, .353, .67, .45),
+                (.56, .262, .798, .061, .21, .14),
+                (.635, .266, .77, .027, .04, 0),
+                (.70, abs(start[0]), start[1], start[2], 0, 0)))
+            target = (sign*width+x*brace, y, reach)
+            pole = (sign*(.35+.24*spread), .59+.18*spread, -.206+.44*drive)
+            flat = rotation(0, -sign*90, sign*90)
+            motion.reach(p, side+'Hand', target, pole, blend(palm, flat, open_hand))
+            motion.fingers(p, 'open', open_hand, side)
+        return p
+
+    def stumble_leg(p, t, side, sign):
+        left = sign < 0
+        # Track the snagged toe until the feet leave the ground.
+        if t < .45:
+            if left:
+                step, up, toe = path(t, ((0, 0, 0, 0), (.115, .141, .048, -5), (.208, .169, 0, 10),
+                                          (.30, .176, .006, 31), (.445, -.038, .193, 74)))
+            else:
+                step, up, toe = path(t, ((0, 0, 0, 0), (.204, 0, 0, 0), (.30, .019, 0, 26),
+                                          (.445, -.20, .213, 100)))
+            step_leg(p, side, step, up, toe, sign*.025*smooth(t/.22))
+        if t <= .30:
+            return
+        # Blend into world pitches for the thigh, shin and shoe as
+        # the knees buckle and the trailing heel kicks up.
+        airborne = smooth((t-.30)/.15)
+        keys = ((.30, -38, 79, 40), (.42, 4, 103, 100), (.515, 19, 116, 129),
+                (.67, 70, 126, 148), (.78, 72, 108, 135), (.93, 76, 95, 135)) if left else (
+                (.30, 12, 77, 42), (.42, 38, 114, 114), (.55, 70, 145, 145),
+                (.66, 83, 135, 160), (.77, 79, 96, 134), (.86, 77, 108, 141), (.975, 76, 95, 135))
+        thigh, shin, foot = path(t, keys)
+        hip = motion.joint(p, side+'UpperLeg')[0]
+        length = -motion.nodes[side+'LowerLeg']['translation'][1]
+        # Limit the bend using the knee radius and the rig’s thigh length.
+        thigh = max(thigh, math.degrees(math.acos(min(1, (hip[1]-.083)/length))))
+        thigh_q = rotation(thigh, -sign*(10 if left else 4), sign*4)
+        shin_q = rotation(shin, -sign*(16 if left else 6))
+        foot_q = rotation(foot, -sign*10)
+        for bone, q in [('UpperLeg', mul(inverse(p['Hips']), thigh_q)),
+                       ('LowerLeg', mul(inverse(thigh_q), shin_q)),
+                       ('Foot', mul(inverse(shin_q), foot_q)), ('Toes', rotation())]:
+            p[side+bone] = blend(p[side+bone], q, airborne)
+
 
     def stumble(t):
-        p = motion.idle(0)
-        fall = curve(t, [(0,0),(.12,.025),(.4,.35),(.7,.87),(.86,1),(1,1)])
-        catch = curve(t, [(0,0),(.16,.3),(.38,1),(.7,.75),(1,.65)])
-        tuck = curve(t, [(0,0),(.18,1),(.52,.65),(.9,.15),(1,.15)])
-        motion.hips(p, y=-.025*(1-fall), pitch=90*fall, yaw=3*math.sin(math.pi*fall))
-        p['Spine'] = rotation(1.1+10*catch*(1-fall), 4*tuck*(1-fall))
-        p['Chest'] = rotation(-.7+8*catch*(1-fall), -3*tuck*(1-fall))
-        p['Neck'] = rotation(-.3-9*catch)
-        p['Head'] = rotation(-.2-12*catch)
-        for side, s in SIDES:
-            p[side+'Shoulder'] = rotation(-4*catch, -s*7*catch, s*3*catch)
-            motion.arm(p, side, (-7-(87+s*4)*catch)*(1-smooth((t-.68)/.28)), 14+28*fall,
-                       77-17*catch, wrist=-12*catch)
-            settle = smooth((t-.62)/.34)
-            p[side+'UpperLeg'] = rotation((-29 if s < 0 else 16)*tuck*(1-settle)-18*settle)
-            p[side+'LowerLeg'] = rotation((60 if s < 0 else 35)*tuck*(1-settle)+18*settle)
-            p[side+'Foot'] = rotation(-18*tuck*(1-settle)-90*settle)
-            p[side+'Toes'] = rotation(5*tuck*(1-settle))
-            motion.fingers(p, 'open', catch, side)
-        return motion.idle(0) if t == 0 else p
+        if t <= 0:
+            return neutral
+        p = dict(neutral)
+        # Miss the left step. Pitch over the trapped foot before the knee
+        # buckles, then absorb the catch through the shoulders and hips.
+        x, height, z, pitch, fold, yaw, bank = path(t, (
+            (0, -.004, .785, 0, 0, 0, 0, 0),
+            (.105, .023, .747, .023, 4, 3, -6, -4),
+            (.21, -.013, .702, .083, 15, 9, 6, 3),
+            (.325, -.065, .646, .129, 29, 14, 13, 7),
+            (.44, -.066, .513, .184, 46, 12, 9, 5),
+            (.54, -.017, .36, .241, 64, 12, -6, -4),
+            (.607, .015, .244, .272, 75, 10, -8, -5),
+            (.70, .021, .155, .295, 84.5, -1, 0, -2),
+            (.793, .012, .171, .289, 85, -3, 4, 1),
+            (.92, .013, .151, .297, 84.5, -2, 3, 0)))
+        motion.hips(p, x, height-motion.rest['Hips'][1], z, pitch, yaw*.4, bank*.45)
+        p['Spine'] = rotation(1.1+fold*.6, yaw*.29, bank*.3)
+        p['Chest'] = rotation(-.7+fold*.4, yaw*.31, bank*.25)
+        chin, look = path(t, ((0, 0, 0), (.21, 8, 3), (.38, -12, -9), (.55, -31, -4),
+                              (.676, -10, 15), (.74, -14, 30), (.81, -25, 39), (.97, -8, 50)))
+        p['Neck'] = rotation(-.3+chin*.58, -yaw*.55+look*.4)
+        p['Head'] = rotation(-.2+chin*.42, -yaw*.34+look*.6, -bank*.5)
+        head_x = motion.joint(p, 'Head')[0][0]
+        for side, sign in SIDES:
+            stumble_leg(p, t, side, sign)
+
+            # Let the hands trail the tipping chest until the toes lift, then
+            # throw both palms up together. Stagger only the catch.
+            age = t + sign*.022*math.sin(math.pi*t)*smooth((t-.423)/.122)
+            start, palm = rest_hands[side]
+            width, y, reach, unfold, tilt = path(age, (
+                (0, abs(start[0]), start[1], start[2], 0, 0),
+                (.112, .367, .784, .155, 0, 0),
+                (.23, .367, .721, .245, .03, 0),
+                (.30, .33, .662, .355, .15, 0),
+                (.345, .246, .681, .57, .56, 0),
+                (.405, .142, .817, .83, 1, 20),
+                (.445, .14, .725, .879, 1, 35),
+                (.482, .155, .531, .895, 1, 57),
+                (.52, .17, .323, .888, 1, 72),
+                (.59, .211, .045, .872, 1, 90)))
+            plant = smooth((age-.40)/.19)
+            p[side+'Shoulder'] = rotation(-5*unfold, -sign*14*unfold, sign*7*unfold)
+            center = (x+(head_x-x)*smooth((t-.30)/.10))*(1-plant)
+            # Let the wrists follow the shoulder tilt while the arms hang.
+            y += sign*.0035*bank*(1-unfold)
+            target = (center+sign*width, y, reach+.01*sign*plant)
+            pole = (center+sign*(.38+.10*unfold), .59-.286*plant, -.11+.53*plant)
+            guard = mul(rotation(tilt), rotation(0, -sign*90, sign*90))
+            guard = blend(guard, rotation(0, -sign*78, 0), plant)
+            motion.reach(p, side+'Hand', target, pole, blend(palm, guard, unfold))
+            motion.fingers(p, 'open', unfold, side)
+        return p
 
     # Align with the GLB preview's 30 Hz bake while keeping smooth subframes.
     write('tackle', .5, samples(tackle, 46))
     write('shove', .7, samples(shove,43))
-    write('stumble', 1, samples(stumble))
+    write('stumble', 1, samples(stumble,46))
