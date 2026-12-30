@@ -883,6 +883,8 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         env->fog_strength = .94f;
     }
     if (s->blackStage) {
+        // A zero fog end requests Fieldwork's default distance haze.
+        env->fog_end = 256;
         env->fog_strength = 0;
         env->ambient = fw_vec3(.52f, .52f, .52f);
         env->sun.direction = fw_vec3(-.3f, -1.f, .35f);

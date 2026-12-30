@@ -104,26 +104,6 @@ static float support(LcXZ p, float y) {
     }
     return top;
 }
-static float decay(float speed, float dt) {
-    float glide = powf(speed / 36, 1.65f) - dt / 3;
-    return glide > 0 ? 36 * powf(glide, 1 / 1.65f) : 0;
-}
-static LcVec returning(LcVec v, LcVec to, float dt) {
-    LcVec dir = lc_vunit(to), old = lc_vunit(v);
-    float speed = lc_vlength(v);
-    if (speed > .00001f) {
-        float c = lc_clamp(lc_vdot(dir, old), -1, 1);
-        float a = fminf(16 * dt, acosf(c));
-        LcVec side = lc_vsub(dir, lc_vmul(old, c));
-        if (c < -.99999f) {
-            side = fabsf(old.y) < .9f ? (LcVec){old.z, 0, -old.x} : (LcVec){0, -old.z, old.y};
-        }
-        v = lc_vmul(lc_vadd(lc_vmul(old, cosf(a)), lc_vmul(lc_vunit(side), sinf(a))), speed);
-    }
-    v = along(v, dir, 30 * dt);
-    float len = lc_vlength(v);
-    return len > 22 ? lc_vmul(v, 22 / len) : v;
-}
 typedef enum { HELD, AIR, REST, SPENT } Phase;
 typedef struct {
     Phase stage;

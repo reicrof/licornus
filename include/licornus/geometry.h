@@ -40,6 +40,19 @@ static inline float lc_sweep(LcXZ start, LcXZ travel, float *fraction) {
     }
     return lc_length(lc_add(start, lc_mul(travel, t)));
 }
+// Shortest distance between closed line segments, including zero-length inputs.
+static inline float lc_segment_gap(LcXZ a, LcXZ b, LcXZ c, LcXZ d) {
+    LcXZ u = lc_sub(b, a), v = lc_sub(d, c), w = lc_sub(c, a);
+    float det = lc_cross(u, v);
+    if (fabsf(det) > 1.e-8f) {
+        float s = lc_cross(w, v) / det, t = lc_cross(w, u) / det;
+        if (s >= 0 && s <= 1 && t >= 0 && t <= 1) {
+            return 0;
+        }
+    }
+    return fminf(fminf(lc_sweep(w, v, NULL), lc_sweep(lc_sub(c, b), v, NULL)),
+                 fminf(lc_sweep(lc_sub(a, c), u, NULL), lc_sweep(lc_sub(a, d), u, NULL)));
+}
 static inline float lc_approach(float current, float target, float change) {
     return current + lc_clamp(target - current, -change, change);
 }

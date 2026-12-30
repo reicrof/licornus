@@ -13,8 +13,8 @@ static void court_tests(void) {
     assert(!sight((LcVec){2.51f, .55f, 0}, (LcVec){2.51f, .55f, -7}, .08f));
     assert(sight((LcVec){0, 1, 0}, (LcVec){0, 1, -10}, .08f));
     assert(cast((LcVec){0, 9, 0}, (LcVec){0, 7, 0}, .36f).normal.y < 0);
-    assert(fabsf(decay(36, 3)) < .001f && decay(36, 2.8f) > 0);
-    assert(fabsf(lc_vlength(returning((LcVec){0, 0, 24}, (LcVec){1, 0, 1}, 1.f / 60)) - 22) < .001f);
+    assert(fabsf(lc_ion_decay(36, 3)) < .001f && lc_ion_decay(36, 2.8f) > 0);
+    assert(fabsf(lc_vlength(lc_ion_return((LcVec){0, 0, 24}, (LcVec){1, 0, 1}, 1.f / 60)) - 22) < .001f);
 }
 static void movement(void) {
     Runner p = {.grounded = true, .p = {0, 0, 1}, .battery = 1};

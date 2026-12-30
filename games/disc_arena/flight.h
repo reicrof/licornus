@@ -95,18 +95,10 @@ static void launch(Runner *p, LcRound *r, unsigned i, Intent in) {
 static void propel(Disc *d, LcVec pull, float dt) {
     if (d->pulling) {
         d->budget = -1;
-        d->v = returning(d->v, pull, dt);
-        return;
+        d->v = lc_ion_return(d->v, pull, dt);
+    } else {
+        d->v = lc_ion_flight(d->v, &d->budget, dt);
     }
-    float speed = lc_vlength(d->v);
-    d->budget = decay(d->budget < 0 ? speed : fminf(speed, d->budget), dt);
-    float gravity = 1 - lc_smooth((d->budget - 2) / 6);
-    float old = d->v.y;
-    d->v = lc_vmul(lc_vunit(d->v), decay(speed, dt));
-    if (old < 0) {
-        d->v.y += (old - d->v.y) * gravity;
-    }
-    d->v.y -= 8 * gravity * dt;
 }
 static Contact guard_hit(const Runner *b, LcVec at, LcVec travel) {
     LcVec offset = lc_vsub(at, shield_center(b)), n = aim(b);

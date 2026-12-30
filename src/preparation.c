@@ -114,9 +114,7 @@ void preparation_context(App *a) {
                               .logo = a->profile.value[LOGO]};
     c->round_info.audio = a->audioFrame;
     memcpy(c->round_info.color, a->colors, sizeof c->round_info.color);
-    for (unsigned k = 0; k < 2; ++k) {
-        c->round_info.metal[k] = palette[a->profile.value[METAL1 + k]];
-    }
+    round_metals(a, c->round_info.metal);
     for (unsigned k = 0; k < c->count; ++k) {
         c->players[k] = (LcParticipant){
             .id = k + 1, .color = a->colors[k], .human = k == 0, .connected = true, .participant = true};

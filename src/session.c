@@ -4,8 +4,7 @@ void preview(fw_game_t *g) {
     App *a = g->state;
     a->colors[0] = palette[a->profile.value[PLAYER_COLOR]];
     a->round.color[0] = a->colors[0];
-    a->round.metal[0] = palette[a->profile.value[METAL1]];
-    a->round.metal[1] = palette[a->profile.value[METAL2]];
+    round_metals(a, a->round.metal);
     a->round.logo = a->profile.value[LOGO];
     prepare(g, 1);
 }
@@ -77,9 +76,7 @@ void reset_round(fw_game_t *g, bool practice, unsigned seed) {
                          .dt = FW_TICK_DT,
                          .audio = a->audioFrame};
     memcpy(a->round.color, a->colors, sizeof a->colors);
-    for (int j = 0; j < 2; j++) {
-        a->round.metal[j] = palette[a->profile.value[METAL1 + j]];
-    }
+    round_metals(a, a->round.metal);
     a->round.logo = a->profile.value[LOGO];
     a->orbitDrag = false;
     a->roundTicks = 0;

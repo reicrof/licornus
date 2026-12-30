@@ -583,3 +583,7 @@ Require `canvas.center` for `lc_center` and `lc_center_name`. They take the same
 Declare `scene.extras` to draw up to 64 independently animated nonparticipants. Set `.actor_capacity` high enough to prepare the source wardrobe slots. Use `lc_extra(scene, source, position, yaw, scale, clip, seconds)` with a zero-based slot and a declared clip. Each sample is visual only. Extras share the source model and ordinary face, cost no player seats and have no physics or mounts. Check the return value and omit associated props on failure. See Frontline Arcade for a crowd using a dedicated slot.
 
 Declare `props.copies` and start a zeroed `LcPropGroup` each draw for each distinct part, tint and scale. `lc_repeat` creates the template on first use, then submits transformed copies for that frame. For a perspective camera, `lc_project` returns visibility and 1280 by 720 canvas coordinates. Use `lc_ground_hit` with a ray and a fallback point for aiming over a plane at zero height.
+
+### Ion equipment
+
+Use `uniform.ion` for the shared suit and helmet and `sharedProps.ion_disc` for the shared disc. The default metal slots use graphite for Ion games. Custom swatches carry through previews and rounds. `lc_ion_wrist` binds the wearable to the right hand. `lc_ion_flight` evolves a free projectile with a remaining speed budget, `lc_ion_return` steers in the carrier's velocity frame, and each game owns its collision surfaces. `lc_segment_gap` measures the closest distance between two closed XZ segments, including a point and a segment.

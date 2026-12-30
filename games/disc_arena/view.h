@@ -1,11 +1,4 @@
 #pragma once
-static unsigned glow(unsigned rgb, float level) {
-    unsigned c = 0;
-    for (int k = 0; k < 24; k += 8) {
-        c |= (unsigned)lc_clamp(((rgb >> k) & 255) * level, 0, 255) << k;
-    }
-    return c;
-}
 static void court(LcScene *s, float bass) {
     s->night = true;
     s->minimalHud = true;
@@ -13,8 +6,8 @@ static void court(LcScene *s, float bass) {
     lc_prop(s, "floor", 0, 0, 0, 0, 1, 0x414250);
     lc_prop(s, "core", 0, 0, 0, 0, 1, 0x242530);
     lc_prop(s, "dome", 0, 0, 0, 0, 1, 0x131722);
-    lc_prop(s, "seams", 0, 0, 0, 0, 1, glow(0x8221cd, gain));
-    lc_prop(s, "ribs", 0, 0, 0, 0, 1, glow(0x592ed9, gain));
+    lc_prop(s, "seams", 0, 0, 0, 0, 1, lc_ion_glow(0x8221cd, gain));
+    lc_prop(s, "ribs", 0, 0, 0, 0, 1, lc_ion_glow(0x592ed9, gain));
     for (int i = 0; i < 8; i++) {
         float angle = i * LC_PI / 4;
         LcXZ v = lc_mul(lc_forward(angle), 18.25f);
@@ -28,7 +21,7 @@ static void court(LcScene *s, float bass) {
         lc_prop(s, name, v.x, v.y, v.z, 0, 1, colors[i / 6]);
         if (!(i % 6)) {
             snprintf(name, sizeof name, "edge%d", i / 6);
-            lc_prop(s, name, 0, 0, 0, 0, 1, glow(colors[i / 6], gain + .47f));
+            lc_prop(s, name, 0, 0, 0, 0, 1, lc_ion_glow(colors[i / 6], gain + .47f));
         }
     }
 }
@@ -70,10 +63,7 @@ static void show_player(const Runner *b, const LcRound *r, LcScene *s, unsigned 
         }
     }
     if (d->stage == HELD) {
-        for (int j = 0; j < 2; j++) {
-            lc_attach(s, i, "RightHand", j ? "disc1" : "disc0", (LcVec){.06f, 0, .12f}, 0, .46f,
-                      j ? r->color[i] : 0xadb4cd);
-        }
+        lc_ion_wrist(s, i, .46f, r->color[i]);
         if (b->charge >= .995f && r->tick % 7 == 0) {
             lc_burst(s, LC_SPARK, d->p.x, d->p.y, d->p.z, r->color[i], r->tick + i);
         }
@@ -85,7 +75,7 @@ static void show_player(const Runner *b, const LcRound *r, LcScene *s, unsigned 
                 LcVec at = d->trail[(d->history - 1 - k) % TRAIL];
                 if (lc_vlength(lc_vsub(tip, at)) > .001f) {
                     lc_segment(s, tip, at, .061f * (TRAIL - k) / TRAIL,
-                               glow(r->color[d->ink], 1.4f - .07f * k));
+                               lc_ion_glow(r->color[d->ink], 1.4f - .07f * k));
                 }
                 tip = at;
             }
@@ -197,7 +187,7 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
         if (f.blast && r->tick - f.tick < 24) {
             float t = (r->tick - f.tick) / 24.f;
             lc_prop(s, "shell", f.p.x, f.p.y, f.p.z, 2 * t, .12f + 2.9f * lc_smooth(t),
-                    glow(f.color, 1.4f - t));
+                    lc_ion_glow(f.color, 1.4f - t));
         }
     }
     camera(a, s, 0);

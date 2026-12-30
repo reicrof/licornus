@@ -391,6 +391,7 @@ void draw_avatar(const App *, const Avatar *, fw_scene_draw_t *, fw_alloc_t *, f
                  const fw_skin_pose_t *, const char *expression, const Decals *, int logo);
 void scene(const fw_scene_context_t *, fw_scene_draw_t *);
 void save(App *);
+void round_metals(App *, unsigned out[2]);
 void load(App *);
 void start(fw_game_t *, int);
 void leave(fw_game_t *);

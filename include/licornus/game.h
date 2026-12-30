@@ -605,6 +605,12 @@ static inline bool lc_attach(LcScene *s, unsigned seat, const char *joint, const
     s->mounted |= 1u << seat;
     return true;
 }
+static inline void lc_ion_wrist(LcScene *s, unsigned seat, float scale, unsigned color) {
+    for (int j = 0; j < 2; j++) {
+        lc_attach(s, seat, "RightHand", j ? "disc1" : "disc0", (LcVec){.06f, 0, .12f}, 0, scale,
+                  j ? color : 0xadb4cd);
+    }
+}
 // Use one zeroed group per material, part and scale for this draw only.
 typedef struct {
     unsigned first;
