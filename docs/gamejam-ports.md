@@ -42,3 +42,15 @@ The original registry gives the date 90 seconds. A shared hidden preference mask
 Tests cover 127 deals, pointer and keyboard selection, streaks, lockout, moving gates, boost, finish delay, and one- and eleven-bot matches. Use LC_REVIEW_FAST=1 with the capture recipe above for late board screens. That switch advances rules without intermediate renders or physics and is unsuitable for shots that depend on a ragdoll.
 
 Review of the 12-seat capture revealed overlapping names at crowded gates. The shared label reservation routine now handles this for both world-space and board games. Drawing, input hit tests, music selection and sprite packing stay in Licornus. The question bank, portrait transitions and swim solver stay local.
+
+## Beer Miles
+
+Reimport with `python3 games/beer_miles/export.py /path/to/GameJam2026` using Blender, Pillow and FFmpeg. The source includes the Back Bay FBX, 134 spectator locations and atlas, Sugamo pint OBJ, race soundtrack and gulp, fountain, splash and wet-step recordings. Five independent motions fit the glass to the common avatar. The 3 s flyover, 0.55 s per lane, 2 s orbit, 55-degree lens, chase offsets, drink priority and 90 s deadline follow BeerMilesBoard and the registry. Use LC_REVIEW_INTRO=1 with LC_REVIEW_TICK=227 and LC_BOTS=2 for the lane sweep.
+
+The simulation integrates acceleration and stopping distance, drinking after braking, digestion, both nausea penalties, reduced top speed, sight and hearing, wet soles and 32 footprints per lane. The original 500 meters occupy 40 world units. Farthest wins at timeout even with beer left. Drinking Master is the round badge.
+
+Compared start, chase and drinking captures. The provided still is closer than the 2.8-unit front offset in ShowIntro. Kept the source camera path. The crowd uses four animated groups of cutouts from the original sprite sheet. Rigid parts require opaque geometry, so the glass uses the original handle and base with exposed liquid and foam. Nausea uses the avatar's hurt expression. Splashes use short jets and floor meshes. The green skin tint, transparent glass, per-spectator shader frames, animated shirt stains and spatial mixer would need more rendering or audio support. No engine changes made.
+
+Ran individual tests for acceleration, speed cap, eight-second drink, 37-second sprint, braking, burps, sight and sound ranges, wet tracks and 28 complete 12-seat simulations. Played full headless host rounds with 1 and 11 bots.
+
+Post-commit review moved the angled segment shared with Dawnstone into Licornus and verified the original laser pitch. The host samples each mounted actor once and rejects missing joints, severed regions and singular transforms before batching. The scene importer now sorts objects and quantizes normal noise, while the GLB writer embeds each texture once. The spectator prop dropped from 6.0 to 2.3 MiB. Rechecked Beer Miles and Dawnstone at both roster extremes.

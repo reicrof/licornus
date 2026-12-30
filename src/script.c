@@ -1563,10 +1563,19 @@ static void review_game(fw_game_t *g, const char *id) {
         }
     } else if (a->screen == HOW) {
         countdown(g);
+        if (getenv("LC_REVIEW_INTRO")) {
+            if (!a->intro || review_tick() >= a->prep.flow.cinematic_end * RATE) {
+                return fail(g, "requested tick outside cinematic");
+            }
+            a->prep.flow.age = (review_tick() - .5f) / RATE;
+            return;
+        }
         if (a->intro) {
             preparation_vote(g);
         }
         a->prep.flow.age = a->prep.flow.go_at - .5f / RATE;
+    } else if (getenv("LC_REVIEW_INTRO") && a->screen == COUNTDOWN) {
+        fw_game_exit(g, 0);
     } else if (a->screen == LIVE) {
         if (a->round.tick >= review_tick()) {
             fw_game_exit(g, 0);
@@ -3120,8 +3129,12 @@ void presented(fw_game_t *g, fw_frame_info_t info) {
     if (a->measuring) {
         printf("present %d %.3f\n", a->clock, (SDL_GetTicksNS() - a->probeStart) * 1e-6);
     }
-    if (getenv("LC_REVIEW_GAME") && (a->screen != LIVE || a->round.tick != review_tick())) {
-        return;
+    if (getenv("LC_REVIEW_GAME")) {
+        bool ready = getenv("LC_REVIEW_INTRO") ? (a->screen == COUNTDOWN && a->intro)
+                                               : (a->screen == LIVE && a->round.tick == review_tick());
+        if (!ready) {
+            return;
+        }
     }
     const char *path = getenv("LC_CAPTURE_DIR");
     if (getenv("LC_OWNERSHIP_CASES")) {

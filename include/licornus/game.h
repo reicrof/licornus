@@ -97,6 +97,10 @@ typedef struct {
     LcRegion region; // LC_REGION_COUNT for the torso
     LcVec at, from, direction;
 } LcHit;
+typedef struct {
+    unsigned seat; // one-based to keep ordinary props unbound
+    char joint[32];
+} LcAttachment;
 // A copy of this presentation is all a replay needs. No asset pointers.
 typedef struct {
     LcVec eye;
@@ -163,6 +167,8 @@ typedef struct {
     unsigned radialFirst, radialLength, radialCopies, labelOnly;
     bool boardView;
     LcCanvas canvas;
+    unsigned mounted;
+    LcAttachment mount[128];
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -337,6 +343,10 @@ static inline void lc_camera(LcScene *s, float x, float y, float z, float yaw, f
     s->pitch = pitch;
     s->fov = fov;
 }
+static inline void lc_look_at(LcScene *s, LcVec eye, LcVec point, float fov) {
+    float dx = point.x - eye.x, dy = point.y - eye.y, dz = point.z - eye.z;
+    lc_camera(s, eye.x, eye.y, eye.z, atan2f(dx, -dz), atan2f(dy, hypotf(dx, dz)), fov);
+}
 static inline LcBox *lc_box(LcScene *s, float x, float y, float z, float w, float h, float d,
                             uint32_t color) {
     if (s->boxes >= LC_BOXES) {
@@ -345,6 +355,19 @@ static inline LcBox *lc_box(LcScene *s, float x, float y, float z, float w, floa
     LcBox *b = &s->box[s->boxes++];
     *b = (LcBox){{x, y, z}, {w, h, d}, 0, 0, color};
     return b;
+}
+static inline LcBox *lc_segment(LcScene *s, LcVec a, LcVec b, float width, uint32_t color) {
+    float dx = b.x - a.x, dy = a.y - b.y, dz = b.z - a.z, span = hypotf(dx, dz);
+    if (!(width > 0) || !(span > 0 || fabsf(dy) > 0)) {
+        return NULL;
+    }
+    LcBox *box = lc_box(s, (a.x + b.x) * .5f, (a.y + b.y) * .5f, (a.z + b.z) * .5f, width,
+                        width, hypotf(span, dy), color);
+    if (box) {
+        box->yaw = atan2f(dx, dz);
+        box->tilt = atan2f(dy, span);
+    }
+    return box;
 }
 static inline void lc_beam(LcScene *s, float ax, float az, float bx, float bz, float y, float width,
                            float height, uint32_t color) {
@@ -419,6 +442,20 @@ static inline bool lc_prop(LcScene *s, const char *name, float x, float y, float
     LcProp *p = &s->prop[s->props++];
     *p = (LcProp){.at = {x, y, z}, .yaw = yaw, .scale = scale, .color = color};
     strcpy(p->name, name);
+    return true;
+}
+// Offsets, scale and prop rotations are expressed in joint-local space.
+// Invalid joints and removed limbs suppress the prop for this frame.
+static inline bool lc_attach(LcScene *s, unsigned seat, const char *joint, const char *part, LcVec offset,
+                             float yaw, float scale, unsigned rgb) {
+    if (!s || seat >= LC_PLAYERS || !joint || !*joint || strlen(joint) >= sizeof s->mount[0].joint ||
+        !lc_prop(s, part, offset.x, offset.y, offset.z, yaw, scale, rgb)) {
+        return false;
+    }
+    LcAttachment *m = &s->mount[s->props - 1];
+    m->seat = seat + 1;
+    strcpy(m->joint, joint);
+    s->mounted |= 1u << seat;
     return true;
 }
 // A rigid track stores equally spaced keys in model space. Placement and

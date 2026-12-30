@@ -529,3 +529,9 @@ Use `python3 tools/gamejam.py games/ball_race /path/to/GameJam2026` to refresh a
 Use the scene's `canvas` for an in-world scoreboard or a whole board. `lc_panel`, `lc_line`, `lc_text`, `lc_name` and `lc_image` accept 1280 × 720 logical coordinates. `lc_over` tests the corresponding pointer rectangle in play and embedded practice. Each recorded frame owns up to 256 commands and 2048 bytes of strings. A full buffer drops the next command safely. Names resolve from the roster. Images come from the same 16 declared `images.*` slots as tutorial illustrations. Keep the top right corner free for Pause. See dating_sim for the complete flow.
 
 Music defaults to the optional `assets/audio/music.ogg`. Games with phase changes can include `music1.ogg` through `music8.ogg` and set `r->music` to the desired number in simulation. Start numbered tracks at 1. Use LC_MUSIC_SILENT for a silent finish. The host decodes slots on demand and caches them until leaving the game. No mixer handle belongs in a game's state.
+
+## Hand-held and joint-mounted props
+
+`lc_attach(scene, seat, "RightHand", "part", offset, yaw, scale, tint)` places a declared prop in a named joint's local frame. It accepts the same height, tilt and quaternion overrides as lc_prop. The host uses the final animated or physics pose, including avatar scale. A missing or detached joint suppresses the prop. Author the grip with the motion and compute changing fill levels or other dimensions in the game. Beer Miles provides an example.
+
+`lc_look_at` takes an eye, a focus point and vertical field of view in radians. Use `lc_segment` for a solid beam between two 3D points. For opaque FBX and OBJ geometry see tools/blender_parts.py. Generate game-specific motions alone with `animations.export(root, game=folder.name)`.

@@ -449,12 +449,14 @@ static void missing_query(const App *a, const char *kind, const char *id) {
     }
 }
 // Group by resolved handle and finish. Keep logo overlays separate.
-static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f) {
+static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
+                         const fw_pose_t *const *actors) {
     const Item *game = &a->items[a->current];
     const LcScene *s = &a->scene;
     unsigned count = s->props < ARRAY(s->prop) ? s->props : ARRAY(s->prop);
     fw_part_batch_t *parts = fw_alloc_push_struct_array(f, fw_part_batch_t, count);
     fw_part_pose_t *poses = fw_alloc_push_struct_array(f, fw_part_pose_t, count);
+    fw_part_pose_t transforms[ARRAY(s->prop)];
     unsigned group[ARRAY(s->prop)], color[ARRAY(s->prop)], start[ARRAY(s->prop)];
     // Frame-local lookups cannot outlive a game switch, refresh, or replay cut.
     const char *names[ARRAY(s->prop)];
@@ -464,6 +466,38 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f) {
     for (unsigned k = 0; k < count; k++) {
         const LcProp *p = s->prop + k;
         group[k] = count;
+        float height = s->propHeight[k] > 0 ? s->propHeight[k] : p->scale;
+        fw_part_pose_t *pose = &transforms[k];
+        *pose = fw_box_pose((fw_instance_t){.center = vec(p->at),
+                                            .size = {p->scale, height, p->scale},
+                                            .yaw = p->yaw,
+                                            .tilt = s->propTilt[k]});
+        const float *q = s->propRotation[k];
+        if (q[0] || q[1] || q[2] || q[3]) {
+            fw_part_pose_t basis = *pose;
+            basis.origin = fw_vec3(0, 0, 0);
+            pose->x = fw_part_point(basis, fw_quat_rotate(q, fw_vec3(1, 0, 0)));
+            pose->y = fw_part_point(basis, fw_quat_rotate(q, fw_vec3(0, 1, 0)));
+            pose->z = fw_part_point(basis, fw_quat_rotate(q, fw_vec3(0, 0, 1)));
+        }
+        const LcAttachment *m = &s->mount[k];
+        if (m->seat) {
+            unsigned i = m->seat - 1;
+            if (i >= LC_PLAYERS || !actors[i] || !memchr(m->joint, 0, sizeof m->joint)) {
+                continue;
+            }
+            const fw_rig_t *rig = a->avatar[i].rig;
+            int joint = fw_rig_joint(rig, m->joint);
+            if (joint < 0) {
+                missing_query(a, "attachment joint", m->joint);
+                continue;
+            }
+            int region = avatar_region(rig, joint);
+            if ((region >= 0 && region < LC_REGION_COUNT && (s->hidden[i] & (1u << region))) ||
+                !fw_pose_attachment(actors[i], joint, *pose, pose)) {
+                continue;
+            }
+        }
         if (!memchr(p->name, 0, sizeof p->name)) {
             continue;
         }
@@ -520,21 +554,8 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f) {
         if (group[k] == count) {
             continue;
         }
-        const LcProp *p = &s->prop[k];
-        float height = s->propHeight[k] > 0 ? s->propHeight[k] : p->scale;
         fw_part_pose_t *pose = &poses[start[group[k]]++];
-        *pose = fw_box_pose((fw_instance_t){.center = vec(p->at),
-                                            .size = {p->scale, height, p->scale},
-                                            .yaw = p->yaw,
-                                            .tilt = s->propTilt[k]});
-        const float *q = s->propRotation[k];
-        if (q[0] || q[1] || q[2] || q[3]) {
-            fw_part_pose_t basis = *pose;
-            basis.origin = fw_vec3(0, 0, 0);
-            pose->x = fw_part_point(basis, fw_quat_rotate(q, fw_vec3(1, 0, 0)));
-            pose->y = fw_part_point(basis, fw_quat_rotate(q, fw_vec3(0, 1, 0)));
-            pose->z = fw_part_point(basis, fw_quat_rotate(q, fw_vec3(0, 0, 1)));
-        }
+        *pose = transforms[k];
         for (unsigned j = 0; j < 4; j++) {
             pose->weights[j] = lc_clamp(s->propWeights[k][j], 0, 1);
         }
@@ -585,18 +606,22 @@ fw_pose_t *avatar_pose(const Binding *b, float time, fw_model_instance_t inst, f
 }
 
 static const fw_skin_pose_t *actor_pose(const App *a, unsigned i, const Binding *b, float time,
-                                        fw_model_instance_t *inst, fw_alloc_t *scratch) {
+                                        fw_model_instance_t *inst, fw_alloc_t *scratch,
+                                        const fw_pose_t **solved) {
     fw_pose_t *p = fall_pose(a, i, inst, scratch);
     unsigned hide = a->scene.hidden[i];
     if (!p) {
         float tilt = a->scene.actorPitch[i];
-        if (!hide && !tilt) {
+        if (!hide && !tilt && !solved) {
             return clip_sample(b, time, *inst, scratch);
         }
         p = avatar_pose(b, time, *inst, tilt, scratch);
     }
     if (p && hide) {
         avatar_hide(p, a->avatar + i, hide);
+    }
+    if (solved) {
+        *solved = p;
     }
     return p ? fw_pose_finish(p, scratch) : NULL;
 }
@@ -624,8 +649,8 @@ bool avatar_pick(const Avatar *v, fw_pick_ray_t ray, int layer, fw_model_instanc
     return closer;
 }
 
-const fw_skin_pose_t *avatar_actor_pose(const App *a, unsigned i, fw_model_instance_t *inst,
-                                        fw_alloc_t *scratch) {
+static const fw_skin_pose_t *sample_actor(const App *a, unsigned i, fw_model_instance_t *inst,
+                                         fw_alloc_t *scratch, const fw_pose_t **solved) {
     const LcActor *actor = &a->scene.actor[i];
     if (!actor->scale) {
         return NULL;
@@ -633,10 +658,15 @@ const fw_skin_pose_t *avatar_actor_pose(const App *a, unsigned i, fw_model_insta
     const Binding *b = avatar_binding(a->avatar + i, actor->clip);
     if (b) {
         *inst = (fw_model_instance_t){.position = vec(actor->at), .scale = actor->scale, .yaw = actor->yaw};
-        return actor_pose(a, i, b, actor->time, inst, scratch);
+        return actor_pose(a, i, b, actor->time, inst, scratch, solved);
     }
     missing_query(a, "humanoid clip", actor->clip);
     return NULL;
+}
+
+const fw_skin_pose_t *avatar_actor_pose(const App *a, unsigned i, fw_model_instance_t *inst,
+                                        fw_alloc_t *scratch) {
+    return sample_actor(a, i, inst, scratch, NULL);
 }
 
 void avatar_hide(fw_pose_t *p, const Avatar *v, unsigned hide) {
@@ -812,13 +842,7 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         fragments(a, out, f);
         return;
     }
-    if (a->current >= 0 && a->current <= STUDIO_SLOT && s->props) {
-        uint64_t begin = a->measuring ? SDL_GetTicksNS() : 0;
-        submit_props(a, out, f);
-        if (a->measuring) {
-            printf("props %u %u %.3f\n", s->props, out->parts.count, (SDL_GetTicksNS() - begin) * .001);
-        }
-    }
+    const fw_pose_t *actors[LC_PLAYERS] = {0};
     fw_model_batch_t *batches = fw_alloc_push_struct_array(f, fw_model_batch_t, AVATAR_BATCHES);
     out->models = batches;
     for (unsigned i = 0; i < a->avatars; i++) {
@@ -826,7 +850,8 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
             continue;
         }
         fw_model_instance_t inst;
-        const fw_skin_pose_t *pose = avatar_actor_pose(a, i, &inst, f);
+        const fw_skin_pose_t *pose =
+            sample_actor(a, i, &inst, f, s->mounted & (1u << i) ? &actors[i] : NULL);
         if (!pose) {
             continue;
         }
@@ -835,6 +860,13 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         draw_avatar(a, v, out, f, inst, pose, s->face[i], &a->decals,
                     i || s->logoSize ? 0 : a->profile.value[LOGO]);
         wounds(a, v, out, f, first, s->hidden[i]);
+    }
+    if (a->current >= 0 && a->current <= STUDIO_SLOT && s->props) {
+        uint64_t begin = a->measuring ? SDL_GetTicksNS() : 0;
+        submit_props(a, out, f, actors);
+        if (a->measuring) {
+            printf("props %u %u %.3f\n", s->props, out->parts.count, (SDL_GetTicksNS() - begin) * .001);
+        }
     }
     fragments(a, out, f);
 }

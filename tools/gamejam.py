@@ -28,7 +28,7 @@ def import_media(folder, project):
         audio = assets / 'audio'
         audio.mkdir(exist_ok=True, parents=True)
         subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', project/'Assets'/track,
-                        '-vn', '-ar', '48000', '-ac', '2', '-c:a', 'libvorbis', '-q:a', '4',
+                        '-vn', '-ar', '48000', '-ac', '2', '-c:a', 'libvorbis', '-q:a', '4', '-fflags', '+bitexact',
                         audio/f'music{slot}.ogg'], check=True)
 
 

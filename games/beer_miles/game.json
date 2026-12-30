@@ -1,0 +1,90 @@
+{
+  "manifestVersion": 1,
+  "id": "beer_miles",
+  "version": "1.0.0",
+  "title": "Beer Miles",
+  "instructions": "Finish your beer and cover 500 meters. The farthest runner wins after 90 seconds.",
+  "controls": "E drinks. W runs. Shift walks. Move the mouse to look around.",
+  "min": 1,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "humanoid.hands"
+    ],
+    "assets": [
+      "characters.humanoid",
+      "animations.idle",
+      "animations.run",
+      "animations.walk",
+      "local.raise_pint",
+      "local.sip",
+      "local.carry",
+      "local.retch",
+      "local.belch",
+      "props.back_bay",
+      "props.crowd",
+      "images.tutorial"
+    ],
+    "parts": [
+      "street",
+      "street2",
+      "stein",
+      "lager",
+      "foam",
+      "fans0",
+      "fans1",
+      "fans2",
+      "fans3",
+      "puddle"
+    ]
+  },
+  "optionalAssets": [
+    "sound.gulp1",
+    "sound.gulp2",
+    "sound.gulp3",
+    "sound.splash",
+    "sound.wet1",
+    "sound.wet2",
+    "sound.rush",
+    "faces.hurt",
+    "faces.focused",
+    "faces.closed-smile",
+    "faces.smile"
+  ],
+  "cinematic": {
+    "policy": "first_per_session"
+  },
+  "tutorial": {
+    "objective": "Finish your beer and cover 500 meters. The farthest runner wins after 90 seconds.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{drink}",
+        "text": "Brake to a stop and drink. The more you drink, the faster you can run.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{run}",
+        "text": "Run while keeping an eye on nausea. Vomiting puts half your stomach contents back in the pint.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{walk}",
+        "text": "Walk to digest and recover. Watch out for sick runners in front of you.",
+        "gesture": "hold"
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Beer Miles"
+      }
+    ]
+  },
+  "input": {
+    "look": "free"
+  }
+}

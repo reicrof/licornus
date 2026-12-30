@@ -38,6 +38,7 @@ class Library:
         self.doc = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[])],
                         nodes=[], meshes=[], accessors=[], bufferViews=[], buffers=[], materials=[])
         self.meshes = {}
+        self.textures = {}
 
     def view(self, data):
         views = self.doc["bufferViews"]
@@ -73,10 +74,12 @@ class Library:
         if png:
             attrs["TEXCOORD_0"] = self.stream(uv,2)
             images = self.doc.setdefault("images",[])
-            index = len(images)
-            images.append(dict(bufferView=self.view(Path(png).read_bytes()), mimeType="image/png"))
-            self.doc.setdefault("textures",[]).append(dict(source=index))
-            pbr["baseColorTexture"] = dict(index=index)
+            path = Path(png)
+            if path not in self.textures:
+                index = self.textures[path] = len(images)
+                images.append(dict(bufferView=self.view(path.read_bytes()), mimeType="image/png"))
+                self.doc.setdefault("textures",[]).append(dict(source=index))
+            pbr["baseColorTexture"] = dict(index=self.textures[path])
         materials = self.doc["materials"]
         self.meshes[name]["primitives"].append(dict(attributes=attrs, indices=ix, material=len(materials)))
         materials.append(dict(name=name, pbrMetallicRoughness=pbr))

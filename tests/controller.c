@@ -349,6 +349,17 @@ int main(void) {
     assert(!lc_reserve_label(&labels, 101, 10, 80, 20));
     assert(lc_reserve_label(&labels, 101, 34, 20, 20));
     LcScene board = {0};
+    assert(!lc_attach(&board, LC_PLAYERS, "Hand", "cup", (LcVec){0}, 0, 1, 0));
+    assert(!lc_attach(&board, 0, "", "cup", (LcVec){0}, 0, 1, 0));
+    assert(lc_attach(&board, 3, "RightHand", "cup", (LcVec){0, 1, 0}, 0, 1, 0));
+    assert(board.mounted == 8 && board.props == 1 && board.mount[0].seat == 4);
+    assert(!strcmp(board.mount[0].joint, "RightHand") && board.prop[0].at.y == 1);
+    lc_look_at(&board, (LcVec){0}, (LcVec){1, 1, 0}, 1);
+    assert(fabsf(board.yaw - LC_PI / 2) < .001f && fabsf(board.pitch - LC_PI / 4) < .001f);
+    assert(!lc_segment(&board, (LcVec){0}, (LcVec){0}, .2f, 0));
+    LcBox *beam = lc_segment(&board, (LcVec){0}, (LcVec){0, 3, 4}, 1, 0);
+    assert(beam && beam->size.z == 5 && beam->tilt < 0);
+    board = (LcScene){0};
     LcPointer cursor = {.x = .5f, .y = .5f, .inside = true};
     assert(lc_over(cursor, 640, 360, 1, 1) && !lc_over(cursor, 0, 0, 640, 360));
     lc_image(&board.canvas, "card", 0, 0, 100, 200, 255);

@@ -173,13 +173,7 @@ static void scenery(const Race *c, const LcRound *r, LcScene *s, float time) {
 // Matched to the textured eyes of the exported neutral pose.
 static const float eyeX = .531f, eyeY = 3.615f, eyeZ = -(FINISH + 3.5f) + 2.045f;
 static void laser(LcScene *s, float x, float z, float y, float start) {
-    float dz = z - eyeZ, dx = x - start, dy = eyeY - y;
-    LcBox *b = lc_box(s, (x + start) * .5f, (eyeY + y) * .5f, (z + eyeZ) * .5f, .095f, .095f,
-                      hypotf(hypotf(dx, dz), dy), 0xff0802);
-    if (b) {
-        b->yaw = atan2f(dx, dz);
-        b->tilt = atan2f(dy, hypotf(dx, dz));
-    }
+    lc_segment(s, (LcVec){start, eyeY, eyeZ}, (LcVec){x, y, z}, .095f, 0xff0802);
 }
 
 static void course_camera(const Race *c, const LcRound *r, LcScene *s) {

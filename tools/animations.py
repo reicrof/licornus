@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from motion import Motion, samples
 
 
-def export(root, recovery_only=False):
+def export(root, recovery_only=False, *, game=None):
     root = Path(root)
     raw = (root/'assets/characters/humanoid.glb').read_bytes()
     doc = json.loads(raw[20:20+struct.unpack_from('<I', raw, 12)[0]])
@@ -42,6 +42,13 @@ def export(root, recovery_only=False):
         folder.mkdir(parents=True, exist_ok=True)
         (folder/(name+'.clip')).write_text('\n'.join(lines)+'\n')
 
+    def export_game(exporter):
+        runpy.run_path(str(exporter))['export'](
+            motion, lambda name, duration, frames: write(exporter.parent/'assets/animations', name, duration, frames))
+
+    if game:
+        export_game(root/'games'/game/'export_clips.py')
+        return
     from recovery_clips import export as recovery_clips
     recovery_clips(motion, lambda name, duration, frames: write(shared, name, duration, frames))
     if recovery_only:
@@ -53,8 +60,7 @@ def export(root, recovery_only=False):
     from character_clips import export as character_clips
     character_clips(motion, lambda name, duration, frames: write(shared, name, duration, frames))
     for exporter in sorted((root/'games').glob('*/export_clips.py')):
-        runpy.run_path(str(exporter))['export'](
-            motion, lambda name, duration, frames: write(exporter.parent/'assets/animations', name, duration, frames))
+        export_game(exporter)
 
 
 if __name__ == '__main__':
