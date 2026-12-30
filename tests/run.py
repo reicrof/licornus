@@ -121,6 +121,12 @@ def suite(tmp):
     pregame = tmp / ('pregame' + EXT)
     run('zig', 'cc', '-std=c11', '-Iinclude', 'src/pregame.c', 'tests/pregame.c', '-lm', '-o', pregame)
     print(run(pregame).strip(), flush=True)
+    audio = tmp / ('audio' + EXT)
+    # Use the same engine headers as the packaged host without opening a device.
+    audio_sdk = Path(os.environ.get('FIELDWORK_SDK', ROOT/'build'/('fw-integrated-windows' if WIN else 'fw-integrated-linux')/'engine'))
+    run('zig', 'cc', '-std=c11', '-Iinclude', '-I'+str(audio_sdk/'include'),
+        'src/audio.c', 'tests/audio.c', '-lm', '-o', audio)
+    print(run(audio).strip(), flush=True)
     for unit in [Path('tests/controller.c'), *sorted(Path('games').glob('*/tests.c'))]:
         binary = tmp / ('rules_' + unit.parent.name + EXT)
         run('zig', 'cc', '-std=c11', '-Iinclude', 'src/runtime.c', unit, '-o', binary, '-lm')

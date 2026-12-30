@@ -2,13 +2,30 @@
 
 ## Reproducing this build
 
-This workspace uses an isolated engine checkout at `../Fieldwork-licornus` on `feature/licornus-integration`, based on `fe11011729b9f1cecf6b57eb0cc1a45ddc718505` plus local changes. The engine plugin ABI is 85. The game-facing Licornus API is 2. The older SDK directories remain available for rollback with the old host.
+This workspace uses an isolated engine checkout at `../Fieldwork-synchronized-audio`, based on `fe11011729b9f1cecf6b57eb0cc1a45ddc718505`, the existing `../Fieldwork-licornus` integration changes, and the synchronized-audio primitives. The original integration checkout is untouched. The engine plugin ABI is 85; the game-facing Licornus ABI is 6. The older SDK directories remain available for rollback with the old host.
 
 The initial integration snapshot lives in `build/fieldwork-baseline/integration.patch`. Its accompanying `baseline.json` records the SDK hashes before keyboard list support. Both this snapshot and the subsequent `list-navigation.patch` predate the UI atlas. Use the current integration worktree for the matching renderer, headers and shaders. These generated files stay outside Git and the release archives. The UI and binding tests passed in normal and sanitizer runs.
 
 Build with Zig 0.16.0 using the [source build instructions](../README.md#build-from-source). Both integrated SDKs disable the sample project and networking. Include the optional CJK font pack with `-Dcjk=true` on both platforms to retain player name coverage. Use the libraries and shaders for the target platform together.
 
 Fieldwork main supplies independent rotation tracks, skinned overlays, Unicode names and keyboard list navigation. The integration worktree adds metallic UI controls, the color UI atlas, accelerated skinned picking, pose isolation and transformation for detached limbs, and round-scoped rewind.
+
+## Audio dependency
+
+The separate engine worktree adds `fw_audio_load_async`, clip status/duration, per-bus mixer clocks, scheduled stereo playback, playhead queries and seeking. Worker decode publishes only on the main thread and is joined before mixer close. Scheduled starts and seek/query are protected by the existing mixer lock; pause freezes the bus clock as well as its voices. `fw_audio_pause` sets all buses under one lock, preserving their relative clocks. Scheduled playback takes an initial pitch (0.25–4) and applies it to late catch-up before publication; rebuild the SDK and host together. Fieldwork has no preparation, minigame, tutorial or voting policy.
+
+Licornus adapts those primitives in `src/audio.c`: required-resource readiness, optional background loading, four value-only transport slots sharing one mixer anchor per reconciliation, active sample-version duration, drift correction, user volume and phase/rewind policy. `src/preparation.c` owns the independent preflight instance and publishes only validated settings/guide changes. See [authoring](authoring.md#synchronized-audio) and the [acceptance matrix](acceptance.md).
+
+The generated audio-only handoff patch is kept with the SDK snapshots at `build/fieldwork-baseline/synchronized-audio.patch`; it excludes the integration work already present before this task. Keep the engine source changes with the engine when committing. Build the native SDK with `-Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast`; the existing Windows SDK must be rebuilt from the same sources before a Windows app build.
+
+Engine regression commands, run from that worktree:
+
+```sh
+python3 test/tools/test_quiet.py test-audio test-spatial
+python3 test/tools/test_quiet.py --instrument sanitize test-audio test-spatial
+```
+
+The mixer uses synthetic PCM for exact sample-offset/pause/seek tests; loader tests cover failure, busy and close with work outstanding. Host fixtures add phase continuity, drift, completion, restore and independent loading. No hardware latency/audibility or remote synchronization result is claimed.
 
 ## Ownership and regression checks
 

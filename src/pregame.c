@@ -129,8 +129,12 @@ bool prep_api_valid(const LcGame *g, char *error, size_t size) {
         why = "Scene actor capacity exceeds the shared cast limit";
     } else if ((unsigned)p->mode > LC_CUSTOM_PRACTICE || (unsigned)c->policy > LC_FIRST_PER_SESSION) {
         why = "Invalid pregame policy";
-    } else if (p->state_size > 32u * 1024 * 1024 || c->state_size > 32u * 1024 * 1024) {
+    } else if (p->state_size > 32u * 1024 * 1024 || c->state_size > 32u * 1024 * 1024 ||
+               g->preparation.state_size > 32u * 1024 * 1024) {
         why = "Pregame state exceeds 32 MiB";
+    } else if ((g->preparation.state_size || g->preparation.begin || g->preparation.end) &&
+               !g->preparation.poll) {
+        why = "Preparation needs a polling callback";
     } else if (p->mode == LC_CUSTOM_PRACTICE && (!p->step || !p->draw)) {
         why = "Custom practice needs step and draw";
     } else if ((c->policy != LC_NO_CINEMATIC || c->timing || c->begin || c->step || c->draw || c->end) &&
@@ -182,8 +186,8 @@ bool prep_bindings_valid(const LcBindings *b) {
     unsigned bits = 0;
     for (unsigned k = 0; k < b->count; ++k) {
         const LcAction *a = &b->actions[k];
-        if (!a->id[0] || !memchr(a->id, 0, sizeof a->id) ||
-            !a->bit || (a->bit & (a->bit - 1)) || (bits & a->bit)) {
+        if (!a->id[0] || !memchr(a->id, 0, sizeof a->id) || !a->bit || (a->bit & (a->bit - 1)) ||
+            (bits & a->bit)) {
             return false;
         }
         bits |= a->bit;

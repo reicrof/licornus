@@ -9,7 +9,8 @@ static LcIntent bot(const LcRound *r, unsigned i, const LcCharacter *p) {
     return (LcIntent){.x = cosf(heading), .d = sinf(heading), .jump = p->down != 0};
 }
 
-static void initialize(void *data, LcRound *r, const LcSettings *settings) {
+static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     (void)settings;
     Playground *game = data;
     for (unsigned i = 0; i < r->count; ++i) {

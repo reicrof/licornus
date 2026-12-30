@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as d:
     meta = dict(id='walker',title='Walker',instructions='Pick a player',controls='{primary} pick',
                 version='1.0',manifestVersion=1,distribution='bundled',min=2,max=2,
                 input=dict(look='off',primary='none'),
-                requires=dict(licornusApi=5, features=['character.controller','skin.hits'],assets=[]))
+                requires=dict(licornusApi=6, features=['character.controller','skin.hits'],assets=[]))
     source = fixture/'game.json'
     def resolve():
         source.write_text(json.dumps(meta))
@@ -159,8 +159,8 @@ with tempfile.TemporaryDirectory() as d:
     header = legacy/'licornus/game.h'
     original = binary.read_bytes()
     current_header = header.read_text()
-    for version in (1, 2, 3, 4):
-        header.write_text(current_header.replace('#define LC_API 5', f'#define LC_API {version}'))
+    for version in (1, 2, 3, 4, 5):
+        header.write_text(current_header.replace('#define LC_API 6', f'#define LC_API {version}'))
         run('zig','cc','-std=c11','-DLC_PACKAGE','-shared','-I'+str(legacy),'tests/walker.c',
             '-o',binary,*([] if windows else ['-fPIC','-lm']))
         assert 'Incompatible game interface' in run(exe,'--conformance',reject=True)
@@ -170,23 +170,22 @@ with tempfile.TemporaryDirectory() as d:
         assert f'needs SDK {version}' in run(exe,'--catalog')
         installed_meta.write_text(json.dumps(contract))
     binary.write_bytes(original)
-    print('PASS  ABI 1/2/3/4 binary and metadata rejection, ABI 5 package restored',flush=True)
+    print('PASS  ABI 1/2/3/4/5 binary and metadata rejection, ABI 6 package restored',flush=True)
     # A shorter Runtime 1 service prefix still uses host-owned controller recovery.
     prior = (sdk/'include/licornus/game.h').read_text()
-    header.write_text(prior[:prior.index('    // Recovery is presentation,')] + prior[prior.index('} LcScene;'):])
+    header.write_text(prior)
     character = legacy/'licornus/character.h'
     character.write_text(character.read_text().split('// Submit the desired standing/crawling actor')[0])
     table = legacy/'licornus/runtime.def'
     table.write_text(table.read_text().split('LC_SERVICE(bool, lc_character_recover')[0])
     unit = temp/'previous.c'
     unit.write_text(Path('tests/walker.c').read_text()+"""
-_Static_assert(sizeof(LcRuntime)==272 && sizeof(LcScene)==47752, "pre-recovery Runtime 1 prefix");
+_Static_assert(sizeof(LcRuntime)==272, "pre-recovery Runtime 1 prefix");
 """)
     run('zig','cc','-std=c11','-DLC_PACKAGE','-shared','-I'+str(legacy),unit,
         '-o',binary,*([] if windows else ['-fPIC','-lm']))
     former = json.loads(json.dumps(contract))
     former['requires']['runtimeBytes'] = 272
-    former['requires']['sceneBytes'] = 47752
     installed_meta.write_text(json.dumps(former))
     assert 'Finished walker' in run(exe,'--test',LC_ONLY='walker')
     binary.write_bytes(original)

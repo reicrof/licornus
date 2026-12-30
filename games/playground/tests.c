@@ -15,7 +15,7 @@ int main(void) {
     Playground game = {0};
     LcCharacter *p = game.players;
     LcScene frame = {0};
-    initialize(&game, &r, &(LcSettings){0});
+    initialize(&game, &r, &(LcPregameContext){0});
     r.held = BOOST;
     advance(&game, &r);
     draw(&game, &r, &frame);
@@ -59,7 +59,7 @@ int main(void) {
                   .held = BOOST,
                   .pressed = SPRINT,
                   .winner = -1};
-    initialize(&game, &r, &(LcSettings){0});
+    initialize(&game, &r, &(LcPregameContext){0});
     for (unsigned t = 0; t < 28; t++) {
         advance(&game, &r);
     }

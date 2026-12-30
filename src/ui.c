@@ -780,9 +780,9 @@ static void presentation_overlay(App *a, LcRect area) {
         LcOverlayItem *item = &o->items[k];
         LcRect r = {area.x + item->rect.x * area.w, area.y + item->rect.y * area.h, item->rect.w * area.w,
                     item->rect.h * area.h};
-        if (!isfinite(r.x) || !isfinite(r.y) || !isfinite(r.w) || !isfinite(r.h) ||
-            r.w <= 0 || r.h <= 0 || r.x + r.w <= area.x || r.y + r.h <= area.y ||
-            r.x >= area.x + area.w || r.y >= area.y + area.h) {
+        if (!isfinite(r.x) || !isfinite(r.y) || !isfinite(r.w) || !isfinite(r.h) || r.w <= 0 || r.h <= 0 ||
+            r.x + r.w <= area.x || r.y + r.h <= area.y || r.x >= area.x + area.w ||
+            r.y >= area.y + area.h) {
             continue;
         }
         unsigned first = a->ui.count;
@@ -810,14 +810,14 @@ static void scene_reticle(App *a, LcRect area, bool embedded) {
     if (!s->reticle) {
         return;
     }
-    float x = s->customReticle ? area.x + s->reticleX * area.w
-              : embedded ? area.x + area.w / 2 : 640;
+    float x = s->customReticle ? area.x + s->reticleX * area.w : embedded ? area.x + area.w / 2 : 640;
     float y = s->customReticle ? area.y + s->reticleY * area.h
-              : embedded ? area.y + area.h * (232.f / 720) : 232;
+              : embedded       ? area.y + area.h * (232.f / 720)
+                               : 232;
     float scale = embedded ? area.h / 720 : 1;
     for (int sign = -1; sign <= 1; sign += 2) {
         LcRect strokes[] = {{x + (sign * 10 - 6) * scale, y - scale, 12 * scale, 2 * scale},
-                             {x - scale, y + (sign * 10 - 6) * scale, 2 * scale, 12 * scale}};
+                            {x - scale, y + (sign * 10 - 6) * scale, 2 * scale, 12 * scale}};
         for (unsigned k = 0; k < ARRAY(strokes); ++k) {
             LcRect r = strokes[k];
             float left = fmaxf(r.x, area.x), top = fmaxf(r.y, area.y);
@@ -855,6 +855,13 @@ static void tutorial_screen(App *a) {
         button(a, 141, 104, 40, 40, BOTS, -1, false, "");
         label(a, 195, 111, 34, 19, T.accent, "%d", a->bots);
         button(a, 234, 104, 40, 40, BOTS, 1, false, "");
+    }
+    if (p->loading.state != LC_LOAD_READY || p->context.resources != LC_LOAD_READY) {
+        const char *status = p->context.resources == LC_LOAD_FAILED
+                                 ? "Audio loading failed. Start to retry."
+                             : *p->loading.reason ? p->loading.reason
+                                                  : "Loading preparation resources...";
+        label(a, 40, 151, contentWidth, 15, T.accent, "%s", status);
     }
     float top = 178, bottom = 590, y = top - p->scroll;
     y = guide_text(a, 40, y, contentWidth, 24, WHITE, p->guide.objective, top, bottom) + 18;

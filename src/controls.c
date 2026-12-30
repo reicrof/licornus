@@ -150,8 +150,12 @@ bool controls_key(const App *a, unsigned key) {
 }
 void controls_refresh(App *a) {
     bool practice = a->screen == HOW && !in_playground(a);
+    bool ready = a->prep.practiceStarted && a->prep.loading.state == LC_LOAD_READY &&
+                 a->prep.context.resources == LC_LOAD_READY && current(a) && current(a)->game &&
+                 (current(a)->game->practice.mode != LC_CUSTOM_PRACTICE || a->prep.customPracticeActive);
     a->round.inputActive =
-        !a->inputLost && (a->screen == LIVE || (a->screen == HOW && (a->prep.focused || in_playground(a))));
+        !a->inputLost &&
+        (a->screen == LIVE || (a->screen == HOW && ready && (a->prep.focused || in_playground(a))));
     float x = 0, y = 0, w = a->prep.sourceView.viewport.width, h = a->prep.sourceView.viewport.height;
     if (practice) {
         LcRect v = a->prep.viewport;

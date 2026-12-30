@@ -70,7 +70,7 @@ int main(int argc, char **argv) {
             .count = 2, .dt = 1.f / 60, .capabilities = LC_CHARACTER_ALL, .held = BOOST, .pressed = SPRINT};
         LcScene scene = {0};
         if (game->initialize) {
-            game->initialize(state, &round, &(LcSettings){0});
+            game->initialize(state, &round, &(LcPregameContext){0});
         }
         game->step(state, &round);
         game->draw(state, &round, &scene);

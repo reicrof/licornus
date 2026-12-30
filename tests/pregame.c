@@ -93,6 +93,11 @@ int main(void) {
     game.actor_capacity = LC_PLAYERS + 1;
     assert(!prep_api_valid(&game, error, sizeof error));
     game.actor_capacity = 0;
+    game.preparation.state_size = 1;
+    assert(!prep_api_valid(&game, error, sizeof error));
+    game.preparation.state_size = 33u * 1024 * 1024;
+    assert(!prep_api_valid(&game, error, sizeof error));
+    game.preparation.state_size = 0;
     game.practice.mode = LC_CUSTOM_PRACTICE;
     assert(!prep_api_valid(&game, error, sizeof error));
     // Clockwork Factory: optional footage overlaps the host countdown. Skip and

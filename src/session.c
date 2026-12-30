@@ -64,6 +64,7 @@ void reset_round(fw_game_t *g, bool practice, unsigned seed) {
     fw_game_set_rewind_enabled(g, false);
     clear_candidates(a);
     clear_cues(a);
+    audio_stop_tracks(a);
     falls_clear(a);
     Item *i = current(a);
     unsigned count = (a->current == STUDIO_SLOT ? a->lab.bots : a->bots) + 1;
@@ -73,7 +74,8 @@ void reset_round(fw_game_t *g, bool practice, unsigned seed) {
                          .winner = -1,
                          .practice = practice,
                          .seed = seed,
-                         .dt = FW_TICK_DT};
+                         .dt = FW_TICK_DT,
+                         .audio = a->audioFrame};
     memcpy(a->round.color, a->colors, sizeof a->colors);
     for (int j = 0; j < 2; j++) {
         a->round.metal[j] = palette[a->profile.value[METAL1 + j]];
@@ -87,7 +89,7 @@ void reset_round(fw_game_t *g, bool practice, unsigned seed) {
         return;
     }
     if (i->game->initialize) {
-        i->game->initialize(a->state, &a->round, &a->prep.context.settings);
+        i->game->initialize(a->state, &a->round, &a->prep.context);
     }
     draw_round(a);
 }
@@ -116,9 +118,7 @@ static bool attempt(fw_game_t *g, int index) {
         report(a, i, "Cannot allocate round");
         return false;
     }
-    if (!start_audio(a, i)) {
-        return false;
-    }
+    start_audio(a, i);
     a->screen = HOW;
     a->timer = 0;
     preparation_open(g);
@@ -381,6 +381,9 @@ void update(fw_game_t *g, bool paused) {
     }
     preparation_surface(g);
     tick_cues(a);
+    if (a->screen == HOW || a->screen == COUNTDOWN || a->screen == LIVE) {
+        audio_tick(a);
+    }
     switch (a->screen) {
     case STUDIO:
         studio_tick(g);
@@ -418,11 +421,7 @@ void update(fw_game_t *g, bool paused) {
         break;
     }
     case HOW:
-        if (in_playground(a)) {
-            sample_round(a);
-        } else {
-            preparation_practice(g);
-        }
+        preparation_practice(g);
         break;
     case COUNTDOWN:
         preparation_tick(g);
@@ -430,6 +429,7 @@ void update(fw_game_t *g, bool paused) {
     case LIVE:
         capture_highlight(a);
         if (a->round.winner != -1) {
+            audio_stop_tracks(a);
             reward(a);
             current(a)->played = true;
             a->play = -1;

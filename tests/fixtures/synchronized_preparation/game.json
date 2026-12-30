@@ -1,0 +1,6 @@
+{
+  "manifestVersion": 1, "id": "synchronized_preparation", "version": "1.0.0",
+  "title": "Shared preparation and audio", "instructions": "Wait for the shared chart.", "controls": "Start when ready.",
+  "min": 1, "max": 12, "distribution": "package", "cinematic": {"policy": "first_per_session"},
+  "requires": {"licornusApi": 6, "features": [], "assets": ["sound.pulse"]}
+}

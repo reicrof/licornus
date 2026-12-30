@@ -9,6 +9,8 @@ typedef struct {
     fw_ragdoll_scene_t *physics;
     LcRound round;
     LcScene scene;
+    LcAudioCommand trackPlan[LC_AUDIO_TRACKS];
+    bool trackFinished[LC_AUDIO_TRACKS];
     FallFrame frame;
     FallHistory falls;
     PendingCue pending[LC_PENDING_CUES];
@@ -77,6 +79,8 @@ void history_save(fw_game_t *g, void *root) {
     w->capturedRank = a->best.rank;
     w->round = a->round;
     w->scene = a->scene;
+    memcpy(w->trackPlan, a->trackPlan, sizeof w->trackPlan);
+    memcpy(w->trackFinished, a->trackFinished, sizeof w->trackFinished);
     w->frame = a->fallFrame;
     falls_save(a, &w->falls);
     w->pendingCount = a->pendingCount;
@@ -101,6 +105,11 @@ void history_restore(fw_game_t *g, void *root) {
     a->roundTicks = w->roundTicks;
     a->round = w->round;
     a->scene = w->scene;
+    audio_stop_tracks(a);
+    memcpy(a->trackPlan, w->trackPlan, sizeof a->trackPlan);
+    memcpy(a->trackFinished, w->trackFinished, sizeof a->trackFinished);
+    a->audioFrame = w->round.audio;
+    audio_restore(a);
     a->fallFrame = w->frame;
     falls_restore(a, &w->falls, w->physics);
     clear_cues(a);

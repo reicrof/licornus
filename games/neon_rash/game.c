@@ -1,6 +1,7 @@
 #include <licornus/game.h>
 #include "arena.h"
-static void initialize(void *data, LcRound *r, const LcSettings *settings) {
+static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     (void)settings;
     Arena *a = data;
     for (unsigned i = 0; i < r->count; i++) {

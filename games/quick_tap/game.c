@@ -42,7 +42,8 @@ static void ending(const Counter *c, LcRound *r) {
 static LcInput bot(const Player *p, float now) {
     return (LcInput){.pressed = now >= p->think ? ACTION : 0};
 }
-static void initialize(void *data, LcRound *r, const LcSettings *settings) {
+static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     (void)settings;
     Counter *c = data;
     c->target = 5 * r->count + lc_rand(r, 10 * r->count + 1);

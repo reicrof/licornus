@@ -146,7 +146,8 @@ static void initialize(Race *c, LcRound *r) {
         c->runner[0].held = SHELL;
     }
 }
-static void initialize_round(void *data, LcRound *r, const LcSettings *settings) {
+static void initialize_round(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     (void)settings;
     initialize(data, r);
 }

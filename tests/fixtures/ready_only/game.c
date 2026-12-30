@@ -18,7 +18,8 @@ static LcConfigureResult configure(const LcPregameContext *c, const LcTutorialAc
     draft->round.value[0] = 1;
     return LC_APPLY_CHANGE;
 }
-static void initialize(void *state, LcRound *r, const LcSettings *settings) {
+static void initialize(void *state, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     assert(!r->practice && settings->round.value[0] == 1);
     *(float *)state = settings->round.value[0];
 }

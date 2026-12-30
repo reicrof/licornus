@@ -25,7 +25,8 @@ static LcConfigureResult configure(const LcPregameContext *c, const LcTutorialAc
     out->round.value[0] = action->value;
     return LC_APPLY_CHANGE;
 }
-static void initialize(void *data, LcRound *r, const LcSettings *settings) {
+static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     (void)r;
     (void)settings;
     *(unsigned char *)data = 1;

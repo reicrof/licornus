@@ -37,7 +37,8 @@ static LcIntent bot(const Tag *g, unsigned i, unsigned count) {
     return in;
 }
 
-static void initialize(void *data, LcRound *r, const LcSettings *settings) {
+static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     (void)settings;
     Tag *g = data;
     for (unsigned i = 0; i < r->count; ++i) {

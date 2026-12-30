@@ -4,7 +4,7 @@
 int main(void) {
     Counter counter = {0};
     LcRound r = {.count = 2, .seed = 103, .winner = -1, .dt = 1.f / 60};
-    initialize(&counter, &r, &(LcSettings){0});
+    initialize(&counter, &r, &(LcPregameContext){0});
     step(&counter, &r);
     assert(counter.target >= 10 && counter.target <= 30);
     Player *p = counter.player;

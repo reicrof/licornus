@@ -2,7 +2,8 @@
 typedef struct {
     unsigned initialized;
 } Game;
-static void initialize(void *data, LcRound *r, const LcSettings *settings) {
+static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     (void)settings;
     ((Game *)data)->initialized = lc_rand(r, 1000) + 1;
 }

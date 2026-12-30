@@ -5,7 +5,7 @@ int main(void) {
         Tag g = {0};
         LcRound r = {
             .winner = -1, .count = n, .dt = 1.f / 60, .capabilities = LC_MOVE | LC_TACKLE | LC_SHOVE};
-        initialize(&g, &r, &(LcSettings){0});
+        initialize(&g, &r, &(LcPregameContext){0});
         step(&g, &r);
         g.body[1].x = 0;
         g.body[1].distance = g.body[0].distance + 1;

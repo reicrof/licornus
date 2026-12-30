@@ -7,8 +7,9 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
-#define LC_API 5
+#define LC_API 6
 #include "input.h"
+#include "audio.h"
 #define LC_PLAYERS 12
 #define LC_PI 3.14159265f
 #define LC_BOXES 768
@@ -132,6 +133,7 @@ typedef struct {
     LcVec fallVelocity[LC_PLAYERS];
     unsigned falling;
     LcCues audio;
+    LcAudioCommand tracks[LC_AUDIO_TRACKS];
     float propRotation[128][4]; // XYZW. Zero leaves the existing yaw/tilt unchanged.
     bool minimalHud;            // Let the player reveal the status panel on demand.
     char itemLabel[32];
@@ -177,6 +179,7 @@ typedef struct {
     unsigned capabilities;
     bool firstPerson;
     bool fallRequested;
+    LcAudioFrame audio; /* host snapshot; read only */
 } LcRound;
 static inline LcInput lc_input(const LcRound *r) {
     return (LcInput){.held = r->held,
@@ -200,7 +203,7 @@ typedef struct {
     LcPractice practice;
     LcCinematic cinematic;
     // Extend the manifest tutorial with context-dependent content. Called on
-    // entry and after accepted configuration actions, never during discovery.
+    // entry, accepted configuration and preparation refresh, never discovery.
     void (*tutorial)(const LcPregameContext *, LcTutorial *);
     // Reconcile defaults and roster-dependent choices on tutorial entry/roster edits.
     // A value set with revision zero has not yet been initialized.
@@ -210,15 +213,17 @@ typedef struct {
     // Empty maps use the host's shared character/action bindings.
     void (*bindings)(const LcPregameContext *, LcBindings *);
     // Called once after zeroing each practice/live state, before its first draw.
+    // Copy frozen settings/prepared results into plain live state; never retain pointers.
     // Initialize rules without advancing time, scoring or emitting effects.
-    void (*initialize)(void *, LcRound *, const LcSettings *);
-    // Optional preparation preflight, independent of practice mode. The state
+    void (*initialize)(void *, LcRound *, const LcPregameContext *);
+    // Optional final Start gate, after preparation/resources are ready. The state
     // argument is custom practice state only, or NULL for ordinary/no practice.
     // Return false and a reason to keep the tutorial open without discarding it.
     bool (*ready)(const LcPregameContext *, const void *custom_practice, char *reason, size_t capacity);
     // Reserve at least this many scene actor slots, independent of participants.
     // Zero uses the roster size. Slots use the shared wardrobe; maximum LC_PLAYERS.
     unsigned actor_capacity;
+    LcPreflight preparation;
 } LcGame;
 typedef struct LcRuntime LcRuntime;
 typedef struct {

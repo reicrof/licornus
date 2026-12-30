@@ -65,7 +65,37 @@ typedef struct {
     LcSettings settings;
     LcSurface surface;
     bool authority, reduced_motion;
+    const void *prepared; /* borrowed until preparation.end; never store in live state */
+    const LcAudioAsset *audio_assets;
+    unsigned audio_asset_count;
+    LcLoadState resources; /* required host audio resources */
 } LcPregameContext;
+typedef struct {
+    LcLoadState state;
+    char reason[160];
+    bool refresh; /* rebuild guide and bindings even when settings did not change */
+} LcLoading;
+typedef struct {
+    unsigned state_size;
+    void (*begin)(void *, const LcPregameContext *);
+    // Polled on entry, tutorial ticks, accepted changes and Start, including
+    // while unfocused and after READY. The clock need not advance between polls.
+    // Do bounded work or poll a task; publish results only here on the host thread.
+    // Draft settings pass normal host validation.
+    // FAILED suspends polling; Start retries with a fresh instance.
+    LcLoading (*poll)(void *, const LcPregameContext *, LcSettings *draft);
+    // Exactly once after begin/creation, including cancellation. Cancel/join any
+    // owned work here; never leave callbacks or borrowed pointers after return.
+    void (*end)(void *, const LcPregameContext *);
+} LcPreflight;
+static inline const LcAudioAsset *lc_audio_asset(const LcPregameContext *c, const char *id) {
+    for (unsigned i = 0; c && id && i < c->audio_asset_count; ++i) {
+        if (!strcmp(c->audio_assets[i].id, id)) {
+            return &c->audio_assets[i];
+        }
+    }
+    return NULL;
+}
 typedef struct {
     LcGuideKind kind;
     unsigned id;

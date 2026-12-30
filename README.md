@@ -140,9 +140,9 @@ Studio reads `assets/characters/*.glb`, `assets/animations/*.clip` and rigid par
 
 ## Build from source
 
-Games can choose [character abilities, movement and view](docs/authoring.md#shared-character-controller) independently. [Runtime 1](docs/authoring.md#native-runtime-compatibility) supplies shared behavior to installed games. A compatible host update reaches those games without recompiling their packages. The pregame API introduces ABI 5: rebuild all earlier SDK packages against this release. Older binaries are rejected.
+Games can choose [character abilities, movement and view](docs/authoring.md#shared-character-controller) independently. [Runtime 1](docs/authoring.md#native-runtime-compatibility) supplies shared behavior to installed games. A compatible host update reaches those games without recompiling their packages. The independent preparation and audio API introduces ABI 6: rebuild all earlier SDK packages against this release. Older binaries are rejected.
 
-Use Python 3.10+, Zig 0.16 and the integrated Fieldwork SDK (engine plugin ABI 85, Licornus SDK 5). The host requires keyboard list navigation, skinned overlays, Unicode names, dynamic UI artwork, independent rotation tracks, pose transitions and evaluated-pose matching (`fieldwork/recovery.h`, `fw_recovery_align`), picking on decoded models and round-scoped rewind through `fw_game_set_rewind_enabled`. Both libraries and shaders must come from the same SDK. Use `--sdk` or `FIELDWORK_SDK` for native builds. Cross-builds use `--sdk` or `FIELDWORK_WINDOWS_SDK` for the target and `--host-sdk` for validation. By default the builder uses `build/fw-integrated-linux/engine` and `build/fw-integrated-windows/engine`. Source discovery still uses `games/*/game.json`.
+Use Python 3.10+, Zig 0.16 and the integrated Fieldwork SDK (engine plugin ABI 85, Licornus SDK 6). The host requires keyboard list navigation, skinned overlays, Unicode names, dynamic UI artwork, independent rotation tracks, pose transitions and evaluated-pose matching (`fieldwork/recovery.h`, `fw_recovery_align`), picking on decoded models and round-scoped rewind through `fw_game_set_rewind_enabled`. The SDK also needs scheduled audio/playhead/seek and asynchronous decode (`fw_audio_play_scheduled`, `fw_audio_load_async`). Both libraries and shaders must come from the same SDK. Use `--sdk` or `FIELDWORK_SDK` for native builds. Cross-builds use `--sdk` or `FIELDWORK_WINDOWS_SDK` for the target and `--host-sdk` for validation. By default the builder uses `build/fw-integrated-linux/engine` and `build/fw-integrated-windows/engine`. Source discovery still uses `games/*/game.json`.
 
 ```sh
 python3 build.py
@@ -150,7 +150,7 @@ python3 build.py --release
 python3 tools/archives.py build/linux-x64-release
 ```
 
-For fresh offline SDKs, set `FIELDWORK_TREE` to the absolute path of the separate `feature/licornus-integration` Fieldwork worktree (`../Fieldwork-licornus` locally). Run from the Licornus checkout.
+For fresh offline SDKs, set `FIELDWORK_TREE` to the absolute path of the separate Fieldwork worktree containing the integration and audio changes (`../Fieldwork-synchronized-audio` locally). Run from the Licornus checkout.
 
 ```sh
 export FW_OUTPUT="$PWD/build"

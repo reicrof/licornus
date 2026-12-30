@@ -81,7 +81,8 @@ static bool ready(const LcPregameContext *c, const void *data, char *reason, siz
     assert(data && ((const Exercise *)data)->magic == 0x1234);
     return true;
 }
-static void initialize(void *data, LcRound *r, const LcSettings *s) {
+static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *s = &context->settings;
     (void)s;
     assert(r->count == 2);
     *(unsigned *)data = 0x5678;

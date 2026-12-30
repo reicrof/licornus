@@ -1,4 +1,4 @@
-"""Validate SDK 5 tutorial metadata using the exported checker."""
+"""Validate SDK 6 tutorial metadata using the exported checker."""
 import copy
 import json
 from pathlib import Path
@@ -12,7 +12,7 @@ base={"manifestVersion":1,"id":"guide","title":"Guide","version":"1","instructio
       "cinematic":{"policy":"first_per_session"},
       "tutorial":{"objective":"Learn","blocks":[{"type":"control","binding":"{action}","gesture":"hold"},
                   {"type":"image","image":"diagram","text":"An accessible caption"}]},
-      "requires":{"licornusApi":5,"features":[],"assets":["images.diagram"]}}
+      "requires":{"licornusApi":6,"features":[],"assets":["images.diagram"]}}
 with tempfile.TemporaryDirectory() as tmp:
     path=Path(tmp)/'guide/game.json';path.parent.mkdir()
     def validate(doc, expected=True):

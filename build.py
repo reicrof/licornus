@@ -155,6 +155,8 @@ def main():
     cross = windows and not NATIVE_WINDOWS
     if 'fw_ragdoll_pose_shapes' not in (args.sdk/'include/fieldwork/ragdoll.h').read_text():
         sys.exit('Rebuild the integrated Fieldwork SDK: missing posed collider queries')
+    if 'void fw_audio_pause(' not in (args.sdk/'include/fieldwork/audio.h').read_text():
+        sys.exit('Rebuild the integrated Fieldwork SDK: missing synchronized audio transport and asynchronous decode')
     host = args.host_sdk or (DEFAULT_SDK if cross else args.sdk)
     platform = 'windows-x64' if windows else 'linux-x64'
     exe = 'licornus.exe' if windows else 'licornus'

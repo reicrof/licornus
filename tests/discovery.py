@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory() as d:
     shutil.copy2(root/'tests/walker.c',walker/'game.c')
     info=dict(id='walker',title='Walker',instructions='Walk',controls='{primary} pick',version='1',
               manifestVersion=1,min=2,max=2,distribution='bundled',input=dict(primary='none'),
-              requires=dict(licornusApi=5,features=['character.controller','skin.hits'],assets=[]))
+              requires=dict(licornusApi=6,features=['character.controller','skin.hits'],assets=[]))
     (walker/'game.json').write_text(json.dumps(info))
     run(*make,'--release')
     assert 'Practice skin hit passed' in run(exe,'--smoke',LC_SKIN_TEST='walker')

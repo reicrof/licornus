@@ -29,7 +29,8 @@ static void begin_phase(App *a) {
     }
 }
 void preparation_focus(App *a, bool focus) {
-    focus = focus && a->prep.configured &&
+    focus = focus && a->prep.configured && a->prep.practiceStarted &&
+            a->prep.loading.state == LC_LOAD_READY && a->prep.context.resources == LC_LOAD_READY &&
             (current(a)->game->practice.mode != LC_CUSTOM_PRACTICE || a->prep.customPracticeActive);
     if (a->prep.focused == focus) {
         return;
@@ -48,16 +49,46 @@ static void end_practice(App *a) {
         }
         a->prep.customPracticeActive = false;
     }
+    a->prep.practiceStarted = false;
     free(a->prep.practiceState);
     a->prep.practiceState = NULL;
     preparation_focus(a, false);
+}
+static void end_preflight(App *a) {
+    if (a->prep.preflightActive && current(a)->game->preparation.end) {
+        current(a)->game->preparation.end(a->prep.preflight, &a->prep.context);
+    }
+    a->prep.preflightActive = false;
+    free(a->prep.preflight);
+    a->prep.preflight = NULL;
+    a->prep.context.prepared = NULL;
+}
+static void begin_preflight(App *a) {
+    const LcPreflight *p = &current(a)->game->preparation;
+    a->prep.loading = (LcLoading){.state = p->poll ? LC_LOAD_PENDING : LC_LOAD_READY};
+    if (!p->poll) {
+        return;
+    }
+    a->prep.preflight = calloc(1, p->state_size ? p->state_size : 1);
+    if (!a->prep.preflight) {
+        a->prep.loading.state = LC_LOAD_FAILED;
+        SET(a->prep.loading.reason, "Cannot allocate preparation. Start to retry.");
+        return;
+    }
+    a->prep.preflightActive = true;
+    a->prep.context.prepared = a->prep.preflight;
+    if (p->begin) {
+        p->begin(a->prep.preflight, &a->prep.context);
+    }
 }
 void preparation_close(fw_game_t *g) {
     App *a = g->state;
     if (current(a) && current(a)->game) {
         end_phase(a, a->prep.flow.phase, LC_ABORTED);
         end_practice(a);
+        end_preflight(a);
     }
+    audio_stop_tracks(a);
     free(a->prep.presentation);
     a->prep.presentation = NULL;
     a->prep.flow.phase = LC_PREP_CLOSED;
@@ -71,6 +102,9 @@ void preparation_context(App *a) {
     c->count = (a->current == STUDIO_SLOT ? a->lab.bots : a->bots) + 1;
     c->local = 0;
     c->authority = true;
+    c->prepared = a->prep.preflight;
+    c->audio_assets = a->audioAssets;
+    c->audio_asset_count = current(a)->effectCount;
     c->reduced_motion = a->profile.reducedMotion;
     c->round_info = (LcRound){.count = c->count,
                               .seed = c->seed,
@@ -78,6 +112,7 @@ void preparation_context(App *a) {
                               .winner = -1,
                               .capabilities = current(a)->capabilities,
                               .logo = a->profile.value[LOGO]};
+    c->round_info.audio = a->audioFrame;
     memcpy(c->round_info.color, a->colors, sizeof c->round_info.color);
     for (unsigned k = 0; k < 2; ++k) {
         c->round_info.metal[k] = palette[a->profile.value[METAL1 + k]];
@@ -110,6 +145,7 @@ static void begin_practice(fw_game_t *g) {
     const LcGame *game = current(a)->game;
     const LcPractice *p = &game->practice;
     a->prep.practiceTick = 0;
+    a->prep.practiceStarted = true;
     if (p->mode == LC_CUSTOM_PRACTICE) {
         a->prep.practiceState = calloc(1, p->state_size ? p->state_size : 1);
         if (!a->prep.practiceState) {
@@ -121,6 +157,7 @@ static void begin_practice(fw_game_t *g) {
             p->begin(a->prep.practiceState, &a->prep.context);
         }
     }
+    controls_refresh(a);
     preparation_draw(a);
 }
 static bool commit_settings(App *a, LcSettings draft) {
@@ -153,9 +190,53 @@ static bool commit_settings(App *a, LcSettings draft) {
 static void reset_practice(fw_game_t *g) {
     App *a = g->state;
     end_practice(a);
+    audio_stop_tracks(a);
+    if (a->prep.loading.state != LC_LOAD_READY || a->prep.context.resources != LC_LOAD_READY) {
+        return;
+    }
     a->timer = 0;
     reset_round(g, true, lc_draw(&a->prep.practiceSeed, 0x7fffffff));
     begin_practice(g);
+}
+/* Preparation exists independently of any exercise, and stays alive through
+ * live initialization/presentation. No asynchronous pointer enters a checkpoint. */
+static void poll_preflight(fw_game_t *g, bool restart) {
+    App *a = g->state;
+    if (!a->prep.configured) {
+        return;
+    }
+    bool refresh = audio_prepare(a);
+    const LcPreflight *p = &current(a)->game->preparation;
+
+    if (p->poll && a->prep.preflightActive && a->prep.loading.state != LC_LOAD_FAILED) {
+        LcSettings draft = a->prep.context.settings;
+        LcLoading next = p->poll(a->prep.preflight, &a->prep.context, &draft);
+        next.reason[sizeof next.reason - 1] = 0;
+        bool changed =
+            memcmp(draft.round.value, a->prep.context.settings.round.value, sizeof draft.round.value) ||
+            memcmp(draft.local.value, a->prep.context.settings.local.value, sizeof draft.local.value);
+        refresh |= next.refresh || next.state != a->prep.loading.state || changed;
+        if ((unsigned)next.state > LC_LOAD_FAILED || ((changed || refresh) && !commit_settings(a, draft))) {
+            next = (LcLoading){.state = LC_LOAD_FAILED};
+            SET(next.reason, "Preparation supplied invalid status, settings or bindings");
+        }
+        a->prep.loading = next;
+    }
+    bool ready = a->prep.loading.state == LC_LOAD_READY && a->prep.context.resources == LC_LOAD_READY;
+    if (!ready && a->prep.practiceStarted) {
+        end_practice(a);
+        audio_stop_tracks(a);
+        clear_cues(a);
+        falls_clear(a);
+        a->scene = (LcScene){0};
+    }
+    // Loading completion and an explicit restart share one creation attempt.
+    if (ready && (restart || !a->prep.practiceStarted)) {
+        reset_practice(g);
+    }
+    if (refresh) {
+        preparation_guide(a);
+    }
 }
 void preparation_open(fw_game_t *g) {
     App *a = g->state;
@@ -188,8 +269,9 @@ void preparation_open(fw_game_t *g) {
         return;
     }
     a->prep.configured = true;
+    begin_preflight(a);
+    poll_preflight(g, false);
     preparation_guide(a);
-    reset_practice(g);
 }
 void preparation_roster(fw_game_t *g, int bots) {
     App *a = g->state;
@@ -221,16 +303,19 @@ void preparation_action(fw_game_t *g, unsigned id, float value) {
     if (!commit_settings(a, draft)) {
         return;
     }
-    preparation_guide(a);
-    if (result == LC_RESTART_PRACTICE) {
-        reset_practice(g);
+    if (a->prep.loading.state == LC_LOAD_FAILED) {
+        end_preflight(a);
+        begin_preflight(a);
     }
+    poll_preflight(g, result == LC_RESTART_PRACTICE);
+    preparation_guide(a);
 }
 void preparation_practice(fw_game_t *g) {
     App *a = g->state;
     const LcPractice *p = &current(a)->game->practice;
     a->prep.overlay.count = 0;
-    if (!a->prep.configured) {
+    poll_preflight(g, false);
+    if (!a->prep.configured || !a->prep.practiceStarted) {
         a->scene = (LcScene){0};
         controls_consume(a);
         return;
@@ -292,6 +377,26 @@ void preparation_start(fw_game_t *g) {
     const LcGame *game = current(a)->game;
     LcPregameTiming timing = lc_pregame_timing(0, 0);
     preparation_context(a);
+    if (a->prep.loading.state == LC_LOAD_FAILED) {
+        end_preflight(a);
+        begin_preflight(a);
+    }
+    if (a->prep.context.resources == LC_LOAD_FAILED) {
+        // Retrying a device/resource is still the same pending round. Keep the
+        // clock observed by preparation tasks; only the mixer gets recreated.
+        double clock = a->audioFrame.clock;
+        start_audio(a, current(a));
+        a->audioFrame.clock = clock;
+        audio_reconcile(a, 0);
+    }
+    poll_preflight(g, false);
+    if (a->prep.loading.state != LC_LOAD_READY || a->prep.context.resources != LC_LOAD_READY) {
+        report(a, NULL, "%s",
+               a->prep.context.resources == LC_LOAD_FAILED ? "Audio loading failed. Start to retry."
+               : *a->prep.loading.reason                   ? a->prep.loading.reason
+                                                           : "Loading preparation resources");
+        return;
+    }
     if (game->practice.mode == LC_CUSTOM_PRACTICE && !a->prep.customPracticeActive) {
         begin_practice(g);
         if (!a->prep.customPracticeActive) {
@@ -326,6 +431,7 @@ void preparation_start(fw_game_t *g) {
         }
     }
     end_practice(a);
+    audio_stop_tracks(a);
     reset_round(g, false, a->prep.context.seed);
     a->prep.flow = flow;
     prep_roster(&a->prep.flow, a->prep.context.players, a->prep.context.count);
@@ -343,6 +449,9 @@ static void transition(App *a, LcPrepPhase old) {
     }
     if (old == LC_PREP_CINEMATIC) {
         prep_consume(&a->prep.session, current(a)->id);
+    }
+    if (a->prep.flow.skipped && old == LC_PREP_CINEMATIC) {
+        audio_stop_tracks(a);
     }
     end_phase(a, old, a->prep.flow.skipped && old == LC_PREP_CINEMATIC ? LC_SKIPPED : LC_COMPLETED);
     begin_phase(a);
@@ -376,8 +485,9 @@ void preparation_tick(fw_game_t *g) {
     double remaining = FW_TICK_DT;
     while (remaining > 0 && f->phase != LC_PREP_PLAYING) {
         old = f->phase;
-        double boundary = old == LC_PREP_CINEMATIC ? f->cinematic_end
-                          : old == LC_PREP_BRIEFING ? f->briefing_end : f->go_at;
+        double boundary = old == LC_PREP_CINEMATIC  ? f->cinematic_end
+                          : old == LC_PREP_BRIEFING ? f->briefing_end
+                                                    : f->go_at;
         double dt = fmin(remaining, fmax(0, boundary - f->age));
         prep_advance(f, dt);
         if (old != f->phase && a->prep.presentationActive) {
@@ -433,7 +543,7 @@ void preparation_draw(App *a) {
     }
     if (a->screen == HOW) {
         a->prep.overlay.count = 0;
-        if (!a->prep.configured) {
+        if (!a->prep.configured || !a->prep.practiceStarted) {
             a->scene = (LcScene){0};
             return;
         }

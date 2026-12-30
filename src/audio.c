@@ -1,11 +1,16 @@
 #include "host.h"
-enum { SFX_BUS, MUSIC_BUS, VOICE_BUS, LOCAL_BUSES };
+enum { SFX_BUS, MUSIC_BUS, VOICE_BUS, TRACK_BUS, LOCAL_BUSES = TRACK_BUS + LC_AUDIO_TRACKS };
 void audio_change(App *a) {
     if (a->localAudio) {
         float gain = a->profile.effects * .1f;
         fw_audio_bus_gain(a->localAudio, SFX_BUS, gain * (a->speech ? .58f : 1));
         fw_audio_bus_gain(a->localAudio, VOICE_BUS, gain);
         fw_audio_bus_gain(a->localAudio, MUSIC_BUS, a->profile.music * .1f);
+        for (unsigned k = 0; k < LC_AUDIO_TRACKS; ++k) {
+            fw_audio_bus_gain(
+                a->localAudio, TRACK_BUS + k,
+                (a->trackPlan[k].kind == LC_AUDIO_MUSIC ? a->profile.music : a->profile.effects) * .1f);
+        }
     }
     if (a->audio) {
         fw_audio_bus_gain(a->audio, 0, a->profile.music * .1f);
@@ -26,7 +31,13 @@ static int effect_slot(App *a, const char *id) {
     }
     return -1;
 }
+static const fw_audio_clip_t *ready_effect(App *a, int slot) {
+    return slot >= 0 && a->audioAssets[slot].state == LC_LOAD_READY ? a->effects[slot] : NULL;
+}
 static void play_cue(App *a, const fw_audio_clip_t *clip, unsigned kind) {
+    if (!clip) {
+        return;
+    }
     if (kind == LC_EFFECT) {
         fw_audio_play(a->localAudio, SFX_BUS, clip, .86f, false);
         return;
@@ -40,20 +51,34 @@ static void play_cue(App *a, const fw_audio_clip_t *clip, unsigned kind) {
     a->speech = fw_audio_play(a->localAudio, VOICE_BUS, clip, 1, false);
     audio_change(a);
 }
+// Failed assets cannot recover until a resource retry, which clears this queue.
+// Reclaim their slots before admission as well as ticking: loading can publish a
+// failure after tick_cues and before a scene submits its next batch.
+static void prune_failed_cues(App *a) {
+    unsigned left = 0;
+    for (unsigned k = 0; k < a->pendingCount; ++k) {
+        if (a->audioAssets[a->pending[k].slot].state != LC_LOAD_FAILED) {
+            a->pending[left++] = a->pending[k];
+        }
+    }
+    a->pendingCount = left;
+}
 // Resolve names while the emitting package is current. Never resubmit a replay frame.
 void submit_cues(App *a) {
+    audio_submit(a);
+    prune_failed_cues(a);
     LcCues *out = &a->scene.audio;
     for (unsigned k = 0; k < out->count && k < LC_CUES; k++) {
         LcCue *cue = &out->cues[k];
         cue->id[sizeof cue->id - 1] = 0;
         int slot = effect_slot(a, cue->id);
-        const fw_audio_clip_t *clip = slot < 0 ? NULL : a->effects[slot];
-        if (!clip || cue->kind > LC_ANNOUNCEMENT || !(cue->delay >= 0 && cue->delay <= 10)) {
+        if (slot < 0 || a->audioAssets[slot].state == LC_LOAD_FAILED || cue->kind > LC_ANNOUNCEMENT ||
+            !(cue->delay >= 0 && cue->delay <= 10)) {
             continue;
         }
         unsigned ticks = (unsigned)lroundf(cue->delay * RATE);
         if (!ticks) {
-            play_cue(a, clip, cue->kind);
+            play_cue(a, ready_effect(a, slot), cue->kind);
         } else if (a->pendingCount < sizeof a->pending / sizeof *a->pending) {
             unsigned j = a->pendingCount++;
             a->pending[j].slot = slot;
@@ -64,6 +89,7 @@ void submit_cues(App *a) {
     out->count = 0;
 }
 void tick_cues(App *a) {
+    prune_failed_cues(a);
     if (a->speech && !fw_audio_playing(a->localAudio, a->speech)) {
         a->speech = 0;
         audio_change(a);
@@ -71,7 +97,7 @@ void tick_cues(App *a) {
     unsigned left = 0;
     for (unsigned k = 0; k < a->pendingCount; k++) {
         if (--a->pending[k].ticks == 0) {
-            play_cue(a, a->effects[a->pending[k].slot], a->pending[k].kind);
+            play_cue(a, ready_effect(a, a->pending[k].slot), a->pending[k].kind);
         } else {
             a->pending[left++] = a->pending[k];
         }
@@ -89,58 +115,132 @@ void clear_cues(App *a) {
 }
 void stop_local(App *a) {
     clear_cues(a);
+    audio_stop_tracks(a);
     if (a->localAudio) {
         fw_audio_close(a->localAudio);
     }
     memset(a->effects, 0, sizeof a->effects);
+    memset(a->audioAssets, 0, sizeof a->audioAssets);
+    a->audioLoadIndex = 0;
+    a->audioLoadFailed = false;
     a->localAudio = NULL;
     a->localSound = a->localMusic = NULL;
     if (a->audio && a->song) {
         fw_audio_voice_gain(a->audio, a->song, .24f, 300);
     }
 }
-void pause_audio(App *a, bool pause) {
-    if (a->localAudio) {
-        fw_audio_pause_bus(a->localAudio, SFX_BUS, pause);
-        fw_audio_pause_bus(a->localAudio, VOICE_BUS, pause);
+void pause_audio(App *a, bool pause) { fw_audio_pause(a->localAudio, pause); }
+static LcLoadState resource_state(App *a) {
+    if (a->audioLoadFailed) {
+        return LC_LOAD_FAILED;
     }
-}
-bool start_audio(App *a, Item *i) {
-    stop_local(a);
-    char file[620];
-    SET(file, "%s/assets/audio/action.wav", i->dir);
-    SDL_PathInfo stat;
-    char music[620];
-    SET(music, "%s/assets/audio/music.ogg", i->dir);
-    if (a->audio && (i->effectCount || SDL_GetPathInfo(file, &stat) || SDL_GetPathInfo(music, &stat))) {
-        unsigned budget[LOCAL_BUSES] = {16, 1, 1};
-        a->localAudio = fw_audio_open(budget, LOCAL_BUSES);
-        if (a->localAudio) {
-            for (int k = 0; k < i->effectCount; k++) {
-                char path[650];
-                asset_path(path, sizeof path, &i->effects[k], i->dir);
-                a->effects[k] = fw_audio_load(a->localAudio, path);
-                if (!a->effects[k] && i->effects[k].required) {
-                    report(a, i, "Cannot load sound %.130s", path);
-                    stop_local(a);
-                    return false;
-                }
-            }
-            if (SDL_GetPathInfo(file, &stat)) {
-                a->localSound = fw_audio_load(a->localAudio, file);
-            }
-            if (SDL_GetPathInfo(music, &stat)) {
-                a->localMusic = fw_audio_load(a->localAudio, music);
-            }
-            if (a->localMusic) {
-                fw_audio_voice_gain(a->audio, a->song, 0, 300);
-                fw_audio_play(a->localAudio, MUSIC_BUS, a->localMusic, .27f, true);
-            }
-            audio_change(a);
+    Item *i = current(a);
+    for (int k = 0; k < i->effectCount; ++k) {
+        if (i->effects[k].required && a->audioAssets[k].state != LC_LOAD_READY) {
+            return a->audioAssets[k].state;
         }
     }
-    return true;
+    return LC_LOAD_READY;
 }
+void start_audio(App *a, Item *i) {
+    stop_local(a);
+    a->audioFrame = (LcAudioFrame){0};
+    for (int k = 0; k < i->effectCount; ++k) {
+        SET(a->audioAssets[k].id, "%s", i->effects[k].name);
+        a->audioAssets[k].state = LC_LOAD_PENDING;
+    }
+    if (a->audio) {
+        unsigned budget[LOCAL_BUSES] = {16, 1, 1};
+        for (unsigned k = TRACK_BUS; k < LOCAL_BUSES; ++k) {
+            budget[k] = 1;
+        }
+        a->localAudio = fw_audio_open(budget, LOCAL_BUSES);
+        if (!a->localAudio) {
+            a->audioLoadFailed = true;
+            report(a, NULL, "Cannot open game audio: %.140s", fw_audio_error());
+        }
+    } else {
+        // Rendererless/headless sessions have a deterministic virtual transport.
+        for (int k = 0; k < i->effectCount; ++k) {
+            a->audioAssets[k].state = LC_LOAD_READY;
+        }
+        a->audioLoadIndex = i->effectCount + 2;
+    }
+    a->prep.context.resources = resource_state(a);
+    audio_change(a); // Apply user volumes before any asynchronously loaded sound can play.
+}
+/* One worker-owned decode at a time; never decode a required clip in a UI tick.
+ * Optional legacy music/action are prepared through the same queue. */
+static bool load_audio(App *a) {
+    Item *i = current(a);
+    if (a->audioLoadFailed || a->audioLoadIndex >= i->effectCount + 2) {
+        return false;
+    }
+    bool changed = false;
+    while (a->audioLoadIndex < i->effectCount + 2) {
+        int k = a->audioLoadIndex;
+        const fw_audio_clip_t **clip = k < i->effectCount    ? &a->effects[k]
+                                       : k == i->effectCount ? &a->localSound
+                                                             : &a->localMusic;
+        if (!*clip) {
+            char path[768];
+            if (k < i->effectCount) {
+                asset_path(path, sizeof path, &i->effects[k], i->dir);
+            } else {
+                SET(path, "%s/assets/audio/%s", i->dir, k == i->effectCount ? "action.wav" : "music.ogg");
+            }
+            SDL_PathInfo info;
+            if (k >= i->effectCount && !SDL_GetPathInfo(path, &info)) {
+                ++a->audioLoadIndex;
+                changed = true;
+                continue;
+            }
+            *clip = fw_audio_load_async(a->localAudio, path);
+            if (*clip) {
+                return changed;
+            }
+        }
+        fw_audio_load_state_t state = fw_audio_clip_status(*clip);
+        if (state == FW_AUDIO_LOADING) {
+            return changed;
+        }
+        if (k < i->effectCount) {
+            a->audioAssets[k].state = state == FW_AUDIO_READY ? LC_LOAD_READY : LC_LOAD_FAILED;
+            a->audioAssets[k].duration = fw_audio_clip_duration(*clip);
+        }
+        if (state == FW_AUDIO_FAILED) {
+            *clip = NULL;
+            if (k < i->effectCount && i->effects[k].required) {
+                a->audioLoadFailed = true;
+                report(a, NULL, "Cannot load sound %.48s. Start to retry.", i->effects[k].name);
+                return true;
+            }
+        } else if (k == i->effectCount + 1) {
+            bool managed = false;
+            for (unsigned n = 0; n < LC_AUDIO_TRACKS; ++n) {
+                managed |=
+                    a->trackPlan[n].action == LC_AUDIO_PLAY && a->trackPlan[n].kind == LC_AUDIO_MUSIC;
+            }
+            if (!managed) {
+                if (a->audio && a->song) {
+                    fw_audio_voice_gain(a->audio, a->song, 0, 300);
+                }
+                fw_audio_play(a->localAudio, MUSIC_BUS, a->localMusic, .27f, true);
+            }
+        }
+        ++a->audioLoadIndex;
+        changed = true;
+    }
+    return changed;
+}
+
+bool audio_prepare(App *a) {
+    LcLoadState previous = a->prep.context.resources;
+    bool changed = load_audio(a);
+    a->prep.context.resources = resource_state(a);
+    return changed || previous != a->prep.context.resources;
+}
+
 void round_sounds(App *a) {
     LcRound *r = &a->round;
     r->sound[sizeof r->sound - 1] = 0;
@@ -150,12 +250,173 @@ void round_sounds(App *a) {
             *next++ = 0;
         }
         int slot = effect_slot(a, id);
-        const fw_audio_clip_t *effect = slot < 0 ? NULL : a->effects[slot];
+        const fw_audio_clip_t *effect = ready_effect(a, slot);
         if (effect || a->localSound) {
             play_cue(a, effect ? effect : a->localSound, LC_EFFECT);
         } else if (!strcmp(id, "tap")) {
             play_feedback(a, a->tap);
         }
         id = next;
+    }
+}
+
+void audio_stop_tracks(App *a) {
+    for (unsigned k = 0; k < LC_AUDIO_TRACKS; ++k) {
+        fw_audio_stop(a->localAudio, a->trackVoice[k]);
+        a->trackVoice[k] = 0;
+        a->trackPlan[k] = (LcAudioCommand){0};
+        a->trackFinished[k] = false;
+        a->audioFrame.tracks[k] = (LcAudioPlayhead){0};
+    }
+    a->round.audio = a->audioFrame;
+    a->prep.context.round_info.audio = a->audioFrame;
+}
+static bool valid_track(const LcAudioCommand *c) {
+    return c->action == LC_AUDIO_PLAY && (unsigned)c->kind <= LC_AUDIO_EFFECT && c->id[0] &&
+           memchr(c->id, 0, sizeof c->id) && isfinite(c->start) && c->start >= 0 && c->start < 1e9 &&
+           isfinite(c->offset) && c->offset >= 0 && c->offset < 1e9 && c->gain >= 0 && c->gain <= 1 &&
+           c->rate >= .25f && c->rate <= 4;
+}
+void audio_reconcile(App *a, unsigned seek_mask) {
+    // These buses share an origin and are always paused/resumed together.
+    // Read once: a callback between slots must not move their common deadline.
+    double mixer_clock = fw_audio_clock(a->localAudio, TRACK_BUS);
+    for (unsigned k = 0; k < LC_AUDIO_TRACKS; ++k) {
+        LcAudioCommand *c = &a->trackPlan[k];
+        LcAudioPlayhead *out = &a->audioFrame.tracks[k];
+        double previous_duration = out->duration;
+        *out = (LcAudioPlayhead){0};
+        if (c->action != LC_AUDIO_PLAY) {
+            continue;
+        }
+        int slot = effect_slot(a, c->id);
+        if (slot < 0) {
+            continue;
+        }
+        const fw_audio_clip_t *clip = ready_effect(a, slot);
+        double delay = fmax(0, c->start - a->audioFrame.clock);
+        fw_audio_playhead_t head;
+        bool active = fw_audio_playhead(a->localAudio, a->trackVoice[k], &head);
+        // A mixer may finish before the next fixed tick. Keep that completion
+        // and its duration even if a development reload has replaced the clip.
+        bool finished = a->trackFinished[k] || (!active && a->trackVoice[k] && !c->loop);
+        if (active && (fabs(head.delay - delay) > .02 ||
+                       ((seek_mask & (1u << k)) && (head.delay > 0 || delay > 0)))) {
+            fw_audio_stop(a->localAudio, a->trackVoice[k]);
+            a->trackVoice[k] = 0;
+            active = false;
+        }
+        double duration = active     ? head.duration
+                          : finished ? previous_duration
+                          : clip     ? fw_audio_clip_duration(clip)
+                                     : a->audioAssets[slot].duration;
+        double target = c->offset + fmax(0, a->audioFrame.clock - c->start) * c->rate;
+        bool ended = finished || (!c->loop && duration > 0 && target >= duration);
+        if (c->loop && duration > 0) {
+            target = fmod(target, duration);
+        }
+        *out = (LcAudioPlayhead){.position = ended ? duration : target,
+                                 .duration = duration,
+                                 .delay = delay,
+                                 .available = clip != NULL,
+                                 .playing = !ended};
+        if (ended) {
+            a->trackFinished[k] = true;
+            fw_audio_stop(a->localAudio, a->trackVoice[k]);
+            a->trackVoice[k] = 0;
+            continue;
+        }
+        if (active) {
+            double error = target - head.position;
+            if (c->loop && duration > 0) {
+                error -= round(error / duration) * duration;
+            }
+            if ((seek_mask & (1u << k)) || fabs(error) > .15) {
+                fw_audio_seek(a->localAudio, a->trackVoice[k], target);
+                fw_audio_voice_pitch(a->localAudio, a->trackVoice[k], c->rate, 0);
+            } else {
+                float correction = delay ? 0 : (float)fmax(-.003, fmin(.003, error * .02));
+                float rate = fmaxf(.25f, fminf(4, c->rate * (1 + correction)));
+                fw_audio_voice_pitch(a->localAudio, a->trackVoice[k], rate, 0);
+            }
+            fw_audio_voice_gain(a->localAudio, a->trackVoice[k], c->gain, 0);
+        } else if (clip) {
+            // Publish offset and rate atomically. Do not seek a new voice back
+            // over the engine's catch-up if the callback has passed the deadline.
+            a->trackVoice[k] = fw_audio_play_scheduled(a->localAudio, TRACK_BUS + k, clip, c->gain, c->rate,
+                                                       c->loop, mixer_clock + delay, target);
+        }
+        if (fw_audio_playhead(a->localAudio, a->trackVoice[k], &head)) {
+            out->position = head.position;
+            out->duration = head.duration;
+            out->delay = head.delay;
+        } else if (clip) {
+            out->playing = false;
+        }
+    }
+    a->round.audio = a->audioFrame;
+    a->prep.context.round_info.audio = a->audioFrame;
+}
+void audio_tick(App *a) {
+    if (a->screen != HOW) {
+        audio_prepare(a); // Optional sounds can finish after Start.
+    }
+    a->audioFrame.clock += FW_TICK_DT;
+    audio_reconcile(a, 0);
+}
+void audio_restore(App *a) {
+    audio_change(a);
+    audio_reconcile(a, (1u << LC_AUDIO_TRACKS) - 1);
+}
+void audio_submit(App *a) {
+    bool changed = false;
+    unsigned seek_mask = 0;
+    for (unsigned k = 0; k < LC_AUDIO_TRACKS; ++k) {
+        LcAudioCommand c = a->scene.tracks[k];
+        a->scene.tracks[k] = (LcAudioCommand){0};
+        if (c.action == LC_AUDIO_KEEP) {
+            continue;
+        }
+        if (c.action == LC_AUDIO_STOP) {
+            fw_audio_stop(a->localAudio, a->trackVoice[k]);
+            a->trackVoice[k] = 0;
+            a->trackPlan[k] = (LcAudioCommand){0};
+            a->trackFinished[k] = false;
+            changed = true;
+        } else {
+            if (!c.rate) {
+                c.rate = 1;
+            }
+            if (!valid_track(&c) || effect_slot(a, c.id) < 0) {
+                continue;
+            }
+            LcAudioCommand *old = &a->trackPlan[k];
+            bool reset = old->action != LC_AUDIO_PLAY || strcmp(old->id, c.id) || old->loop != c.loop ||
+                         old->start != c.start || old->offset != c.offset || old->rate != c.rate;
+            if (!reset && old->kind == c.kind && old->gain == c.gain) {
+                continue;
+            }
+            if (reset) {
+                seek_mask |= 1u << k;
+                a->trackFinished[k] = false;
+            }
+            if (strcmp(old->id, c.id) || old->loop != c.loop ||
+                (reset && !fw_audio_playing(a->localAudio, a->trackVoice[k]))) {
+                fw_audio_stop(a->localAudio, a->trackVoice[k]);
+                a->trackVoice[k] = 0;
+            }
+            *old = c;
+            if (c.kind == LC_AUDIO_MUSIC) {
+                fw_audio_stop_bus(a->localAudio, MUSIC_BUS);
+                if (a->audio && a->song) {
+                    fw_audio_voice_gain(a->audio, a->song, 0, 300);
+                }
+            }
+            changed = true;
+        }
+    }
+    if (changed) {
+        audio_change(a);
+        audio_reconcile(a, seek_mask);
     }
 }

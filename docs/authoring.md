@@ -19,7 +19,7 @@ Create `games/first_press`. The build discovers its manifest automatically. Here
   "distribution": "bundled",
   "cinematic": {"policy": "none"},
   "requires": {
-    "licornusApi": 5,
+    "licornusApi": 6,
     "features": ["humanoid.hands"],
     "assets": ["characters.humanoid", "animations.idle"]
   },
@@ -34,7 +34,8 @@ Save the JSON as `game.json` and the C below as `game.c`.
 
 typedef struct { unsigned deadline; } Race;
 
-static void initialize(void *data, LcRound *r, const LcSettings *settings) {
+static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     (void)settings;
     ((Race *)data)->deadline = 45 + lc_rand(r, 60);
 }
@@ -81,9 +82,9 @@ Only install trusted code. Native libraries share the process and its permission
 ## Contract
 
 * Keep `id` identical to the folder and `LC_GAME.id`. Use a lowercase letter followed by up to 42 lowercase letters, digits or underscores. Keep it stable across releases.
-* `manifestVersion` describes the file schema. `version` identifies the game release. `requires.licornusApi` identifies the exact SDK ABI. Version 5 supports 1–12 players. Use a narrow range if appropriate. The packager writes `platform` and builds `game.so` or `game.dll` with entry point `licornus_game`. The host checks platform, SDK, struct size, ID, state size and callbacks.
+* `manifestVersion` describes the file schema. `version` identifies the game release. `requires.licornusApi` identifies the exact SDK ABI. Version 6 supports 1–12 players. Use a narrow range if appropriate. The packager writes `platform` and builds `game.so` or `game.dll` with entry point `licornus_game`. The host checks platform, SDK, struct size, ID, state size and callbacks.
 * `game.c` is the one translation unit. Put helper code in local headers. Give internal functions static linkage. Include only the SDK and standard headers. Do not add an engine include, copy a rig, load a file, create threads, or reach into another game.
-* The host zeroes state for every ordinary practice and real round and calls `initialize(state, round, settings)` before its first draw. Custom/no-practice games defer gameplay initialization until Start passes readiness. Initialize positions, random choices and rules there without advancing time or emitting effects. The countdown draws this initialized live state with simulation stopped. Use at most 32 MiB of plain state. In `step`, use `tick`, `dt` and `lc_rand`. Slot zero is local. Keep bot decisions separate from the rules consuming them so future network input can follow the same path. Inputs include `held`, `pressed`, `released` and aim according to the manifest input map. The host resets the round after practice. Avoid external side effects.
+* The host zeroes state for every ordinary practice and real round and calls `initialize(state, round, context)` before its first draw. Custom/no-practice games defer gameplay initialization until Start passes readiness. Initialize positions, random choices and rules there without advancing time or emitting effects. The countdown draws this initialized live state with simulation stopped. Use at most 32 MiB of plain state. In `step`, use `tick`, `dt` and `lc_rand`. Slot zero is local. Keep bot decisions separate from the rules consuming them so future network input can follow the same path. Inputs include `held`, `pressed`, `released` and aim according to the manifest input map. The host resets the round after practice. Avoid external side effects.
 * Live rewind works automatically for bundled and installed games. Keep all mutable simulation data in the supplied state block and `LcRound`. Use indices or IDs for references, including references within the block. Its address may change on restore. Globals, heap objects, wall clocks and external random generators cannot rewind with the game. There is no save callback, manifest entry or special rewind input to handle.
 * `draw` receives a fresh scene. It can run without advancing a tick. Leave simulation state alone. Return only values and asset IDs. All handles, clips, mixer voices and frame allocations belong to the host. Recording uses a fixed-size, pointer-free scene. A new persistent field in that scene increases the cost of every replay frame.
 * Set `"preview": true` and supply `.preview` to draw an optional 3D preview. The host provides the saved character and orbit camera. Players cycle previews with **P** in Customize. Read `r->metal`, `r->logo` and `r->color`. Do not change the equipped outfit. The preview disappears with the game.
@@ -129,14 +130,15 @@ Save these two files under `fps_sample` to try walking and jumping in first pers
   "controls": "{boost}{left}{guard}{right} move    {action} jump    Mouse look",
   "min": 1, "max": 1, "distribution": "package",
   "input": {"look": "free"},
-  "requires": {"licornusApi": 5, "features": ["character.move", "character.jump"]}
+  "requires": {"licornusApi": 6, "features": ["character.move", "character.jump"]}
 }
 ```
 
 ```c
 #include <licornus/game.h>
 
-static void initialize(void *state, LcRound *r, const LcSettings *settings) {
+static void initialize(void *state, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     (void)settings;
     LcCharacter *p = state;
     *p = lc_character_spawn((LcVec){0}, r->capabilities);
@@ -196,7 +198,7 @@ Rewind and highlight playback retain the source body snapshots, their collider l
 
 The authored stomach recovery stays low on its hands while the lead foot comes forward; the side recovery keeps its lower hand down until the lead foot lands; the back recovery transfers from both hands into a planted squat. A folded knee supports the low poses in the clips. The trailing foot reaches the final stance before the lead foot moves. These poses and arm relaxation are baked into the animation assets. Runtime recovery uses pose blending and the existing collider-floor clearance correction; it does not apply hand or foot contact IK.
 
-These services retain Runtime 1 and existing value layouts. `LcScene` gains an append-only recovery command, and `lc_character_recover` is appended to the service table. Compatible ABI 5 packages using `lc_character_draw` receive the new recovery when the host updates; packages using the new explicit calls require the updated host and SDK. The pregame API change in this release independently requires ABI 1–4 packages to be rebuilt.
+These character services retain Runtime 1. `LcScene` includes a recovery command, and `lc_character_recover` is appended to the service table. ABI 6 packages using `lc_character_draw` receive the new recovery when the host updates; packages using the new explicit calls require the updated host and SDK. The preparation/audio API in this release requires ABI 1–5 packages to be rebuilt.
 
 ### Camera profiles
 
@@ -231,7 +233,7 @@ The original `lc_character_view` still accepts the compact `LcCamera` value with
 
 ### Native runtime compatibility
 
-The game ABI is **5**. This release deliberately changes `LcGame`, `LcRound` and the preparation/input types; rebuild every native package against the exported SDK. ABI 1–4 packages are rejected. There is no binary compatibility adapter. Keep the `LC_GAME` entry guard.
+The game ABI is **6**. This release deliberately changes `LcGame`, `LcRound` and the preparation/input types; rebuild every native package against the exported SDK. ABI 1–5 packages are rejected. There is no binary compatibility adapter. Keep the `LC_GAME` entry guard.
 
 The runtime service table remains version 1 because its services have not changed. The packager records `runtime`, `runtimeBytes`, `sceneBytes` and `roundBytes` from the matching checker. Discovery validates these requirements before loading code, and the entry checks host, scene, round and service sizes. Source manifests should omit the generated size requirements. Runtime implementations live in `src/runtime.c`; games include only `<licornus/game.h>` and standard C headers.
 
@@ -277,7 +279,7 @@ The latest 128 stamps travel with the replay. They last up to 24 seconds, fading
 
 ### Timed effects and dialogue
 
-Use `lc_sound` for immediate effects in `step`. For dialogue or delayed effects, emit `lc_cue(&scene->audio, "name", kind, delaySeconds)` once on the relevant tick. Declare `sound.name` as usual. A missing timed cue plays silently. The host accepts up to six cues per scene and holds up to 16 pending cues, with delays from zero to ten seconds. The delay runs on unpaused ticks. It can outlive a winning step, so a round can still end immediately. Skipping the opening, resetting the round or unloading the game cancels outstanding cues. Playback never resubmits recorded cues.
+Use `lc_sound` for immediate effects in `step`. For dialogue or delayed effects, emit `lc_cue(&scene->audio, "name", kind, delaySeconds)` once on the relevant tick. Declare `sound.name` as usual. A missing timed cue plays silently. The host accepts up to six cues per scene and holds up to 16 pending cues, with delays from zero to ten seconds. Known failed assets are rejected, and queued entries are discarded as soon as the host observes their asset has failed, freeing capacity before new cues are admitted. The delay runs on unpaused ticks. It can outlive a winning step, so a round can still end immediately. Skipping the opening, resetting the round or unloading the game cancels outstanding cues. Playback never resubmits recorded cues.
 
 | Kind | Playback |
 | --- | --- |
@@ -286,6 +288,28 @@ Use `lc_sound` for immediate effects in `step`. For dialogue or delayed effects,
 | `LC_ANNOUNCEMENT` | Interrupt the current line. Use for signals and other essential calls. |
 
 For decisions made in `step`, keep an `LcCues` in game state. Reset its `count` at the start of the step, add the cues, then copy it into `scene->audio` during draw. Dawnstone Keep uses a separate seed for voice takes to keep sound choices independent of gameplay. Its opening emits its own cues on the separate presentation clock; setup does not submit gameplay sounds.
+
+### Synchronized audio
+
+Use `LcScene.tracks[0..LC_AUDIO_TRACKS-1]` for music, narrated tails or other sounds that need seeking and continuity. The four slots are independent. Each uses a declared `sound.ID` asset; the host loads it asynchronously and keeps all mixer handles outside game state. Legacy `lc_cue` remains useful for transient effects.
+
+```c
+// Save this anchor once in begin/initialize; do not reset it on every draw.
+state->song_start = context->round_info.audio.clock + 0.5;
+// In draw, publish the same values until the authored plan changes:
+scene->tracks[0] = (LcAudioCommand){
+    .action = LC_AUDIO_PLAY, .kind = LC_AUDIO_MUSIC, .id = "song",
+    .start = state->song_start, .offset = 0, .gain = .8f, .loop = false
+};
+```
+
+`start` is an absolute time on the host audio clock, in seconds. `offset` is a nonnegative source offset, `gain` is 0–1 and `rate` is .25–4 (zero defaults to one). Future starts are scheduled in the mixer. Late starts seek forward. Tracks submitted together share a mixer-clock anchor; the host pauses/resumes their buses atomically. Identical requests are idempotent and do not resubmit mixer controls; changing the anchor/offset/rate explicitly seeks. Loops wrap. A completed one-shot stays complete until a changed plan requests playback again. `LC_AUDIO_STOP` releases a slot; zero/default `LC_AUDIO_KEEP` retains it. Music, speech and effect kinds select the appropriate user volume preference. Managed music replaces legacy automatic background music.
+
+Read `round->audio` in gameplay and `context->round_info.audio` in preparation/practice/presentation. Each frame has the host clock and per-slot position, duration, remaining delay, availability and playing status. The host corrects drift with bounded pitch adjustment and a seek for larger errors. These snapshots are mixed source time, **not** device presentation timestamps; use persistent local latency calibration for rhythm judgement. Rendererless/no-audio sessions supply a virtual clock/playhead; duration is zero when no decode occurred. Muted playback keeps advancing. Whole-game Pause freezes clocks and every game audio bus, including background music.
+
+Natural cinematic → briefing → countdown → live transitions retain managed tracks, so a narration tail can finish after its source presentation instance is freed. Skip, abort, practice reset/exit, result and package change stop them. A briefing can explicitly request its own continuation after Skip using an appropriate anchor/offset. Ordinary `lc_cue` effects/voices still stop at each phase boundary, including natural completion; use a managed track for a terminal line that must finish. Repeated rendering never submits commands. Development reloads affect subsequent playback; active tracks retain their original sample version and duration. Checkpoints retain only clock/plan/completion values and recreate playback on restore; highlights never replay transport commands.
+
+Read `lc_audio_asset(context, "song")` for a declared sound's loading state and duration before choosing cinematic timings or building a chart. The borrowed metadata remains owned by Licornus. Decoding is serialized per mixer on an engine worker; Start and practice wait for required resources. A required decode failure shows a retryable error; optional resources load in the background, including after Start, and missing optional resources remain unavailable. Transient cues check readiness when due: an unavailable announcement is dropped without interrupting active speech, and a delayed cue may play if its asset has become ready by its deadline. Encoded audio is fully decoded into memory, not streamed from disk. Close waits for the outstanding decode before releasing its storage.
 
 ### Rigid animated props
 
@@ -313,7 +337,19 @@ For roster-dependent rules, implement `tutorial(context, guide)`. It receives th
 
 `LcSettings` separates `round` setup from persistent `local` preferences. Each is a bounded array of finite values with a host-owned revision. The optional `settings(context, draft)` callback supplies defaults when a revision is zero and reconciles choices with the current roster. It runs on tutorial entry and roster changes. Roster changes preserve the pending round identity, seed and still-valid choices. New rounds receive fresh round setup; local preferences survive Home, new sessions and application restarts in the host's game preference store.
 
-Widgets dispatch to `configure(context, action, draft)`. Validate the semantic action and return `LC_REJECT_CHANGE`, `LC_APPLY_CHANGE`, or `LC_RESTART_PRACTICE`. An unchanged value is a no-op. Apply-only changes update custom practice's context without discarding its state, which supports calibration and speed adjustment while an exercise keeps running. Restart when changed rules require fresh practice state. The host increments revisions, persists changed local preferences, and rebuilds bindings from the accepted configuration. `initialize(state, round, settings)` receives the frozen choices for live play. Keep pointers and resource handles out of settings.
+Widgets dispatch to `configure(context, action, draft)`. Validate the semantic action and return `LC_REJECT_CHANGE`, `LC_APPLY_CHANGE`, or `LC_RESTART_PRACTICE`. An unchanged value is a no-op. Apply-only changes update custom practice's context without discarding its state, which supports calibration and speed adjustment while an exercise keeps running. Restart when changed rules require fresh practice state. An accepted restart makes at most one creation attempt after polling preparation, even when that action also completes loading or recovers a failed preparation. If loading remains pending or failed, practice waits until ready. The host increments revisions, persists changed local preferences, and rebuilds bindings from the accepted configuration. `initialize(state, round, context)` receives the frozen choices for live play. Keep pointers and resource handles out of settings.
+
+### Independent preparation and loading
+
+`LcGame.preparation` is optional and independent of `practice.mode`. It contains `state_size`, `begin`, `poll` and `end`. Only `poll` is required when opting in. The host zeroes and owns this instance; games can keep incremental chart/configuration work there without inventing an exercise viewport.
+
+`poll(state, context, draft)` runs on entry, tutorial ticks, accepted configuration changes and Start, with or without input focus. Several polls can share the same clock value. It returns `LcLoading`: `LC_LOAD_PENDING`, `LC_LOAD_READY` or `LC_LOAD_FAILED`, a bounded reason, and a `refresh` flag. A READY instance continues polling while the tutorial remains open, allowing externally delivered selections or control charts to change. Refresh rebuilds guide content and bindings even if settings are unchanged. Draft settings pass the same finite-value/binding validation, revision tracking and local persistence as configuration actions. Invalid results fail preparation without committing the draft.
+
+Both preparation and `context->resources` must be READY before starting practice or invoking the final `ready` hook. Returning PENDING after READY releases the exercise, clears its physics/audio/input and waits; returning READY recreates it. Use that transition when a delivered rule change requires new exercise state. A FAILED instance stops polling. Start retries with a fresh instance; an accepted configuration change can also retry. Allocation failure never reaches game callbacks. Resource retries reload the audio queue independently.
+
+`context->prepared` borrows the preparation state. Tutorial, bindings, practice, timing and `initialize(state, round, context)` can inspect it; `initialize` copies the needed plain results into live state. Defaults/initial binding resolution occur before preparation creation, so callbacks must accept NULL there. After Start, polling stops and the instance is retained until round close so presentation callbacks can still read it. Practice resets do not reset preparation. Roster changes and new attempts close it and reconcile a fresh instance. Teardown orders presentation/practice end before preparation end and module unload.
+
+Do bounded work in `poll`, or poll work owned by the preparation instance. Workers own private results; publish them into prepared state only from the host-thread polling callback. If the game launches work, `end` must cancel/join it before returning; no callback or borrowed pointer may outlive the instance. Licornus supplies lifecycle and host-resource loading, not a game-specific job graph or network service. Keep handles/pointers out of round settings and checkpointable live state.
 
 Practice has its own random stream. The host allocates one live seed when opening a new round; practice loops, configuration edits and roster reconciliation do not consume playlist randomness.
 
@@ -323,7 +359,7 @@ Choose practice explicitly in `LC_GAME`:
 * `LC_GAME_PRACTICE`: the existing `step`/`draw` loop with `round.practice=true`, automatically reset after a result. Simulation and its result timer pause while the tutorial owns input. The host clears state, input, random stream and effects before real play. Practice never publishes scores, achievements, highlights or cinematic history.
 * `LC_CUSTOM_PRACTICE`: host-allocated, zeroed `state_size` and separate `begin`, `step`, `draw`, `end` callbacks. This supports a small controls exercise, a 2D dance panel or a different simulation. Draw returns an `LcScene` and optional `LcPresentationOverlay`; the latter supports normalized text, image and rectangle elements. Custom practice is not in the live rewind buffer.
 
-An optional `LcGame.ready(context, custom_practice, reason, capacity)` preparation preflight can keep the tutorial open while loading a chart or reject an incomplete configuration. It runs before allocating presentation state or discarding practice, and its reason appears in the tutorial. The second argument is always a successfully begun custom practice instance, or NULL for ordinary/no practice. If custom-practice allocation fails, focus and readiness stay blocked; Start retries creation before invoking readiness. A failed presentation allocation preserves the exercise for retry. Read configuration from the context; no live state has been initialized yet.
+An optional `LcGame.ready(context, custom_practice, reason, capacity)` performs the final Start check after independent preparation and required resources are ready. Use it for configuration/exercise graduation requirements; use `LcGame.preparation` for loading. It runs before allocating presentation state or discarding practice, and its reason appears in the tutorial. The second argument is always a successfully begun custom practice instance, or NULL for ordinary/no practice. If custom-practice allocation fails, focus and readiness stay blocked; Start retries creation before invoking readiness. A changed configuration action returning `LC_RESTART_PRACTICE` can also retry, but ordinary tutorial ticks do not retry a failed allocation. A failed presentation allocation preserves the exercise for retry. Read configuration from the context; no live state has been initialized yet.
 
 The practice area uses the existing world renderer, fitted into an embedded viewport with preserved aspect and remapped pointer picking. It is one scene, not a second independent renderer. Click **Try controls** or the viewport to capture controls. Esc releases focus and clears held actions. Tab does the same unless the game binds it. Declaring an action bound to Enter gives it to focused practice and live play; Enter starts a round only when tutorial navigation owns it. The Start button remains available. Game practice retains live rewind; custom practice owns its own state lifetime. Both paths consume action edges and pointer deltas once per tick. `context.surface` reports the current surface width, height and aspect, including after a window resize. Cinematics and briefings use the full window surface; practice uses the embedded surface. Normalized overlays cover the same surface, including on 4:3 and ultrawide windows. Items may cross its edges: the host clips rectangles, text and images to the surface, preserving image sampling and text layout. Custom reticles use the same surface as pointer input: the embedded practice viewport or full live world, independently of the navigation safe area. Practice reticles are clipped to their viewport. Render-only redraws reuse solved practice fragments and floor marks without advancing physics.
 
@@ -358,7 +394,7 @@ static LcPregameTiming timing(const LcPregameContext *c) {
 
 `lc_pregame_timing(cinematic, briefing)` sets both countdown markers to `-1`; start with it unless intentionally overlapping. The sequence is tutorial → optional cinematic → required briefing → gameplay, with a host-owned three-second countdown. `countdown_at` is relative to the start of the full cinematic. `repeat_countdown_at` is relative to briefing start and applies both on repeat appearances and immediately after a successful Skip. A value of `-1` starts countdown after all presentation on that path. For a ten-second introduction that overlaps the last three seconds, use `{.cinematic=10, .countdown_at=7, .repeat_countdown_at=0}`. Gameplay waits for the entire cinematic/briefing and countdown to finish, allowing a protected transition tail after the countdown. Required briefings are retained on every path; authored cinematic content never becomes mandatory merely to overlap a countdown. Durations must be finite and within 0–600 seconds. The game never writes the phase, countdown or skip state.
 
-Callbacks receive `LcPresentationTime`: phase-local nonnegative `elapsed`, `previous`, `duration` and `dt`. Emit one-shot cues using `lc_presentation_crossed(time, marker)`. Render from the presentation's disposable state; never advance live rules to drive an intro. Host entry/exit calls `begin`/`end` for the cinematic and briefing separately, even for nonempty phases shorter than one fixed tick. A completed phase receives its final `step`/`draw` sample at `duration` before `end`, so markers near its end are not lost. A skipped or aborted phase is not advanced to its end. `end` identifies completed, skipped or aborted phases. It cancels outstanding phase audio and releases state on exit. Presentation overlays stay out of gameplay replay frames. The old `introSeconds` and negative gameplay clock convention are removed.
+Callbacks receive `LcPresentationTime`: phase-local nonnegative `elapsed`, `previous`, `duration` and `dt`. Emit one-shot cues using `lc_presentation_crossed(time, marker)`. Render from the presentation's disposable state; never advance live rules to drive an intro. Host entry/exit calls `begin`/`end` for the cinematic and briefing separately, even for nonempty phases shorter than one fixed tick. A completed phase receives its final `step`/`draw` sample at `duration` before `end`, so markers near its end are not lost. A skipped or aborted phase is not advanced to its end. `end` identifies completed, skipped or aborted phases. It cancels outstanding one-shot phase cues and releases state on exit. Managed audio tracks retain their timeline across natural phase boundaries; Skip and abort stop them. Presentation overlays stay out of gameplay replay frames. The old `introSeconds` and negative gameplay clock convention are removed.
 
 ### Scene actors and presentation physics
 
@@ -431,7 +467,7 @@ lc_prop(scene, "trim", x, y, z, yaw, 1, metal);
 lc_prop_logo(scene, first, (LcVec){0, .72f, -1.23f}, .35f, .42f);
 ```
 
-Call it once per scene for the local player's vehicle. The host handles tile selection, dyes, size, projection and replay. See `games/neon_rash/game.c` for a complete example. Rebuild modules against ABI 5; the loader validates the matching scene capacity.
+Call it once per scene for the local player's vehicle. The host handles tile selection, dyes, size, projection and replay. See `games/neon_rash/game.c` for a complete example. Rebuild modules against ABI 6; the loader validates the matching scene capacity.
 
 ## Independent animation files
 

@@ -139,8 +139,7 @@ static bool inspect_live_clip(fw_game_t *g, Studio *s) {
     s->time = s->duration * .25f;
     s->speed = .5f;
     s->loop = false;
-    const char *versions[] = {"incomplete", "1 1\nMissingBone - 0 0 0 1\n",
-                              "2 2\nHips - 0 0 0 1 0 0 0 1\n",
+    const char *versions[] = {"incomplete", "1 1\nMissingBone - 0 0 0 1\n", "2 2\nHips - 0 0 0 1 0 0 0 1\n",
                               "4 2\nHips - 0 0 0 1 0 0 0 1\n"};
     for (unsigned i = 0; i < ARRAY(versions); ++i) {
         const Track *before = s->current.clip.tracks;
@@ -1534,6 +1533,17 @@ static void inspect(fw_game_t *g) {
             }
         }
         if (a->clock == 2 && getenv("LC_TAP_TEST")) {
+            // This sound is optional: exercise entry no longer waits for its
+            // decode. Await the resource before testing delayed cue delivery.
+            static unsigned loading;
+            const LcAudioAsset *tap = lc_audio_asset(&a->prep.context, "tap");
+            if (tap && tap->state == LC_LOAD_PENDING && ++loading < 600) {
+                --a->clock;
+                return;
+            }
+            if (!tap || tap->state != LC_LOAD_READY) {
+                return fail(g, "shared tap preparation");
+            }
             lc_cue(&a->scene.audio, "tap", LC_EFFECT, 1.f / RATE);
             submit_cues(a);
             if (a->pendingCount != 1 || !a->effects[a->pending[0].slot] || a->scene.audio.count) {
@@ -2406,6 +2416,11 @@ static void preparation_test(fw_game_t *g) {
 void script_step(fw_game_t *g) {
     App *a = g->state;
     const char *mode = g->launch;
+    if (getenv("LC_SYNC_CASES")) {
+        void preparation_audio_cases(fw_game_t *);
+        preparation_audio_cases(g);
+        return;
+    }
     if (getenv("LC_OWNERSHIP_CASES")) {
         void ownership_cases(fw_game_t *);
         ownership_cases(g);

@@ -149,7 +149,7 @@ static LcPregameTiming intro_timing(const LcPregameContext *c) {
 static void intro_begin(void *data, const LcPregameContext *c, LcPrepPhase phase) {
     (void)phase;
     LcRound r = c->round_info;
-    initialize(data, &r, &c->settings);
+    initialize(data, &r, c);
 }
 static void intro_draw(const void *data, const LcPregameContext *c, const LcPresentationTime *t, LcScene *s,
                        LcPresentationOverlay *o) {

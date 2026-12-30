@@ -2,7 +2,8 @@
 typedef struct {
     LcCharacter player[2];
 } Walker;
-static void initialize(void *data, LcRound *r, const LcSettings *settings) {
+static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     (void)settings;
     Walker *game = data;
     for (unsigned i = 0; i < 2; ++i) {

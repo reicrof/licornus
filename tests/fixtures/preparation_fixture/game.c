@@ -190,7 +190,8 @@ static void presentation(const void *data, const LcPregameContext *c, const LcPr
                  c->settings.round.value[0]);
     }
 }
-static void initialize(void *data, LcRound *r, const LcSettings *settings) {
+static void initialize(void *data, LcRound *r, const LcPregameContext *context) {
+    const LcSettings *settings = &context->settings;
     assert(!r->practice);
     Game *game = data;
     game->selected = settings->round.value[0];
