@@ -1,0 +1,88 @@
+{
+  "manifestVersion": 1,
+  "id": "nerf_war",
+  "version": "1.0.0",
+  "title": "Nerf War",
+  "instructions": "Score one point per rival hit in 60 seconds. Every dart can be picked up again. Ties go to the first to reach that score.",
+  "controls": "WASD to walk, mouse to aim, left click to fire. Walk over a dart to reload or a gold beacon to collect a special weapon.",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "character.move",
+      "humanoid.hands",
+      "props.copies",
+      "audio.spatial",
+      "scene.sun",
+      "round.stats"
+    ],
+    "assets": [
+      "props.court",
+      "characters.humanoid",
+      "local.aim_idle",
+      "local.aim_run",
+      "local.reload_idle",
+      "local.reload_run",
+      "local.swap_idle",
+      "local.swap_run",
+      "images.tutorial"
+    ],
+    "parts": [
+      "court",
+      "sky",
+      "start",
+      "dart",
+      "dart_flying",
+      "blaster",
+      "loaded",
+      "double",
+      "flash",
+      "shell",
+      "fuse",
+      "grenade",
+      "burst",
+      "beacon"
+    ]
+  },
+  "optionalAssets": [
+    "sound.shot",
+    "sound.rare",
+    "sound.hitmarker",
+    "sound.blast",
+    "sound.boom"
+  ],
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Score one point per rival hit in 60 seconds. Every dart can be picked up again. Ties go to the first to reach that score.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{up} {left} {down} {right}",
+        "text": "Move around cover. Aim with the mouse.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{fire}",
+        "text": "Fire once. Walk over a dart and wait for the reload.",
+        "gesture": "press"
+      },
+      {
+        "type": "text",
+        "text": "Gold beacons offer a double-barrel blast or a bouncing grenade. Each scores once per opponent."
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Nerf War"
+      }
+    ]
+  },
+  "input": {
+    "look": "captured"
+  }
+}

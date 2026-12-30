@@ -228,7 +228,7 @@ typedef struct {
     // Physical alternatives admitted by gameplay routing, outside rewind state.
     unsigned admittedBindings[LC_ACTIONS];
     float pointerX, pointerY;
-    bool pointerKnown, inputLost;
+    bool pointerKnown, inputLost, gameplayCapture;
     char save[768];
     Decals decals;
     const fw_sprite_atlas_t *logos;
@@ -307,6 +307,7 @@ typedef struct {
     bool audioLoadFailed;
     const fw_audio_clip_t *tracks[LC_MUSIC_SILENT - 1];
     unsigned loadedTracks, musicSlot;
+    bool spatialAudio;
     PendingCue pending[LC_PENDING_CUES];
     unsigned pendingCount;
     const fw_audio_clip_t *localSound, *localMusic, *effects[MAX_MIXED_EFFECTS];

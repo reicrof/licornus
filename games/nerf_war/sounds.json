@@ -1,0 +1,16 @@
+{
+  "source": "NerfWar",
+  "effects": {
+    "shot": "Audio/DryFire.mp3",
+    "rare": "Audio/DesertEagle.mp3",
+    "hitmarker": "Audio/HitMarker.mp3",
+    "blast": "Audio/PumpShotgun.mp3",
+    "boom": "Audio/GrenadeExplosion.mp3"
+  },
+  "gain_db": {
+    "shot": -5,
+    "boom": -4,
+    "rare": -6,
+    "blast": -5
+  }
+}

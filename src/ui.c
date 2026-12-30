@@ -1170,7 +1170,12 @@ static void screens(App *a) {
             presentation_overlay(a, presentation_area(a));
         }
         countdown_overlay(a);
-        button(a, 1125, 35, 112, 43, PAUSE, 0, false, "Pause");
+        if (a->screen == LIVE && current(a)->input.look == LOOK_CAPTURED) {
+            rect(a, 1110, 35, 136, 40, 6, T.top, 223);
+            label(a, 1123, 43, 116, 17, WHITE, "Esc    Pause");
+        } else {
+            button(a, 1125, 35, 112, 43, PAUSE, 0, false, "Pause");
+        }
         break;
     case PAUSED: {
         const float width = 368, x = 640 - width * .5f;
@@ -1283,8 +1288,14 @@ static void menu_pointer(fw_game_t *g) {
     App *a = g->state;
     bool show = a->menuArt && a->profile.theme == 3 && a->pointerActive && a->screen != STUDIO &&
                 !in_playground(a) && a->screen != LIVE && a->screen != PLAYBACK;
-    // Never touch the system cursor for captures, or while gameplay owns the mouse.
+    // Only opt-in games own the pointer. Never change device state in scripted tests.
     if (!a->testing) {
+        bool requested = (a->screen == LIVE || (a->screen == HOW && a->prep.focused)) && current(a) &&
+                         current(a)->input.look == LOOK_CAPTURED && !a->inputLost &&
+                         fw_window_focused(g->window);
+        if (requested != a->gameplayCapture && fw_window_capture(g->window, requested)) {
+            a->gameplayCapture = requested;
+        }
         show =
             show && fw_window_focused(g->window) && SDL_GetMouseFocus() && !fw_window_captured(g->window);
         if (show != a->handCursor) {
@@ -1700,7 +1711,10 @@ void input(fw_game_t *g, const fw_game_event_t *e) {
     bool practiceKeyboard =
         ((a->screen == HOW && !in_playground(a) && a->prep.focused) || a->screen == LIVE) &&
         (e->type == FW_GAME_KEY_DOWN || e->type == FW_GAME_KEY_UP);
-    uint64_t click = practiceKeyboard ? 0 : fw_ui_widgets_event(&a->widgets, &local);
+    bool capturedPointer =
+        a->gameplayCapture && (e->type == FW_GAME_POINTER_DOWN || e->type == FW_GAME_POINTER_MOVE ||
+                               e->type == FW_GAME_POINTER_UP || e->type == FW_GAME_POINTER_WHEEL);
+    uint64_t click = practiceKeyboard || capturedPointer ? 0 : fw_ui_widgets_event(&a->widgets, &local);
     menu_sound(a, e, click);
     if (e->type == FW_GAME_FOCUS_LOST) {
         a->pointerActive = false;
@@ -1722,7 +1736,7 @@ void input(fw_game_t *g, const fw_game_event_t *e) {
         LcRect r = a->prep.viewport;
         bool inside =
             a->mouseX >= r.x && a->mouseX < r.x + r.w && a->mouseY >= r.y && a->mouseY < r.y + r.h;
-        if (!a->headless && e->type == FW_GAME_POINTER_DOWN && !click) {
+        if (!a->headless && !capturedPointer && e->type == FW_GAME_POINTER_DOWN && !click) {
             preparation_focus(a, inside && current(a)->game->practice.mode != LC_NO_PRACTICE);
         }
         if (e->type == FW_GAME_POINTER_WHEEL) {

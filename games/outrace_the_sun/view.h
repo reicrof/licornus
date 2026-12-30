@@ -9,14 +9,6 @@ static bool part(LcScene *s, const char *name, LcVec p, float yaw, float size, u
 static void bar(LcScene *s, LcVec a, LcVec b, float w, unsigned color) {
     lc_segment(s, small(a), small(b), w * scale, color);
 }
-static void rotation(LcScene *s, float pitch, float roll) {
-    float x = sinf(pitch * .5f), a = cosf(pitch * .5f), z = sinf(roll * .5f), b = cosf(roll * .5f);
-    float *q = s->propRotation[s->props - 1];
-    q[0] = x * b;
-    q[1] = x * z;
-    q[2] = a * z;
-    q[3] = a * b;
-}
 static LcVec tilted(LcVec p, float pitch, float roll) {
     float c = cosf(pitch), s = sinf(pitch);
     p = (LcVec){p.x, p.y * c - p.z * s, p.y * s + p.z * c};
@@ -40,10 +32,10 @@ static void car(const Race *g, const LcRound *r, LcScene *s, int i) {
     pivot.y += arc * 3;
     unsigned color = p->end[GHOST] > t ? 0xc8ffe7 : r->color[i];
     if (part(s, "paint", pivot, yaw, 1, color)) {
-        rotation(s, pitch, roll);
+        lc_prop_angles(s, pitch, roll, false);
     }
     if (part(s, "trim", pivot, yaw, 1, p->end[GHOST] > t ? 0x77b9ad : 0xffffff)) {
-        rotation(s, pitch, roll);
+        lc_prop_angles(s, pitch, roll, false);
     }
     if (fabsf(p->p.z - g->car[0].p.z) < 135) {
         for (int k = -1; k <= 1; k += 2) {
@@ -51,7 +43,7 @@ static void car(const Race *g, const LcRound *r, LcScene *s, int i) {
                 LcVec offset = tilted((LcVec){.735f * k, .391f, 1.346f * j}, pitch, roll);
                 LcVec hub = lc_vadd(pivot, local(offset, -yaw));
                 if (part(s, k < 0 ? "left_wheel" : "right_wheel", hub, yaw, 1, 0xffffff)) {
-                    rotation(s, pitch - p->spin, roll);
+                    lc_prop_angles(s, pitch - p->spin, roll, false);
                 }
             }
         }

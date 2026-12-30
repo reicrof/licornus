@@ -464,7 +464,8 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
     const LcScene *s = &a->scene;
     unsigned count = s->props < ARRAY(s->prop) ? s->props : ARRAY(s->prop);
     fw_part_batch_t *parts = fw_alloc_push_struct_array(f, fw_part_batch_t, count);
-    fw_part_pose_t *poses = fw_alloc_push_struct_array(f, fw_part_pose_t, count);
+    unsigned copies = s->copies <= ARRAY(s->copy) ? s->copies : 0;
+    fw_part_pose_t *poses = fw_alloc_push_struct_array(f, fw_part_pose_t, count + copies);
     fw_part_pose_t transforms[ARRAY(s->prop)];
     unsigned group[ARRAY(s->prop)], color[ARRAY(s->prop)], start[ARRAY(s->prop)];
     // Frame-local lookups cannot outlive a game switch, refresh, or replay cut.
@@ -553,6 +554,12 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
         group[k] = batch;
         parts[batch].count++;
     }
+    for (unsigned j = 0; j < copies; j++) {
+        unsigned k = s->copy[j].source;
+        if (k < count && group[k] != count && !s->mount[k].seat) {
+            parts[group[k]].count++;
+        }
+    }
     unsigned first = 0;
     for (unsigned j = 0; j < out->parts.count; j++) {
         start[j] = first;
@@ -568,6 +575,19 @@ static void submit_props(const App *a, fw_scene_draw_t *out, fw_alloc_t *f,
         for (unsigned j = 0; j < 4; j++) {
             pose->weights[j] = lc_clamp(s->propWeights[k][j], 0, 1);
         }
+    }
+    for (unsigned j = 0; j < copies; j++) {
+        unsigned k = s->copy[j].source;
+        if (k >= count || group[k] == count || s->mount[k].seat) {
+            continue;
+        }
+        const LcProp *p = &s->prop[k];
+        fw_part_pose_t *pose = &poses[start[group[k]]++];
+        *pose = fw_box_pose((fw_instance_t){
+            .center = vec(s->copy[j].at),
+            .size = {p->scale, s->propHeight[k] > 0 ? s->propHeight[k] : p->scale, p->scale},
+            .yaw = s->copy[j].yaw,
+            .tilt = s->copy[j].pitch});
     }
 }
 // Layer the same cut across both sides of a separation. Projecting on the
@@ -799,6 +819,12 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         env->fog_strength = 0;
         env->ambient = fw_vec3(.52f, .52f, .52f);
         env->sun.direction = fw_vec3(-.3f, -1.f, .35f);
+        env->sun.cast_shadows = true;
+    }
+    if (lc_vlength(s->sunDirection) > .0001f) {
+        env->ambient = vec(s->ambient);
+        env->sun.direction = vec(lc_vunit(s->sunDirection));
+        env->sun.color = vec(s->sunColor);
         env->sun.cast_shadows = true;
     }
     if (s->boardView) {

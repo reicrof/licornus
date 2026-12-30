@@ -123,6 +123,14 @@ static inline float lc_cast_cylinder(LcVec delta, LcVec travel, float radius, fl
     return fraction <= 1 ? t + (end - t) * fraction : 2;
 }
 
+// Vertical capsule with sphere centres low and high above its base.
+static inline float lc_cast_capsule(LcVec delta, LcVec travel, float radius, float low, float high) {
+    float t = lc_cast_cylinder(delta, travel, radius, low, high);
+    LcVec a = delta, b = delta;
+    a.y -= low;
+    b.y -= high;
+    return fminf(t, fminf(lc_cast_sphere(a, travel, radius), lc_cast_sphere(b, travel, radius)));
+}
 static inline LcVec lc_vcross(LcVec a, LcVec b) {
     return (LcVec){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }

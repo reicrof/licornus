@@ -565,3 +565,11 @@ Require the `canvas.plot` feature before writing to the plot extension. `lc_rota
 `lc_ray(forward, verticalFov, aspect, pointer)` unprojects a normalised pointer into world space. `lc_cast_rounded_box` and `lc_cast_triangle` test a swept sphere against a centred axis-aligned box or a two-sided triangle. Both return the first fraction in [0,1], or 2 on a miss.
 
 For multi-column recaps require the `round.stats` feature. Use `lc_stat(r, seat, 0, "Time (s)", "%.2f", seconds)` before declaring a winner. Columns 0–3 use short labels and formatted cells (11 and 15 bytes respectively). Column zero switches on the table in place of the single points column. `lc_place(r, seat, rank)` optionally orders rows by one-based place, preserving ties and putting unranked rows last. Placement never declares a winner. Party wins remain host-owned.
+
+### First-person movement, lights, repeated props and audio
+
+Set `input.look` to `captured` for a first-person game requiring unbounded mouse travel. Licornus owns mouse capture for live play and focused practice. Use `lc_player_intent` and `lc_character_step_solo` for a character that moves independently of other bodies, then apply arena boundaries. Use `lc_cast_capsule` with the relative displacement and the heights of the two sphere centres for swept contacts.
+
+Require `props.copies` for up to 256 extra placements of simple, unattached prop geometry. After a successful `lc_prop`, retain its index and use `lc_prop_copy(s, index, position, yaw, pitch)` to share geometry, scale and tint. Copies have independent angles and no morph weights. `lc_prop_angles` adds local pitch and roll to the last ordinary prop. Set rollFirst for camera-local rotations. Use `lc_sunlight` with `scene.sun` to set a directional light and ambient colour. Board lighting takes precedence.
+
+Use `lc_sound_at(r, id, position, nearDistance, farDistance)` with the `audio.spatial` feature to play a nearby sound relative to the scene camera. Coordinates and distances are in metres. Up to 16 requests per tick share the host's effects bus. Use `lc_sound` for UI and listener-local effects. An optional `loop_ms` array in media.json sets the import-time crossfade per supplied music track.

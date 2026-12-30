@@ -48,8 +48,9 @@ static int number(fw_json_view_t *v, int obj, const char *k) {
 }
 static bool feature(const char *name) {
     return !strcmp(name, "skin.hits") || !strcmp(name, "sprint") || !strcmp(name, "humanoid.hands") ||
-           !strcmp(name, "race_movement") || !strcmp(name, "trails") ||
-           !strcmp(name, "canvas.plot") || !strcmp(name, "round.stats");
+           !strcmp(name, "race_movement") || !strcmp(name, "trails") || !strcmp(name, "canvas.plot") ||
+           !strcmp(name, "round.stats") || !strcmp(name, "props.copies") ||
+           !strcmp(name, "audio.spatial") || !strcmp(name, "scene.sun");
 }
 bool manifest_id(const char *id) {
     return id && id[0] >= 'a' && id[0] <= 'z' && strlen(id) <= 43 &&
@@ -268,6 +269,8 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
             if (!strcmp(field, "look")) {
                 if (!strcmp(value, "free")) {
                     m->input.look = LOOK_FREE;
+                } else if (!strcmp(value, "captured")) {
+                    m->input.look = LOOK_CAPTURED;
                 } else if (!strcmp(value, "delta")) {
                     m->input.look = LOOK_DELTA;
                 } else if (!strcmp(value, "drag")) {

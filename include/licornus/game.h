@@ -173,6 +173,14 @@ typedef struct {
     int labelScore[LC_PLAYERS];
     float boardLight; // positive for flat lighting on an orthographic board
     LcPlot plot;
+    // Repeat rigid world props with individual placements without using attachment slots.
+    unsigned copies;
+    struct {
+        LcVec at;
+        float yaw, pitch;
+        unsigned source;
+    } copy[256];
+    LcVec sunDirection, sunColor, ambient;
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -186,6 +194,33 @@ static inline bool lc_radial_copies(LcScene *s, unsigned first, unsigned count) 
     s->radialLength = s->boxes - first;
     s->radialCopies = count;
     return true;
+}
+static inline void lc_sunlight(LcScene *s, LcVec direction, LcVec color, LcVec ambient) {
+    s->sunDirection = direction;
+    s->sunColor = color;
+    s->ambient = ambient;
+}
+static inline bool lc_prop_copy(LcScene *s, unsigned source, LcVec at, float yaw, float pitch) {
+    if (!s || source >= s->props || source >= 128 || s->mount[source].seat || s->copies >= 256) {
+        return false;
+    }
+    unsigned index = s->copies++;
+    s->copy[index].source = source;
+    s->copy[index].at = at;
+    s->copy[index].yaw = yaw;
+    s->copy[index].pitch = pitch;
+    return true;
+}
+static inline void lc_prop_angles(LcScene *s, float pitch, float roll, bool rollFirst) {
+    if (!s || !s->props || s->props > 128) {
+        return;
+    }
+    float x = sinf(pitch * .5f), a = cosf(pitch * .5f), z = sinf(roll * .5f), b = cosf(roll * .5f);
+    float *q = s->propRotation[s->props - 1];
+    q[0] = x * b;
+    q[1] = (rollFirst ? -x : x) * z;
+    q[2] = a * z;
+    q[3] = a * b;
 }
 static inline void lc_score_label(LcScene *s, unsigned seat, int score) {
     if (s && seat < LC_PLAYERS) {
@@ -215,6 +250,12 @@ typedef struct {
         char label[12], cell[LC_PLAYERS][16];
     } stats[4];
     unsigned place[LC_PLAYERS];
+    unsigned sources;
+    struct {
+        LcVec at;
+        float nearDistance, farDistance;
+        char id[32];
+    } soundAt[16];
 } LcRound;
 static inline void lc_stat(LcRound *r, unsigned seat, unsigned col, const char *heading, const char *fmt,
                            ...) {
@@ -363,6 +404,20 @@ static inline void lc_highlight(LcRound *r, int p, const char *name, int rank) {
 }
 // A single name remains the SDK 1 wire format for a single cue. Commas
 // cannot occur in manifest IDs. Never truncate an ID into a different cue.
+static inline bool lc_sound_at(LcRound *r, const char *id, LcVec at, float nearDistance,
+                               float farDistance) {
+    if (!id || !*id || strlen(id) >= sizeof r->soundAt[0].id || r->sources >= 16 ||
+        !(nearDistance > 0 && farDistance > nearDistance) || !isfinite(farDistance) || !isfinite(at.x) ||
+        !isfinite(at.y) || !isfinite(at.z)) {
+        return false;
+    }
+    unsigned k = r->sources++;
+    r->soundAt[k].at = at;
+    r->soundAt[k].nearDistance = nearDistance;
+    r->soundAt[k].farDistance = farDistance;
+    strcpy(r->soundAt[k].id, id);
+    return true;
+}
 static inline bool lc_try_sound(LcRound *r, const char *id) {
     if (!id || !*id || strchr(id, ',')) {
         return false;

@@ -126,6 +126,7 @@ void stop_local(App *a) {
     memset(a->tracks, 0, sizeof a->tracks);
     a->musicSlot = a->loadedTracks = 0;
     a->localAudio = NULL;
+    a->spatialAudio = false;
     a->localSound = a->localMusic = NULL;
     if (a->audio && a->song) {
         fw_audio_voice_gain(a->audio, a->song, .24f, 300);
@@ -274,7 +275,43 @@ static void select_track(App *a, unsigned slot) {
         fw_audio_play(a->localAudio, MUSIC_BUS, clip, .27f, true);
     }
 }
+static void spatial_sounds(App *a) {
+    LcRound *r = &a->round;
+    if (!a->localAudio || (!r->sources && !a->spatialAudio)) {
+        return;
+    }
+    if (!a->spatialAudio) {
+        fw_audio_spatial_config_t config = {.mode = FW_AUDIO_STEREO};
+        a->spatialAudio = fw_audio_configure_spatial(a->localAudio, &config);
+    }
+    const LcScene *s = &a->scene;
+    LcVec dir = lc_aim(s->yaw, s->pitch), at = s->eye;
+    bool ready = a->spatialAudio && fw_audio_listener(a->localAudio, fw_vec3(at.x, at.y, at.z),
+                                                      fw_vec3(dir.x, dir.y, dir.z), fw_vec3(0, 1, 0));
+    for (unsigned j = 0; j < r->sources && j < ARRAY(r->soundAt); j++) {
+        r->soundAt[j].id[sizeof r->soundAt[j].id - 1] = 0;
+        int k = effect_slot(a, r->soundAt[j].id);
+        if (k < 0 || !a->effects[k]) {
+            continue;
+        }
+        LcVec p = r->soundAt[j].at;
+        float farDistance = r->soundAt[j].farDistance;
+        if (!(lc_vlength(lc_vsub(at, p)) < farDistance)) {
+            continue;
+        }
+        if (ready) {
+            fw_audio_play_at(a->localAudio, SFX_BUS, a->effects[k],
+                             (fw_audio_source_t){.position = fw_vec3(p.x, p.y, p.z),
+                                                 .gain = .86f,
+                                                 .min_distance = r->soundAt[j].nearDistance,
+                                                 .max_distance = farDistance});
+        } else {
+            play_cue(a, a->effects[k], LC_EFFECT);
+        }
+    }
+}
 void round_sounds(App *a) {
+    spatial_sounds(a);
     select_track(a, a->round.music);
     LcRound *r = &a->round;
     r->sound[sizeof r->sound - 1] = 0;

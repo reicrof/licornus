@@ -27,7 +27,15 @@ def import_media(folder, project):
     for slot, track in tracks:
         audio = assets / 'audio'
         audio.mkdir(exist_ok=True, parents=True)
-        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', project/'Assets'/track,
+        # Bake optional loop overlap once. The host can then loop a single voice.
+        filters = []
+        if slot and media.get('loop_ms'):
+            overlap = media['loop_ms'][slot-1]/1000
+            if overlap:
+                filters = ['-filter_complex',
+                    f'[0:a]asplit[head][body];[head]atrim=end={overlap},asetpts=PTS-STARTPTS[a];'
+                    f'[body]atrim=start={overlap},asetpts=PTS-STARTPTS[b];[b][a]acrossfade=d={overlap}']
+        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', project/'Assets'/track, *filters,
                         '-vn', '-ar', '48000', '-ac', '2', '-c:a', 'libvorbis', '-q:a', '4', '-fflags', '+bitexact',
                         audio/f'music{slot}.ogg'], check=True)
 

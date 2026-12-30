@@ -427,7 +427,8 @@ void gameplay_input(fw_game_t *g, const fw_game_event_t *e) {
     if (e->type == FW_GAME_POINTER_MOVE) {
         r->pointer.dx += e->dx;
         r->pointer.dy += e->dy;
-        if (map.look == LOOK_FREE || map.look == LOOK_DELTA || (map.look == LOOK_DRAG && a->orbitDrag)) {
+        if (map.look == LOOK_CAPTURED || map.look == LOOK_FREE || map.look == LOOK_DELTA ||
+            (map.look == LOOK_DRAG && a->orbitDrag)) {
             r->aimX += e->dx * .005f;
             r->aimY -= e->dy * .005f;
             if (map.look != LOOK_DELTA) {

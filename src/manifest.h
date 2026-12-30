@@ -13,7 +13,7 @@ enum {
     MAX_FACES = 29
 };
 enum { TOOL_VIEW = 1, TOOL_FALL = 2, TOOL_LASER = 4, TOOL_LEGACY = 8 };
-typedef enum { LOOK_LEGACY, LOOK_OFF, LOOK_FREE, LOOK_DELTA, LOOK_DRAG } Look;
+typedef enum { LOOK_LEGACY, LOOK_OFF, LOOK_FREE, LOOK_DELTA, LOOK_DRAG, LOOK_CAPTURED } Look;
 typedef struct {
     Look look;
     unsigned primary, secondary, middle, shift, block;

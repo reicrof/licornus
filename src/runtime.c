@@ -300,6 +300,15 @@ static LcIntent advance_body(LcCharacter *p, unsigned i, LcRound *r, LcIntent in
     return (LcIntent){.x = in.x * amount, .d = in.d * amount};
 }
 
+// Arena rules that allow players to overlap still share the motor.
+void lc_character_step_solo(LcCharacter *p, unsigned i, LcRound *r, LcIntent input) {
+    if (i < r->count && i < LC_PLAYERS && lc_character_control(p, r, i, &input)) {
+        LcIntent step = advance_body(p, i, r, input);
+        p->x += step.x;
+        p->distance += step.d;
+    }
+}
+
 // Predict all moves first, evaluate each pair once, then commit. No contact
 // can cancel a simultaneous contact by mutating the next attacker's state.
 static void move_bodies(LcRoster *team, LcRound *r, unsigned targets, LcTouches *hits) {

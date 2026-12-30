@@ -41,3 +41,4 @@ LC_VOID(void, lc_characters_touch,
 LC_SERVICE(bool, lc_character_recover, (LcCharacter *p, float now), (p, now))
 LC_VOID(void, lc_trapdoor, (LcScene *s, float x, float z, float angle, float open), (s, x, z, angle, open))
 LC_VOID(void, lc_confetti, (LcScene *s, float x, float z, float time, unsigned color, bool sparks), (s, x, z, time, color, sparks))
+LC_VOID(void, lc_character_step_solo, (LcCharacter *p, unsigned i, LcRound *r, LcIntent input), (p, i, r, input))

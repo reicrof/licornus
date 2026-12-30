@@ -131,3 +131,56 @@ def cuboid(lib, name, width=1, height=1, depth=1, color=0xffffff, rough=.88):
                 normals.append(tuple(sign if k==axis else 0 for k in range(3)))
             faces.extend([(start,start+1,start+2),(start,start+2,start+3)])
     lib.add(name,points,normals,faces,color,rough=rough)
+
+
+class Assembly:
+    """Group basic solids by colour into a single named prop. Coordinates are in metres."""
+    def __init__(self):
+        self.groups = {}
+
+    def add(self, _, xyz, normals, triangles, color, metal=0, rough=.8):
+        p, n, t = self.groups.setdefault(color, ([], [], []))
+        origin, scale, forward = self.pose
+        first = len(p)
+        for point, normal in zip(xyz, normals):
+            x, y, z = [a*b for a, b in zip(point, scale)]
+            if forward:
+                x, y, z = x, z, -y
+                normal = (normal[0], normal[2], -normal[1])
+            p.append((origin[0]+x, origin[1]+y, origin[2]+z))
+            n.append(normal)
+        t.extend(tuple(first+i for i in face) for face in triangles)
+
+    def box(self, at, size, color):
+        self.pose = at, (1,1,1), False
+        cuboid(self, "", *size, color)
+
+    def drum(self, at, radius, height, color, forward=False, sides=24):
+        self.pose = at, (radius, height, radius), forward
+        cylinder(self, "", sides, color)
+
+    def ball(self, at, size, color, sides=16, invert=False):
+        from math import cos, sin, pi
+        rings = sides//2
+        p, n, t = [], [], []
+        for j in range(rings+1):
+            a = (j/rings-.5)*pi
+            for i in range(sides):
+                b = i*2*pi/sides
+                v = sin(b)*cos(a), sin(a), cos(b)*cos(a)
+                p.append(tuple(x*d*.5 for x,d in zip(v,size)))
+                normal = tuple(x/d for x,d in zip(v,size))
+                length = sum(x*x for x in normal)**.5
+                n.append(tuple(x/length*(-1 if invert else 1) for x in normal))
+                if j:
+                    h, k = (j-1)*sides+i, (j-1)*sides+(i+1)%sides
+                    if j > 1:
+                        t.append((h,k,k+sides))
+                    if j < rings:
+                        t.append((h,k+sides,h+sides))
+        self.pose = at, (1,1,1), False
+        self.add("",p,n,[face[::-1] for face in t] if invert else t,color)
+
+    def save(self, lib, name, **material):
+        for color, (points, normals, faces) in self.groups.items():
+            lib.add(name, points, normals, faces, color, **material)
