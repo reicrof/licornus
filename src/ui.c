@@ -618,8 +618,7 @@ static void thumbnails(App *a) {
 static void play_labels(App *a, const fw_view_t *v, float factor) {
     const LcScene *s = &a->scene;
     if (s->nameplates) {
-        fw_ui_rect_t drawn[LC_PLAYERS];
-        int count = 0;
+        LcLabels labels = {0};
         for (unsigned p = 0; p < a->round.count && p < LC_PLAYERS; p++) {
             const LcActor *actor = &s->actor[p];
             fw_vec3_t at;
@@ -637,17 +636,9 @@ static void play_labels(App *a, const fw_view_t *v, float factor) {
             if (x < 0 || x + w > 1280 || y < 0 || y > 690 || (a->screen == HOW && y > 579)) {
                 continue;
             }
-            bool overlap = false;
-            for (int j = 0; j < count; j++) {
-                fw_ui_rect_t d = drawn[j];
-                if (x < d.x + d.w + 3 && x + w + 3 > d.x && fabsf(y - d.y) < 26) {
-                    overlap = true;
-                }
-            }
-            if (overlap) {
+            if (!lc_reserve_label(&labels, x, y, w, 24)) {
                 continue;
             }
-            drawn[count++] = (fw_ui_rect_t){x, y, w, 24};
             if (marker) {
                 label(a, x + 11, y + 2, w - 11, 15, a->colors[p], "%s", name);
                 continue;
@@ -778,6 +769,40 @@ static bool guide_image(App *a, const char *id, LcRect box, float opacity) {
         }
     }
     return false;
+}
+static void game_canvas(App *a, LcRect area) {
+    const LcCanvas *c = &a->scene.canvas;
+    if (!c->count) {
+        return;
+    }
+    float sx = area.w / 1280, sy = area.h / 720, scale = fminf(sx, sy);
+    unsigned start = a->ui.count;
+    for (unsigned k = 0; k < c->count && k < sizeof c->ink / sizeof *c->ink; k++) {
+        const LcInk *p = &c->ink[k];
+        float x = area.x + p->x * sx, y = area.y + p->y * sy, w = p->w * sx, h = p->h * sy,
+              size = p->size * scale;
+        if (!isfinite(x + y + w + h + size) || size < 0) {
+            continue;
+        }
+        if (p->kind == LC_INK_LINE) {
+            line(a, x, y, area.x + w, area.y + h, size, p->color, p->alpha);
+        } else if (p->kind == LC_INK_RECT) {
+            rect(a, x, y, w, h, size, p->color, p->alpha);
+        } else if (p->kind == LC_INK_NAME) {
+            if (p->offset < a->round.count && p->offset < LC_PLAYERS) {
+                label(a, x, y, w, size, p->color, "%s", player(a, p->offset));
+            }
+        } else if (p->offset < sizeof c->strings &&
+                   memchr(c->strings + p->offset, 0, sizeof c->strings - p->offset)) {
+            const char *str = c->strings + p->offset;
+            if (p->kind == LC_INK_IMAGE) {
+                guide_image(a, str, (LcRect){x, y, w, h}, p->alpha / 255.f);
+            } else if (p->kind == LC_INK_TEXT) {
+                label(a, x, y, w, size, p->color, "%s", str);
+            }
+        }
+    }
+    clip_content(&a->ui, start, area);
 }
 static void presentation_overlay(App *a, LcRect area) {
     LcPresentationOverlay *o = &a->prep.overlay;
@@ -925,6 +950,7 @@ static void tutorial_screen(App *a) {
     }
     if (i->game->practice.mode != LC_NO_PRACTICE) {
         label(a, 646, 158, 594, 23, T.accent, "Practice");
+        game_canvas(a, p->viewport);
         presentation_overlay(a, p->viewport);
         scene_reticle(a, p->viewport, true);
         label(a, 646, 550, 594, 18, WHITE, "%s", a->scene.hud);
@@ -1217,6 +1243,10 @@ void overlay(fw_game_t *g, const fw_view_t *v, const fw_scene_draw_t *s, fw_fram
     } else if (a->screen == STUDIO) {
         studio_overlay(a, v, factor);
     } else {
+        if (a->screen == LIVE || a->screen == PLAYBACK || a->screen == COUNTDOWN ||
+            a->screen == PAUSED) {
+            game_canvas(a, presentation_area(a));
+        }
         if (a->screen == LIVE) {
             play_labels(a, v, factor);
         }

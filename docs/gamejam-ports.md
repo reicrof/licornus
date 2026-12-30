@@ -32,3 +32,13 @@ The course shares its 0.7-unit chords between drawing and fixed-step collision. 
 The generator uses the Licornus random stream, so a seed does not reproduce .NET's exact layout. The C solver uses segment contacts and a bounded velocity step in place of PhysX. The glass cracks and zap use standard geometry and particles. Measured all roster sizes from 2 through 12 in rule tests, including timeout, restart, repair, practice and navigation. Checked full rounds with 1 and 11 bots and compared overhead captures to BallRace.png.
 
 Review caught a boundary supplied visually by the next sector that also needs collision from the near side. A regression now checks both seams at every supported roster size. Raising the host instance capacity through the existing SDK resolved a 12-seat overflow. The procedural maze and tiebreaker remain game rules. The generic media importer, label anchors and cyclic scenery are host tools. No Fieldwork files changed.
+
+## A Date With Her
+
+Use `python3 games/dating_sim/export.py /path/to/GameJam2026` to regenerate the 12 questions, 96 choices, original adult illustrations, reactions, finish cues, and six music slots. This game retains the source game's mature content. Verify rights before distribution. The supplied screenshot omits all UI except the portrait. The other elements follow DatingSimBoard and its prefab.
+
+The original registry gives the date 90 seconds. A shared hidden preference mask, private two-question theme pairs, shuffled decks, notebook, streaks, two-second lockout and elimination feed into the swim. Hold Space while moving for a stamina-dependent boost. The four moving gates collide horizontally and vertically, racers separate softly, interest controls horizontal speed, and the finish follows the prefab's per-portrait coordinates over 2.25 seconds. The bots learn from their own notebook. A round with no survivors counts as a draw. Licornus displays Best Streak as its one round badge. Unity's extra recap columns, live music pitch ramp and UI Toolkit tissue shader are absent.
+
+Tests cover 127 deals, pointer and keyboard selection, streaks, lockout, moving gates, boost, finish delay, and one- and eleven-bot matches. Use LC_REVIEW_FAST=1 with the capture recipe above for late board screens. That switch advances rules without intermediate renders or physics and is unsuitable for shots that depend on a ragdoll.
+
+Review of the 12-seat capture revealed overlapping names at crowded gates. The shared label reservation routine now handles this for both world-space and board games. Drawing, input hit tests, music selection and sprite packing stay in Licornus. The question bank, portrait transitions and swim solver stay local.

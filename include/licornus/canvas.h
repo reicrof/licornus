@@ -1,0 +1,94 @@
+#pragma once
+// Fixed-size drawing commands live in the recorded scene. No host handles or
+// frame pointers. Coordinates use a 1280 by 720 board, including in practice.
+enum { LC_INK_RECT, LC_INK_LINE, LC_INK_TEXT, LC_INK_IMAGE, LC_INK_NAME };
+typedef struct {
+    float x, y, w, h, size;
+    uint32_t color;
+    uint16_t offset;
+    uint8_t kind, alpha;
+} LcInk;
+typedef struct {
+    LcInk ink[256];
+    char strings[2048];
+    unsigned count, used;
+    bool images;
+} LcCanvas;
+
+static inline void lc_ink(LcCanvas *c, LcInk ink, const char *text) {
+    if (!c || c->count >= sizeof c->ink / sizeof *c->ink) {
+        return;
+    }
+    if (text) {
+        size_t n = strlen(text) + 1;
+        if (n > sizeof c->strings || c->used > sizeof c->strings - n) {
+            return;
+        }
+        ink.offset = (uint16_t)c->used;
+        memcpy(c->strings + c->used, text, n);
+        c->used += (unsigned)n;
+    }
+    if (ink.kind == LC_INK_IMAGE) {
+        c->images = true;
+    }
+    c->ink[c->count++] = ink;
+}
+static inline void lc_panel(LcCanvas *c, float x, float y, float w, float h, float radius, uint32_t rgb,
+                            uint8_t opacity) {
+    if (w > 0 && h > 0) {
+        lc_ink(c, (LcInk){x, y, w, h, radius, rgb, 0, LC_INK_RECT, opacity}, NULL);
+    }
+}
+static inline void lc_line(LcCanvas *c, float x, float y, float x2, float y2, float width, uint32_t rgb,
+                           uint8_t opacity) {
+    lc_ink(c, (LcInk){x, y, x2, y2, width, rgb, 0, LC_INK_LINE, opacity}, NULL);
+}
+static inline void lc_text(LcCanvas *c, float x, float y, float width, float size, uint32_t rgb,
+                           const char *fmt, ...) {
+    char t[192];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(t, sizeof t, fmt, ap);
+    va_end(ap);
+    lc_ink(c, (LcInk){x, y, width, 0, size, rgb, 0, LC_INK_TEXT, 255}, t);
+}
+static inline void lc_name(LcCanvas *c, float x, float y, float width, float size, uint32_t rgb,
+                           unsigned seat) {
+    if (seat < LC_PLAYERS) {
+        lc_ink(c, (LcInk){x, y, width, 0, size, rgb, (uint16_t)seat, LC_INK_NAME, 255}, NULL);
+    }
+}
+static inline void lc_image(LcCanvas *c, const char *image, float x, float y, float w, float h,
+                            uint8_t opacity) {
+    if (image && *image) {
+        lc_ink(c, (LcInk){x, y, w, h, 0, 0xffffff, 0, LC_INK_IMAGE, opacity}, image);
+    }
+}
+static inline bool lc_over(LcPointer p, float x, float y, float w, float h) {
+    return p.inside && p.x * 1280 >= x && p.x * 1280 < x + w && p.y * 720 >= y && p.y * 720 < y + h;
+}
+
+// Reserve label space in priority order, in logical board coordinates.
+typedef struct {
+    struct {
+        float x, y, w, h;
+    } box[LC_PLAYERS];
+    unsigned count;
+} LcLabels;
+static inline bool lc_reserve_label(LcLabels *labels, float x, float y, float w, float h) {
+    if (labels->count >= LC_PLAYERS) {
+        return false;
+    }
+    for (unsigned k = 0; k < labels->count; k++) {
+        if (x < labels->box[k].x + labels->box[k].w + 3 && x + w + 3 > labels->box[k].x &&
+            y < labels->box[k].y + labels->box[k].h + 2 && y + h + 2 > labels->box[k].y) {
+            return false;
+        }
+    }
+    unsigned i = labels->count++;
+    labels->box[i].x = x;
+    labels->box[i].y = y;
+    labels->box[i].w = w;
+    labels->box[i].h = h;
+    return true;
+}

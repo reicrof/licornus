@@ -21,12 +21,15 @@ def import_media(folder, project):
                         images/'tutorial.png'], check=True)
     if (folder/'sounds.json').is_file():
         convert(folder, project)
+    tracks = list(enumerate(media.get('tracks', []), 1))
     if 'music' in media:
+        tracks.append(('', media['music']))
+    for slot, track in tracks:
         audio = assets / 'audio'
         audio.mkdir(exist_ok=True, parents=True)
-        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', project/'Assets'/media['music'],
+        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', project/'Assets'/track,
                         '-vn', '-ar', '48000', '-ac', '2', '-c:a', 'libvorbis', '-q:a', '4',
-                        audio/'music.ogg'], check=True)
+                        audio/f'music{slot}.ogg'], check=True)
 
 
 if __name__ == '__main__':

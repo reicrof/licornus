@@ -123,6 +123,8 @@ void stop_local(App *a) {
     memset(a->audioAssets, 0, sizeof a->audioAssets);
     a->audioLoadIndex = 0;
     a->audioLoadFailed = false;
+    memset(a->tracks, 0, sizeof a->tracks);
+    a->musicSlot = a->loadedTracks = 0;
     a->localAudio = NULL;
     a->localSound = a->localMusic = NULL;
     if (a->audio && a->song) {
@@ -241,7 +243,39 @@ bool audio_prepare(App *a) {
     return changed || previous != a->prep.context.resources;
 }
 
+// Additional music slots are optional like music.ogg. Decode each at most once,
+// on first use. A rewound round reselects its track on the next live tick.
+static void select_track(App *a, unsigned slot) {
+    if (!a->localAudio || slot > LC_MUSIC_SILENT || slot == a->musicSlot) {
+        return;
+    }
+    a->musicSlot = slot;
+    const fw_audio_clip_t *clip = a->localMusic;
+    if (slot == LC_MUSIC_SILENT) {
+        clip = NULL;
+    } else if (slot) {
+        if (!(a->loadedTracks & (1u << slot))) {
+            a->loadedTracks |= 1u << slot;
+            char path[650];
+            SDL_PathInfo stat;
+            SET(path, "%s/assets/audio/music%u.ogg", current(a)->dir, slot);
+            if (SDL_GetPathInfo(path, &stat)) {
+                a->tracks[slot - 1] = fw_audio_load(a->localAudio, path);
+            }
+        }
+        if (!a->tracks[slot - 1]) {
+            return;
+        }
+        clip = a->tracks[slot - 1];
+    }
+    fw_audio_stop_bus(a->localAudio, MUSIC_BUS);
+    fw_audio_voice_gain(a->audio, a->song, clip || slot == LC_MUSIC_SILENT ? 0 : .24f, 300);
+    if (clip) {
+        fw_audio_play(a->localAudio, MUSIC_BUS, clip, .27f, true);
+    }
+}
 void round_sounds(App *a) {
+    select_track(a, a->round.music);
     LcRound *r = &a->round;
     r->sound[sizeof r->sound - 1] = 0;
     for (char *id = r->sound; id && *id;) {

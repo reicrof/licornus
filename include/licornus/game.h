@@ -11,6 +11,7 @@
 #include "input.h"
 #include "audio.h"
 #define LC_PLAYERS 12
+#include "canvas.h"
 #define LC_PI 3.14159265f
 #define LC_BOXES 768
 #define LC_RADIAL_LIMIT 6144
@@ -161,6 +162,7 @@ typedef struct {
     // leave this tail zeroed, so their scenes retain their original layout.
     unsigned radialFirst, radialLength, radialCopies, labelOnly;
     bool boardView;
+    LcCanvas canvas;
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -205,7 +207,9 @@ typedef struct {
     bool firstPerson;
     bool fallRequested;
     LcAudioFrame audio; /* host snapshot; read only */
+    unsigned music; // zero for music.ogg, 1..8 for musicN.ogg, or LC_MUSIC_SILENT
 } LcRound;
+enum { LC_MUSIC_SILENT = 9 };
 static inline LcInput lc_input(const LcRound *r) {
     return (LcInput){.held = r->held,
                      .pressed = r->pressed,

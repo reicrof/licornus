@@ -344,7 +344,21 @@ static void touches(unsigned i) {
     }
 }
 int main(void) {
+    LcLabels labels = {0};
+    assert(lc_reserve_label(&labels, 100, 12, 60, 20));
+    assert(!lc_reserve_label(&labels, 101, 10, 80, 20));
+    assert(lc_reserve_label(&labels, 101, 34, 20, 20));
     LcScene board = {0};
+    LcPointer cursor = {.x = .5f, .y = .5f, .inside = true};
+    assert(lc_over(cursor, 640, 360, 1, 1) && !lc_over(cursor, 0, 0, 640, 360));
+    lc_image(&board.canvas, "card", 0, 0, 100, 200, 255);
+    lc_text(&board.canvas, 0, 0, 90, 16, 0xffffff, "%d", 42);
+    assert(board.canvas.images && board.canvas.ink[1].offset == 5);
+    assert(!strcmp(board.canvas.strings + board.canvas.ink[1].offset, "42"));
+    for (int j = 0; j < 300; ++j) {
+        lc_panel(&board.canvas, 0, 0, 10, 20, 0, 0xffffff, 127);
+    }
+    assert(board.canvas.count == 256 && board.canvas.used == 8);
     assert(!lc_radial_copies(&board, 0, 6));
     lc_box(&board, 2, 0, 0, 1, 1, 1, 0xffffff);
     assert(!lc_radial_copies(&board, 0, 33));

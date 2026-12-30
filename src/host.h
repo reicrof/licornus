@@ -305,6 +305,8 @@ typedef struct {
     LcAudioAsset audioAssets[MAX_MIXED_EFFECTS];
     int audioLoadIndex;
     bool audioLoadFailed;
+    const fw_audio_clip_t *tracks[LC_MUSIC_SILENT - 1];
+    unsigned loadedTracks, musicSlot;
     PendingCue pending[LC_PENDING_CUES];
     unsigned pendingCount;
     const fw_audio_clip_t *localSound, *localMusic, *effects[MAX_MIXED_EFFECTS];

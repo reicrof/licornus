@@ -523,3 +523,9 @@ Set `scene->boardView` to keep the status panel in the side margin and disable c
 For a circular stage, remember `unsigned first = scene->boxes`, submit one sector with normal box helpers and call `lc_radial_copies(scene, first, sectors)` before drawing anything else. It returns false for invalid ranges, counts outside 2–32, more than 6,144 instances or a second group in the same scene. The count includes the original. Replays store the source sector. Collisions and any sector-specific gameplay stay in the game.
 
 Use `python3 tools/gamejam.py games/ball_race /path/to/GameJam2026` to refresh a port's cover, tutorial image and optional audio from its media.json and sounds.json. Paths in media.json are relative to the original Assets directory.
+
+## Screen-space games
+
+Use the scene's `canvas` for an in-world scoreboard or a whole board. `lc_panel`, `lc_line`, `lc_text`, `lc_name` and `lc_image` accept 1280 × 720 logical coordinates. `lc_over` tests the corresponding pointer rectangle in play and embedded practice. Each recorded frame owns up to 256 commands and 2048 bytes of strings. A full buffer drops the next command safely. Names resolve from the roster. Images come from the same 16 declared `images.*` slots as tutorial illustrations. Keep the top right corner free for Pause. See dating_sim for the complete flow.
+
+Music defaults to the optional `assets/audio/music.ogg`. Games with phase changes can include `music1.ogg` through `music8.ogg` and set `r->music` to the desired number in simulation. Start numbered tracks at 1. Use LC_MUSIC_SILENT for a silent finish. The host decodes slots on demand and caches them until leaving the game. No mixer handle belongs in a game's state.

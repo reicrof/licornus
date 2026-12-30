@@ -1572,6 +1572,17 @@ static void review_game(fw_game_t *g, const char *id) {
             fw_game_exit(g, 0);
             return;
         }
+        // Optional rules-only fast forward for late board states. Leave the
+        // last step to the normal capture path. Do not use for physics shots.
+        if (getenv("LC_REVIEW_FAST")) {
+            unsigned goal = review_tick();
+            while (a->round.tick + 1 < goal && a->round.winner == -1) {
+                if (getenv("LC_REVIEW_ACTION") && !(a->round.tick % 12)) {
+                    a->round.pressed |= ACTION;
+                }
+                sample_round(a);
+            }
+        }
         if (getenv("LC_REVIEW_ACTION") && !(a->round.tick % 12)) {
             a->round.pressed |= ACTION;
         }

@@ -577,7 +577,9 @@ void preparation_atlas(fw_game_t *g) {
     Item *i = current(a);
     bool presentation = (a->screen == HOW || a->screen == COUNTDOWN) && !in_playground(a);
     const fw_sprite_atlas_t *atlas = a->menuAtlas;
-    if (presentation && i && i->imageCount) {
+    bool board = (a->screen == LIVE || a->screen == PLAYBACK || a->screen == PAUSED) &&
+                 a->scene.canvas.images;
+    if ((presentation || board) && i && i->imageCount) {
         if (!i->pregameAtlas) {
             char path[768];
             SET(path, "%s/assets/tutorial.png", i->dir);
