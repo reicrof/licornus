@@ -103,34 +103,28 @@ static void react(Table *t, LcRound *r, int i, int direction) {
     }
 }
 static void reveal(Table *t, LcRound *r) {
-    unsigned top = 0, best = 0;
-    int winner = -2;
+    unsigned alive = 0;
     for (int i = 0; i < t->count; i++) {
         Seat *s = t->seats + i;
-        if (s->score > top) {
-            top = s->score;
-        }
-        if (s->out) {
-            continue;
-        }
-        if (winner == -2 || s->score > best) {
-            winner = i;
-            best = s->score;
-        } else if (s->score == best) {
-            winner = -1;
+        lc_points(r, i, s->score);
+        if (!s->out) {
+            alive |= 1u << i;
         }
     }
-    if (top) {
-        for (int i = 0; i < t->count; i++) {
-            if (t->seats[i].score == top) {
-                lc_badge(r, i);
-            }
+    unsigned best = lc_leaders(r, ~0u);
+    unsigned survivors = lc_leaders(r, alive);
+    t->winner = -2;
+    for (int i = 0; i < t->count; i++) {
+        if ((best & (1u << i)) && t->seats[i].score) {
+            lc_badge(r, i);
+        }
+        if (survivors == (1u << i)) {
+            t->winner = i;
         }
     }
-    t->winner = winner < 0 ? -2 : winner;
     t->phase = FINISHED;
     t->until = r->time + 2.5f;
-    lc_highlight(r, t->winner, winner < 0 ? "Tied hands" : "Top hands", 150);
+    lc_highlight(r, t->winner, t->winner < 0 ? "Tied hands" : "Top hands", 150);
 }
 static void turn(Table *t, LcRound *r) {
     if (t->phase == FINISHED) {

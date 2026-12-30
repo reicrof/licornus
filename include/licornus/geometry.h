@@ -14,6 +14,13 @@ static inline LcXZ lc_direction(LcXZ a) {
     float len = lc_length(a);
     return len > .0001f ? lc_mul(a, 1 / len) : (LcXZ){0};
 }
+static inline LcXZ lc_limit(LcXZ v, float maximum) {
+    if (!(maximum > 0)) {
+        return (LcXZ){0};
+    }
+    float len = lc_length(v);
+    return len > maximum ? lc_mul(v, maximum / len) : v;
+}
 static inline LcXZ lc_forward(float a) { return (LcXZ){sinf(a), cosf(a)}; }
 static inline float lc_bearing(LcXZ a) { return atan2f(a.x, a.z); }
 static inline LcXZ lc_reflect(LcXZ a, LcXZ normal) {

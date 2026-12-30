@@ -344,6 +344,17 @@ static void touches(unsigned i) {
     }
 }
 int main(void) {
+    assert(lc_limit((LcXZ){3, 4}, 10).x == 3);
+    assert(lc_limit((LcXZ){3, 4}, 2.5f).z == 2);
+    assert(lc_limit((LcXZ){3, 4}, -1).z == 0);
+    LcRound result = {.count = 3, .winner = -1};
+    lc_points(&result, 0, -2);
+    lc_points(&result, 1, 0);
+    lc_points(&result, 2, 0);
+    assert(lc_leaders(&result, 1) == 1 && lc_leaders(&result, 7) == 6);
+    lc_share_win(&result, lc_leaders(&result, 7));
+    lc_win(&result, 0);
+    assert(lc_winners(&result) == 6 && result.winner == 1);
     LcLabels labels = {0};
     assert(lc_reserve_label(&labels, 100, 12, 60, 20));
     assert(!lc_reserve_label(&labels, 101, 10, 80, 20));

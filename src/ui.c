@@ -591,8 +591,18 @@ static void roster(App *a, int x, int y, bool score) {
         int top = y + 36 * i;
         rect(a, x, top + 5, 15, 15, 5, a->colors[i], 255);
         label(a, x + 27, top, 162, 17, WHITE, "%s", player(a, i));
-        if (score) {
+        if (score && a->screen == BALLOT) {
             label(a, x + 207, top, 60, 18, T.accent, "%d", a->wins[i]);
+        } else if (score) {
+            unsigned wins = lc_winners(&a->round);
+            bool final = a->screen == CHAMPION;
+            if (!final && (a->round.pointMask & (1u << i))) {
+                label(a, x + 197, top, 85, 17, WHITE, "%d", a->round.points[i]);
+            }
+            if (final ? a->wins[i] >= a->target : (wins & (1u << i)) != 0) {
+                label(a, x + 350, top, 55, 16, T.accent, "Win");
+            }
+            label(a, x + 285, top, 53, 18, T.accent, "%d", a->wins[i]);
         }
     }
 }
@@ -1134,7 +1144,20 @@ static void screens(App *a) {
         bool final = a->screen == CHAMPION;
         int w = final ? a->champion : a->round.winner;
         tag(a, 78, 97, final ? "PARTY CHAMPION" : "ROUND RESULTS");
-        label(a, 75, 152, 671, 66, T.accent, "%s%s", player(a, w), w < 0 ? "" : " wins!");
+        unsigned mask = lc_winners(&a->round);
+        if (final) {
+            mask = 0;
+            for (int k = 0; k <= a->bots; ++k) {
+                if (a->wins[k] >= a->target) {
+                    mask |= 1u << k;
+                }
+            }
+        }
+        if (mask & (mask - 1)) {
+            label(a, 75, 152, 671, 66, T.accent, "Shared victory");
+        } else {
+            label(a, 75, 152, 671, 66, T.accent, "%s%s", player(a, w), w < 0 ? "" : " wins!");
+        }
         if (!final) {
             label(a, 78, 269, 605, 27, WHITE, "%s", i->title);
             int row = 0;
@@ -1149,7 +1172,11 @@ static void screens(App *a) {
                 label(a, 78, 535, 650, 18, MUTED, "%s", i->description);
             }
         }
-        tag(a, 829, 94, "STANDINGS   /   WINS");
+        tag(a, 829, 94, "STANDINGS");
+        if (!final && a->round.pointMask) {
+            tag(a, 1026, 94, "POINTS");
+        }
+        tag(a, 1114, 94, "WINS");
         roster(a, 829, 148, true);
         if (!final) {
             button(a, 78, 601, 310, 62, a->party ? CONTINUE : REPLAY, 0, true,

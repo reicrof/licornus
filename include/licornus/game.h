@@ -171,6 +171,7 @@ typedef struct {
     LcAttachment mount[128];
     unsigned scoredLabels;
     int labelScore[LC_PLAYERS];
+    float boardLight; // positive for flat lighting on an orthographic board
 } LcScene;
 
 // Repeat the most recently submitted group of boxes about the world Y axis.
@@ -223,6 +224,8 @@ typedef struct {
     bool fallRequested;
     LcAudioFrame audio; /* host snapshot; read only */
     unsigned music; // zero for music.ogg, 1..8 for musicN.ogg, or LC_MUSIC_SILENT
+    int points[LC_PLAYERS];
+    unsigned pointMask, winners;
 } LcRound;
 enum { LC_MUSIC_SILENT = 9 };
 static inline LcInput lc_input(const LcRound *r) {
@@ -297,6 +300,49 @@ static inline void lc_win(LcRound *r, int p) {
     if (r->winner == -1) {
         r->winner = p;
     }
+}
+// The original winner field still signals completion to older hosts and tests.
+static inline unsigned lc_winners(const LcRound *r) {
+    if (r->winner < 0 || r->winner >= LC_PLAYERS) {
+        return 0;
+    }
+    return r->winners ? r->winners : (1u << r->winner);
+}
+static inline void lc_share_win(LcRound *r, unsigned seats) {
+    if (r->winner != -1 || r->count > LC_PLAYERS) {
+        return;
+    }
+    r->winners = seats & ((1u << r->count) - 1);
+    for (unsigned k = 0; k < r->count; ++k) {
+        if (r->winners & (1u << k)) {
+            lc_win(r, k);
+            return;
+        }
+    }
+    lc_win(r, -2);
+}
+static inline void lc_points(LcRound *r, unsigned seat, int points) {
+    if (seat < r->count && seat < LC_PLAYERS) {
+        r->pointMask |= 1u << seat;
+        r->points[seat] = points;
+    }
+}
+static inline unsigned lc_leaders(const LcRound *r, unsigned eligible) {
+    unsigned leaders = 0;
+    int best = 0;
+    for (unsigned k = 0; k < r->count && k < LC_PLAYERS; ++k) {
+        if (!(eligible & r->pointMask & (1u << k))) {
+            continue;
+        }
+        if (!leaders || r->points[k] > best) {
+            best = r->points[k];
+            leaders = 0;
+        }
+        if (r->points[k] == best) {
+            leaders |= 1u << k;
+        }
+    }
+    return leaders;
 }
 static inline void lc_badge(LcRound *r, unsigned p) {
     if (p < r->count) {

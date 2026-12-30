@@ -1,0 +1,1 @@
+Audio and background from the supplied GameJam2026 DoubleDBounce resource folder. The source paths are in sounds.json, media.json and export.py. Check rights for the soundtrack, game sound samples and background before public distribution.

@@ -84,6 +84,16 @@ class Library:
         self.meshes[name]["primitives"].append(dict(attributes=attrs, indices=ix, material=len(materials)))
         materials.append(dict(name=name, pbrMetallicRoughness=pbr))
 
+    def shape_keys(self, name, deltas):
+        """Attach up to four ordered position deltas to a single rigid primitive."""
+        mesh = self.meshes[name]
+        primitive, = mesh["primitives"]
+        n = self.doc["accessors"][primitive["attributes"]["POSITION"]]["count"]
+        if not 1 <= len(deltas) <= 4 or any(len(d) != n for d in deltas.values()):
+            raise ValueError(f"Unexpected shape keys for {name}")
+        mesh["extras"] = {"targetNames": list(deltas)}
+        primitive["targets"] = [{"POSITION": self.stream(d,3)} for d in deltas.values()]
+
     def save(self, path):
         self.doc["buffers"] = [dict(byteLength=len(self.data))]
         raw = json.dumps(self.doc).encode()

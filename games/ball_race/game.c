@@ -129,8 +129,7 @@ static bool drive(Ball *b, const Course *c, LcXZ input, LcRound *r, unsigned sea
     bool active = lc_dot(input, input) > 0;
     if (r->time - b->lastHit >= .12f) {
         LcXZ delta = lc_sub(lc_mul(input, 7), b->velocity);
-        b->velocity = lc_add(b->velocity,
-                             lc_mul(lc_direction(delta), fminf(lc_length(delta), dt * (active ? 32 : 48))));
+        b->velocity = lc_add(b->velocity, lc_limit(delta, dt * (active ? 32 : 48)));
     }
     b->at = lc_add(b->at, lc_mul(b->velocity, dt));
     float speed = lc_length(b->velocity);

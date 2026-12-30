@@ -541,3 +541,11 @@ Music defaults to the optional `assets/audio/music.ogg`. Games with phase change
 `lc_trapdoor(s, x, z, outwardYaw, open)` draws the shared two-leaf pit relative to the actor. Supply a normalized opening fraction. The caller owns the timer and the seat's fall distance. `lc_confetti(s, x, z, seconds, rgb, sparks)` emits a timed burst. Both services are appended to Runtime 1. Door, fire and screams live in the shared audio library under door, flame and cry0 through cry11. See assets/audio/Elimination-Credits.md.
 
 Use `lc_score_label(scene, seat, points)` to include an integer total in a player's nameplate. It works with both a scene actor and an explicit `lc_player_label` position and uses the same overlap handling.
+
+## Scoring and flat artwork
+
+Call `lc_points(round, seat, value)` to populate a results column. `lc_leaders(round, eligibleMask)` returns every top-scoring eligible seat, including negative and tied scores. Use `lc_win` for a single winner or draw and `lc_share_win` to give each selected seat one win. Empty masks draw. Party Mode recognizes simultaneous champions. PachiPachi resolves ties as a draw and DoubleDBounce shares them.
+
+For 2D art submitted through rigid parts, set boardView and a positive boardLight on the scene to use uniform ambient light. The default zero keeps regular stage lighting. `Library.shape_keys` exports up to four ordered position deltas. Assign their weights on the prop in draw.
+
+Use `lc_limit(v, maximum)` for bounded movement or impulses in a plane. It preserves direction and returns zero for a nonpositive bound.

@@ -793,6 +793,12 @@ void scene(const fw_scene_context_t *ctx, fw_scene_draw_t *out) {
         env->sun.cast_shadows = true;
     }
     if (s->boardView) {
+        if (s->boardLight > 0) {
+            float level = fminf(4, s->boardLight);
+            env->ambient = fw_vec3(level, level, level);
+            env->sun.color = fw_vec3(0, 0, 0);
+            env->skylight = FW_SKYLIGHT_OFF;
+        }
         env->sun.cast_shadows = false;
         env->fog_strength = 0;
     }

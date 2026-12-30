@@ -212,9 +212,12 @@ void countdown(fw_game_t *g) { preparation_start(g); }
 static void reward(App *a) {
     LcRound *r = &a->round;
     Item *i = current(a);
-    if (r->winner >= 0 && r->winner < (int)r->count) {
-        if (++a->wins[r->winner] >= a->target && a->party) {
-            a->champion = r->winner;
+    unsigned winners = lc_winners(r);
+    for (unsigned j = 0; j < r->count && j < LC_PLAYERS; ++j) {
+        if (winners & (1u << j)) {
+            if (++a->wins[j] >= a->target && a->party && a->champion < 0) {
+                a->champion = (int)j;
+            }
         }
     }
     if (r->badges & 1) {
@@ -435,7 +438,7 @@ void update(fw_game_t *g, bool paused) {
             a->play = -1;
             a->frame = 0;
             a->screen = a->best.frames ? PLAYBACK : RESULT;
-            if (a->round.winner == 0) {
+            if (lc_winners(&a->round) & 1) {
                 play_feedback(a, a->win);
             }
         } else {

@@ -64,3 +64,13 @@ Rebuild with `python3 games/pachi_pachi/export.py /path/to/GameJam2026`. The sup
 Verified neighbor logic, button order, self-passes, points, simultaneous input, timeout ties, practice reset and perfect play with 3 through 12 seats. Compared the eight-seat circle and captured the instruction sequence separately. Ran the minimum and maximum host rosters, plus Quick Tap and the runtime conformance suite with rendering.
 
 Review found a retry late in practice could inherit the original session's 120-second deadline. Each retry now starts a fresh clock. The shared nameplate renderer can show per-player point totals and preserves Unicode names. The neighbor and timer logic remains local to PachiPachi. Corrected the demonstration seating to show away and toward on the proper sides.
+
+## DoubleDBounce
+
+Reimport with `python3 games/double_d_bounce/export.py /path/to/GameJam2026`. The original two-dimensional artwork uses flat primitives, including the round player markers, and has no character rig. The exporter builds the cubic trampoline, heart, face, marker, bubble and background as named parts. Four morph targets keep the landing edge fixed while impact and lateral displacement change the lower contour. The supplied project contains the image, music, bounce, ring and gasp recordings. Verify rights before distribution.
+
+The generator matches the source seed mixer, paired width and height, 24-slot ring and extra heart waves. The 60 Hz rule step uses the original 160 ms jump buffer, 120 ms compression interval, acceleration, bounded crowd shove, spring load, bubble drift and launch adjustment. README and ready text describe a three-second rescue delay and a helper. BounceSimulation, BouncePractice and the RescueIsImmediateAndRequiresLivingEligibleContact test implement immediate rescues and solo practice with a two-second reset. The port follows those executable references. Jumps use quiet and boosted samples in place of continuously ramping playback gain.
+
+One point per full second alive, five per heart and 15 for no deaths. Lovable recognizes every top heart collector. All high scorers share round credit. Verified the four measured launch heights to within 0.005 units, negative and positive pairs, pickups, contact rescue, score bonuses, shared wins, twelve crowded runs, full roster extremes and offscreen captures.
+
+Review moved velocity limiting into lc_limit for Ball Race and the spring simulation and checked short, clipped and negative bounds centrally. The vote screen keeps its compact win tally. Points and winner labels appear on results. Compared board exposure at tick 173 after tuning the background for the host's lighting.
