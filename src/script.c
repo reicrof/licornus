@@ -1,5 +1,6 @@
 #include "host.h"
 #include "studio.h"
+#include "body_physics_checks.h"
 static void fail(fw_game_t *g, const char *why) {
     App *a = g->state;
     fprintf(stderr, "FAIL: %s (%s), tick %d, screen %d\n", why, a->notice, a->clock, a->screen);
@@ -29,6 +30,7 @@ static bool studio_click(fw_game_t *g, int code, int arg) {
     return false;
 }
 static void inspect_studio(fw_game_t *g) {
+    static fw_vec3_t beforeImpulse;
     App *a = g->state;
     if (a->clock == 1) {
         if (!getenv("LICORNUS_EXPORT_DIR")) {
@@ -100,6 +102,9 @@ static void inspect_studio(fw_game_t *g) {
             fail(g, s->notice);
             return;
         }
+        if (!fw_ragdoll_center(s->world, s->body, &beforeImpulse)) {
+            return fail(g, "impulse starting centre");
+        }
         if (!studio_click(g, ST_KICK, 0)) {
             fail(g, "impulse button");
             return;
@@ -107,11 +112,15 @@ static void inspect_studio(fw_game_t *g) {
         break;
     case 12: {
         fw_vec3_t p;
-        if (!s->world || !fw_ragdoll_center(s->world, s->body, &p) || !isfinite(p.y) || p.y < .86f) {
-            fail(g, "impulse response");
-            return;
+        if (!s->world || !fw_ragdoll_center(s->world, s->body, &p) || !isfinite(p.x + p.y + p.z)) {
+            return fail(g, "impulse response");
         }
-        printf("Impulse centre %.3f %.3f %.3f\n", p.x, p.y, p.z);
+        // Test motion in the impulse direction, independent of the centre height.
+        float travel = (p.x - beforeImpulse.x) * cosf(s->yaw) + (p.z - beforeImpulse.z) * sinf(s->yaw);
+        printf("Impulse centre %.3f %.3f %.3f, directed travel %.3f m\n", p.x, p.y, p.z, travel);
+        if (!isfinite(travel) || travel < .01f) {
+            return fail(g, "impulse response");
+        }
         break;
     }
     case 15:
@@ -290,6 +299,9 @@ static void studio_check(fw_game_t *g) {
             return;
         }
         Studio *s = a->studio;
+        if (!body_physics_check(a->avatar->rig, s->scratch)) {
+            return fail(g, "shared body physics");
+        }
         for (int i = 0; i < s->clipCount; i++) {
             studio_action(g, ST_CLIP, i);
             if (!s->duration) {

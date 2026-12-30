@@ -1,4 +1,5 @@
 #include "studio.h"
+#include "body_physics.h"
 
 void studio_end_physics(Studio *s) {
     if (s->world) {
@@ -33,51 +34,11 @@ static const char *fit(Studio *s, const fw_rig_t *rig, const fw_ragdoll_rig_t **
             visited[k] = 1;
             progress = true;
             attached[k] = parent < 0 ? -1 : attached[parent];
-            const char *bone = fw_rig_joint_name(rig, k);
-            fw_ragdoll_part_t p = {.bone = bone,
-                                   .damping = 3,
-                                   .parent =
-                                       attached[k] < 0 ? FW_RAGDOLL_NO_PARENT : (unsigned)attached[k]};
-            p.joint.type = FW_JOINT_BALL;
-            p.joint.limits = fw_joint_range(-.65f, .65f);
-            p.joint.limits.swing = true;
-            p.joint.limits.cone = 1.15f;
-            if (parent < 0) {
-                p.shape = (fw_shape_t){.type = FW_COLLIDER_BOX, .size = {.29f, .175f, .19f}};
-            } else if (strstr(bone, "Head")) {
-                p.shape =
-                    (fw_shape_t){.type = FW_COLLIDER_SPHERE, .radius = .20f, .center = {0, .055f, .01f}};
-                p.joint.limits.cone = .56f;
-            } else if (strstr(bone, "Chest") || strstr(bone, "Spine")) {
-                p.shape = (fw_shape_t){
-                    .type = FW_COLLIDER_BOX, .size = {.241f, .133f, .163f}, .center = {0, .067f, 0}};
-                p.joint.limits.cone = .37f;
-            } else if (strstr(bone, "Hand") || strstr(bone, "Foot")) {
-                bool foot = strstr(bone, "Foot") != NULL;
-                p.shape = (fw_shape_t){.type = FW_COLLIDER_BOX,
-                                       .size = {.093f, .085f, foot ? .20f : .094f},
-                                       .center = {0, foot ? -.055f : 0, foot ? .05f : 0}};
-                p.joint.limits.cone = .58f;
-            } else if (strstr(bone, "Arm") || strstr(bone, "Leg")) {
-                for (unsigned child = 0; child < count; child++) {
-                    if (fw_rig_parent(rig, child) == (int)k) {
-                        p.end = fw_rig_joint_name(rig, child);
-                        break;
-                    }
-                }
-                if (!p.end) {
-                    continue;
-                }
-                p.radius = strstr(bone, "Leg") ? .072f : .052f;
-                if (strstr(bone, "Lower")) {
-                    p.joint.type = FW_JOINT_HINGE;
-                    p.joint.axis = strstr(bone, "Leg") ? fw_vec3(1, 0, 0)
-                                                       : fw_vec3(0, strstr(bone, "Right") ? -1 : 1, 0);
-                    p.joint.limits = fw_joint_range(-.15f, 2.40f);
-                }
-            } else {
+            fw_ragdoll_part_t p;
+            if (!body_physics_part(rig, k, &p)) {
                 continue;
             }
+            p.parent = attached[k] < 0 ? FW_RAGDOLL_NO_PARENT : (unsigned)attached[k];
             if (used == FW_RAGDOLL_PARTS) {
                 return "Too many physical parts";
             }

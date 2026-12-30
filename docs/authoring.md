@@ -93,6 +93,8 @@ Only install trusted code. Native libraries share the process and its permission
 
 ## Assets
 
+The shared body uses a skull-centered head sphere and mass concentrated in the torso and thighs. Joint drives provide passive resistance, with separate neck, spine, shoulder, hip, wrist and ankle limits. Elbows and knees are hinges with minimal backward travel. These settings live in `src/body_physics.h`. `--studio-test` checks both head meshes, transformed collider placement, head mass, joint travel and settling.
+
 Use stable, case-sensitive IDs. A leaf name has up to 31 ASCII letters, digits or underscores. Face IDs start with a lowercase letter and accept lowercase letters, digits, underscores and hyphens. Declare necessary items in `requires.assets` and extras in `optionalAssets`. Declare only features used by the game. Current feature names are `humanoid.hands`, `race_movement` and `trails`. The latter two describe capabilities used by the reference games. Their rules and collision policy remain game code.
 
 | Manifest ID | File or lookup |
