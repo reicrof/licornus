@@ -182,7 +182,7 @@ The build discovers `games/*/game.json`. Use `zig build -Dexternal=quick_tap` to
 
 ### Fieldwork SDK
 
-Use the [Fieldwork integration worktree](docs/fieldwork-integration.md#reproducing-this-build) based on `98a18dc` with scrolling and surface overlays (engine plugin ABI 87, Licornus SDK 6). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
+Use the [Fieldwork integration worktree](docs/fieldwork-integration.md#reproducing-this-build) at `aea3ed9` on `licornus/ports-main` (engine plugin ABI 87, Licornus SDK 6). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
 
 | Input | Override | Default |
 | --- | --- | --- |

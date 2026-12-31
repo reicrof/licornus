@@ -2,36 +2,17 @@
 
 ## Reproducing this build
 
-Use Fieldwork main at `98a18dc` with just the scrolling and surface overlay changes from `licornus/playtest-scroll` at `8133c0e`. Main supplies the F11 snapshot writer, synchronized audio and pose capture APIs. The playtest branch supplies scroll clipping and overlays for displaced surfaces. The combined SDK uses engine plugin ABI 87 and Licornus ABI 6.
+Use [Fieldwork `aea3ed9`](https://github.com/reicrof/fieldwork/commit/aea3ed9e3c11e5868f0685cc1e8bad1727d5dd38) from the `licornus/ports-main` branch. This revision combines the F11 snapshot writer, synchronized audio and pose capture APIs with scroll clipping and overlays for displaced surfaces. It uses engine plugin ABI 87 and Licornus ABI 6.
 
-To prepare a separate worktree, run the following in a Bash shell from a Fieldwork clone with both commits. The filter selects only the scrolling and surface hunks where both revisions changed the same file.
+To create a separate worktree, run these commands in a Fieldwork clone with `origin` pointing to the Fieldwork repository.
 
-```bash
-set -eo pipefail
-base=98a18dc5f93d2a58b285937aebb50c96de8bd4a9
-ports=8133c0e9560b284e55622ef466f796829c2c0a03
-git worktree add --detach ../fieldwork-ports-main "$base"
-cd ../fieldwork-ports-main
-git diff --no-color --no-ext-diff "$base" "$ports" -- \
-  shaders/{layer.frag,material.glsl,overlays.glsl,ui.vert,wet_layer.frag} \
-  src/fieldwork/{ui.h,ui/ui_widgets.c,surface_layer.h} \
-  src/fieldwork/rendering/{renderer_layers.c,renderer_shadow.c} \
-  docs/surface-layers.md test/tests/{rigid,ui_widgets}.c | git apply
-# Keep the current F11 panel, linear UI atlas and lighting in these four files.
-git diff --no-color --no-ext-diff --diff-algorithm=myers -U1 "$base" "$ports" -- \
-  shaders/ui.frag src/fieldwork/rendering/{renderer.c,renderer_internal.h} docs/interface.md |
-  awk '
-    function emit() { if (keep) printf "%s", hunk }
-    /^diff --git / || /^@@ / { emit(); hunk = ""; keep = /^diff --git / }
-    /^\+.*(Scrolling a viewport|reveal|offsetof\(fw_ui_quad_t, color_glyph\)|gpu_draw_layers\()/ { keep = 1 }
-    { hunk = hunk $0 "\n" }
-    END { emit() }
-  ' | git apply
-git diff --check
-export FIELDWORK_TREE="$PWD"
+```sh
+git fetch origin licornus/ports-main
+git worktree add --detach ../fieldwork-ports-main aea3ed9e3c11e5868f0685cc1e8bad1727d5dd38
+export FIELDWORK_TREE="$(cd ../fieldwork-ports-main && pwd)"
 ```
 
-The resulting diff touches 17 files with 284 insertions and 26 deletions. Return to the Licornus checkout in the same shell and follow the [SDK build commands](../README.md#fieldwork-sdk) for Zig 0.16.0. Both targets disable the sample and networking and enable the CJK font pack. Build the Windows and Linux libraries, headers and shaders from this same tree.
+Return to the Licornus checkout in the same shell and follow the [SDK build commands](../README.md#fieldwork-sdk) for Zig 0.16.0. Both targets disable the sample and networking and enable the CJK font pack. Build the Windows and Linux libraries, headers and shaders from this same tree.
 
 The selector and tutorial each keep a Fieldwork scroll state. The host draws only the visible catalog rows, clips their artwork and hit regions together, and reserves a separate strip for the countdown digits. The tutorial scrolls independently of the interactive practice viewport and fixed controls. See the Fieldwork interface guide for `fw_ui_scroll_update`, `fw_ui_scroll_event` and `fw_ui_scroll_clip`.
 
