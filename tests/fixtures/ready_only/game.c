@@ -1,4 +1,5 @@
 #include <licornus/game.h>
+typedef struct { float value; } LiveState;
 #undef NDEBUG /* Fixture checks also run in optimized SDK packages. */
 #include <assert.h>
 /* Preparation readiness also works when there is no practice state. */
@@ -21,7 +22,7 @@ static LcConfigureResult configure(const LcPregameContext *c, const LcTutorialAc
 static void initialize(void *state, LcRound *r, const LcPregameContext *context) {
     const LcSettings *settings = &context->settings;
     assert(!r->practice && settings->round.value[0] == 1);
-    *(float *)state = settings->round.value[0];
+    ((LiveState *)state)->value = settings->round.value[0];
 }
 static void step(void *state, LcRound *r) {
     (void)state;
@@ -29,8 +30,8 @@ static void step(void *state, LcRound *r) {
 }
 static void draw(const void *state, const LcRound *r, LcScene *scene) {
     assert(!r->practice);
-    lc_camera(scene, 320 + *(const float *)state, 2, 5, 0, -.2f, .8f);
+    lc_camera(scene, 320 + ((const LiveState *)state)->value, 2, 5, 0, -.2f, .8f);
 }
-LC_GAME(.id = "ready_only", .state_size = sizeof(float), .step = step, .draw = draw,
+LC_GAME(.id = "ready_only", .state_size = sizeof(LiveState), .step = step, .draw = draw,
         .initialize = initialize, .configure = configure, .ready = ready,
         .practice = {.mode = LC_NO_PRACTICE}, .badge = "", .description = "")

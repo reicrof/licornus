@@ -1,4 +1,5 @@
 #include <licornus/game.h>
+typedef struct { unsigned value; } LiveState;
 #undef NDEBUG
 #include <assert.h>
 
@@ -85,11 +86,11 @@ static void initialize(void *data, LcRound *r, const LcPregameContext *context) 
     const LcSettings *s = &context->settings;
     (void)s;
     assert(r->count == 2);
-    *(unsigned *)data = 0x5678;
+    ((LiveState *)data)->value = 0x5678;
 }
-static void step(void *data, LcRound *r) { assert(*(unsigned *)data == 0x5678 && r->count == 2); }
+static void step(void *data, LcRound *r) { assert(((LiveState *)data)->value == 0x5678 && r->count == 2); }
 static void draw(const void *data, const LcRound *r, LcScene *s) {
-    assert(*(const unsigned *)data == 0x5678 && r->count == 2);
+    assert(((const LiveState *)data)->value == 0x5678 && r->count == 2);
     lc_camera(s, 0, 2, 6, 0, -.15f, .8f);
     lc_floor(s, 30);
     for (unsigned i = 0; i < r->count; ++i) {
@@ -152,7 +153,7 @@ static void end(void *data, const LcPregameContext *c, LcPrepPhase phase, LcPres
     s->ended |= 1u << phase;
     printf("PASS presentation end phase=%u reason=%u\n", phase, why);
 }
-LC_GAME(.id = "presentation_ownership", .state_size = sizeof(unsigned), .actor_capacity = 5,
+LC_GAME(.id = "presentation_ownership", .state_size = sizeof(LiveState), .actor_capacity = 5,
         .initialize = initialize, .step = step, .draw = draw, .tutorial = tutorial, .settings = settings,
         .configure = configure, .bindings = bindings, .ready = ready,
         .practice = {.mode = LC_CUSTOM_PRACTICE,

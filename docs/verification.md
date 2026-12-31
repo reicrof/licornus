@@ -18,34 +18,38 @@ The controller tests cover slot reversal, simultaneous attacks, parallel tackles
 
 ## Reproduce
 
-Use the commands below from the repository root after building the appropriate target. The tests use a temporary application copy and set `FW_TEST_OFFSCREEN=1` and dummy audio. No existing install or player profile is needed. The render pass requires an offscreen Vulkan device.
+Run the commands below from the repository root with the appropriate exported Fieldwork SDK. Zig builds the product required by each suite. The tests use a temporary application copy and set `FW_TEST_OFFSCREEN=1` and dummy audio. No existing install or player profile is needed. The render pass requires an offscreen Vulkan device.
+
+`zig build test` runs the motion checks, native component and game rule tests, snapshot field checks, pregame fixtures and reference lineup. `-Drender` includes GPU checks. Run `zig build test-render -Doptimize=ReleaseFast` for just the offscreen reference checks. Use `zig build --help` for the individual suites. The archive suite checks every entry’s CRC, then compiles the guide examples with the extracted native SDK. For a cross-target release it verifies the archive layout and data without executing the target binaries.
 
 ```sh
-python3 tests/conformance.py build/linux-x64-release --render
-python3 tests/run.py build/linux-x64 --dev
-python3 tests/run.py build/linux-x64-release --render
+zig build test-snapshots -Doptimize=ReleaseFast
+zig build test-conformance -Doptimize=ReleaseFast -Drender
+zig build test
+zig build test -Doptimize=ReleaseFast -Drender
 # Optional timing of 64 moving rays against the displayed character
 FW_TEST_OFFSCREEN=1 SDL_AUDIO_DRIVER=dummy LC_STUDIO=1 LC_AIM_BENCH=1 \
   LICORNUS_PROFILE="$(mktemp -d)/test.sav" LICORNUS_EXPORT_DIR="$(mktemp -d)" \
   build/linux-x64-release/app/licornus --smoke
-python3 tests/export.py --sdk build/fw-integrated-linux/engine
-python3 tests/discovery.py --sdk build/fw-integrated-linux/engine
-python3 tests/archives.py linux-x64 windows-x64
+zig build test-export -Dsdk=build/fw-integrated-linux/engine
+zig build test-discovery -Drender -Dsdk=build/fw-integrated-linux/engine
+zig build test-archives
+zig build test-archives -Dtarget=x86_64-windows-gnu
 ```
 
-To check on a Windows x64 machine, use the source repository alongside its generated Windows release, a native Windows Fieldwork SDK for rebuild tests, Python and Zig. The application and Neon Rash archives can also be tested independently.
+To check on a Windows x64 machine, use the source repository alongside its generated Windows release, a native Windows Fieldwork SDK for rebuild tests and Zig 0.16. The application and Neon Rash archives can also be tested independently.
 
 ```powershell
-py tests/run.py build/windows-x64-release --render
-py tests/discovery.py --sdk build\fw-integrated-windows\engine
-py tests/archives.py windows-x64
+zig build test -Doptimize=ReleaseFast -Drender
+zig build test-discovery -Drender -Dsdk=build\fw-integrated-windows\engine
+zig build test-archives
 ```
 
 See [Fieldwork integration and measured costs](fieldwork-integration.md) for the SDK baseline, regression cases and the 400-entry package workload.
 
 ## Results in this workspace
 
-Linux x64 was the native platform. The build used Zig 0.16.0 and the local Fieldwork SDK, with worker physics and networking disabled in the SDK build. Rendering ran offscreen with Vulkan on an RTX 3060 Ti and on llvmpipe. Native Windows execution remains unverified.
+Linux x64 was the native platform. The build used Zig 0.16.0 and the local Fieldwork SDK. Tests used worker physics with networking disabled. The Linux release suite and both target archive checks ran with only Zig on `PATH`. Rendering ran offscreen with Vulkan on an RTX 3060 Ti and on llvmpipe. Native Windows execution remains unverified.
 
 | Check | Observed result |
 | --- | --- |
@@ -65,9 +69,9 @@ Linux x64 was the native platform. The build used Zig 0.16.0 and the local Field
 | Camera and lists | Injected left and right drags and wheel input in both views. Verified vertical-only Customize panning and floor clearance at multiple pivot heights. Exercised model and clip selection, scroll following, timeline stepping and Shift + right-drag placement. |
 | Wardrobe | Rendered both helmets, all beard and moustache options on both heads, and the western outfits. Checked facial mesh bounds and normals, the helmet opening and the forward axis of each western fit. |
 | Expression textures | Rendered all 18 catalog entries on both head shapes. Tested isolated eye and brow color changes, all six stubble masks, missing optional art, invalid required art in a native game and the SDK scene size guard. |
-| GLB export | Merged all 20 clips cumulatively, reopening the file between saves. Verified joint targets, rotation values, timing, mesh, materials, skin, textures and original binary bytes. Rejected duplicates, a wrong parent and a stale save. |
+| GLB export | Merged all 65 shared and game clips cumulatively, reopening the file between saves. Verified joint targets, rotation values, timing, mesh, materials, skin, textures and original binary bytes. Rejected duplicates, a wrong parent and a stale save. Compared loose and reloaded Licornus playback at every sampled time. The generic glTF comparison uses common keys and midpoints because its spherical interpolation differs from normalized linear blending between keys. |
 | Packaging | Linux ELF and Windows PE x64 builds succeeded. Both app archives include Quick Tap, Dawnstone Keep and the Studio-only Playground. Each package had its own library, assets and platform declaration. Verified the Windows DLL export. |
-| Independent author | Extracted the Linux app, Neon Rash and SDK. Built the guide's First Press example from the extracted SDK, installed it and finished a round. |
+| Independent author | Extracted the Linux app, Neon Rash and SDK. Built both guide examples with the extracted native packager, ran First Press and activated the first-person sample. |
 | Source discovery | A clean build with only Quick Tap matched the same seed and outcome with the unchanged source installed into an empty catalog. Removed it and rebuilt Dawnstone Keep alone with the saved name and armor. Added and removed an independent example without changing host source. |
 | Runtime discovery | Installed and removed a package within one process. Checked duplicate IDs, wrong platforms, malformed manifests, wrong SDK versions and broken libraries. |
 | Scale | Two real games and 398 synthetic manifests exercised catalog scanning, no eager library load, unique selection, exhausted pool refill and removal. This is a catalog test. It does not measure 400 fully authored games or continuous GPU memory use. |

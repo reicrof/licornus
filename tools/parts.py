@@ -87,3 +87,29 @@ class Library:
         raw += b" "*(-len(raw)%4)
         path.write_bytes(struct.pack("<4sIII4s",b"glTF",2,28+len(raw)+len(self.data),len(raw),b"JSON")+
                          raw+struct.pack("<I4s",len(self.data),b"BIN\0")+self.data)
+
+
+# This exercises the optional Unity importer with no external artwork.
+def mesh_tests(path):
+    for stride, fmt in [(24,0),(48,1)]:
+        raw = (struct.pack('<6f', 1,2,3,4,5,6) + bytes(stride-24))*3
+        index = struct.pack('<3I' if fmt else '<3H',0,1,2)
+        good = (f'm_VertexCount: 3\n_typelessdata: {raw.hex()}\nm_IndexFormat: {fmt}\n'
+                f'm_IndexBuffer: {index.hex()}y\n')
+        path.write_text(good)
+        vertices, triangles = unity_mesh(path)
+        assert len(vertices)==3 and vertices[-1][-1]==6 and triangles==[(0,1,2)]
+        for invalid in [good.replace('Count: 3','Count: 5'), good.replace(f'Format: {fmt}','Format: 3'),
+                        good.replace(index.hex()+'y','ff'+index.hex()[2:]+'y')]:
+            path.write_text(invalid)
+            try:
+                unity_mesh(path)
+            except ValueError:
+                continue
+            raise AssertionError('Bad mesh accepted')
+
+
+if __name__ == '__main__':
+    import tempfile
+    with tempfile.TemporaryDirectory() as directory:
+        mesh_tests(Path(directory)/'mesh.asset')

@@ -49,6 +49,7 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     }
     lc_reticle(s, r->pointer.x, r->pointer.y);
 }
-LC_GAME(.id = "practice_physics", .state_size = 1, .initialize = initialize, .step = step, .draw = draw,
+typedef struct { unsigned char value; } LiveState;
+LC_GAME(.id = "practice_physics", .state_size = sizeof(LiveState), .initialize = initialize, .step = step, .draw = draw,
         .settings = settings, .configure = configure, .bindings = bindings,
         .practice = {.mode = LC_GAME_PRACTICE}, .badge = "", .description = "")

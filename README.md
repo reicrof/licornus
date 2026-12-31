@@ -63,7 +63,7 @@ At Home, select **Model Studio** or press **F6**. You can also start directly wi
 
 **Models** includes the shared humanoid with hands, your saved look, all six outfits and available props. **Parts** previews headwear, hair and facial hair on the same rig. Switching body or outfit here leaves your profile alone. For outfits, the default walk row shows **Walk** for Male and **Walk F** for Female. Changing body keeps the current stride phase. Both clips remain selectable and export under their own names. A rigid prop such as the bike or disc shows its dimensions and material parts. Animation and physics controls apply to characters.
 
-**Shared animations.** Both development and release builds bake every valid shared `.clip` into `app/assets/characters/humanoid.glb`. Edit the individual sources under `assets/animations/` and run `python3 build.py --release` to ship them. The tracked GLB stays animation-free. Development builds also stage the loose files. Game-specific clips stay in their game folders in both builds.
+**Shared animations.** Both development and release builds bake every valid shared `.clip` into `app/assets/characters/humanoid.glb`. Edit the individual sources under `assets/animations/` and run `zig build -Doptimize=ReleaseFast` to ship them. The tracked GLB stays animation-free. Development builds also stage the loose files. Game-specific clips stay in their game folders in both builds.
 
 **Live animation preview.** Edit or regenerate a loose `.clip` while Studio is open. The selected motion refreshes automatically, even when paused, and keeps its relative timeline position, speed and loop setting. Normal source builds also pick up newer files in `assets/animations` and `games/<id>/assets/animations` without a rebuild. Installed games use their own files. A bad edit leaves the last working preview in place and blocks saving it until the file is valid again. Ragdolls and get-ups finish before the preview changes. Embedded motions in a saved GLB stay fixed.
 
@@ -144,30 +144,46 @@ Studio reads `assets/characters/*.glb`, `assets/animations/*.clip` and rigid par
 
 Games can choose [character abilities, movement and view](docs/authoring.md#shared-character-controller) independently. [Runtime 1](docs/authoring.md#native-runtime-compatibility) supplies shared behavior to installed games. A compatible host update reaches those games without recompiling their packages. The independent preparation and audio API introduces ABI 6: rebuild all earlier SDK packages against this release. Older binaries are rejected.
 
-Use Python 3.10+, Zig 0.16 and the integrated Fieldwork SDK (engine plugin ABI 87, Licornus SDK 6). The host requires keyboard list navigation, skinned overlays, Unicode names, dynamic UI artwork, independent rotation tracks, pose transitions and evaluated-pose matching (`fieldwork/recovery.h`, `fw_recovery_align`), picking on decoded models and round-scoped rewind through `fw_game_set_rewind_enabled`. The SDK also needs scheduled audio/playhead/seek and asynchronous decode (`fw_audio_play_scheduled`, `fw_audio_load_async`). Both libraries and shaders must come from the same SDK. Use `--sdk` or `FIELDWORK_SDK` for native builds. Cross-builds use `--sdk` or `FIELDWORK_WINDOWS_SDK` for the target and `--host-sdk` for validation. By default the builder uses `build/fw-integrated-linux/engine` and `build/fw-integrated-windows/engine`. Source discovery still uses `games/*/game.json`.
+Use **Zig 0.16.0** and a matching exported Fieldwork SDK. Zig builds the C11 host, minigames and native validator, compiles the Zig tools, stages assets and creates the release ZIPs. No Python interpreter, system C compiler or external archiver is needed for these steps. The optional [asset importers](docs/assets.md) still use their own tools, including Blender and Python. Generated game assets are in the repository.
 
 ```sh
-python3 build.py
-python3 build.py --release
-python3 tools/archives.py build/linux-x64-release
+zig build
+zig build run
+zig build test -Doptimize=ReleaseFast
+zig build package
+zig build package -Dtarget=x86_64-windows-gnu
 ```
 
-For fresh offline SDKs, set `FIELDWORK_TREE` to the absolute path of the separate Fieldwork worktree containing the integration and audio changes (`../Fieldwork-licornus-consolidated` locally). Run from the Licornus checkout.
+The default build keeps loose shared animation sources for live preview and warns about missing assets. Optimized builds such as `zig build -Doptimize=ReleaseFast` reject invalid required assets and ship the shared clips in the humanoid GLB. The `package` step selects ReleaseFast by default. `zig build run -- --catalog` forwards arguments to the native app.
+
+Each build produces `app`, `sdk` and `packages` under `build/<platform>[-release]`. A rebuild preserves `app/installed` and `app/exports`. Release archives in `archives/` contain the app with an empty installed directory, the public SDK, and one ZIP per separately distributed game. Reserve any custom `-Dout=PATH` for generated files on a single platform.
+
+The build discovers `games/*/game.json`. Use `zig build -Dexternal=quick_tap` to ship a bundled game separately. To build an individual package from source, run `zig build game -Dgame=neon_rash`. This updates `build/games/<platform>/neon_rash/`. Supply `-Dgame-out=PATH` for a different destination. The [authoring guide](docs/authoring.md#build-outside-the-source-repository) covers the standalone native packager.
+
+### Fieldwork SDK
+
+Use Fieldwork `98a18dc5f93d2a58b285937aebb50c96de8bd4a9` (engine plugin ABI 87, Licornus SDK 6). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
+
+| Input | Override | Default |
+| --- | --- | --- |
+| Native SDK | `-Dsdk=PATH` or `FIELDWORK_SDK` | `build/fw-integrated-linux/engine` or `build/fw-integrated-windows/engine` |
+| Windows target from Linux | `-Dsdk=PATH` or `FIELDWORK_WINDOWS_SDK` | `build/fw-integrated-windows/engine` |
+| Native checker and shader compiler for cross-builds | `-Dhost-sdk=PATH` | Native SDK |
+
+To regenerate both SDKs from Linux, set `FIELDWORK_TREE` to the absolute path of the separate Fieldwork worktree and run these commands from the Licornus checkout.
 
 ```sh
 export FW_OUTPUT="$PWD/build"
 export ZIG_LOCAL_CACHE_DIR="$PWD/build/zig-local"
 export ZIG_GLOBAL_CACHE_DIR="$PWD/build/zig-global"
 mkdir -p build
-(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -p "$FW_OUTPUT/fw-integrated-linux")
-(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Dtarget=x86_64-windows-gnu -p "$FW_OUTPUT/fw-integrated-windows")
-python3 build.py --release --sdk build/fw-integrated-linux/engine
-python3 build.py --release --windows --sdk build/fw-integrated-windows/engine --host-sdk build/fw-integrated-linux/engine
-python3 tools/archives.py build/linux-x64-release
-python3 tools/archives.py build/windows-x64-release
+(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast -p "$FW_OUTPUT/fw-integrated-linux")
+(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast -Dtarget=x86_64-windows-gnu -p "$FW_OUTPUT/fw-integrated-windows")
+zig build package -Dsdk=build/fw-integrated-linux/engine
+zig build package -Dtarget=x86_64-windows-gnu -Dsdk=build/fw-integrated-windows/engine -Dhost-sdk=build/fw-integrated-linux/engine
 ```
 
-On native Windows use `py build.py --release --sdk PATH_TO_NATIVE_ENGINE`. Each build produces `app`, `sdk` and `packages` under `build/<platform>[-release]`. Archives include only the application, the SDK or one standalone game. The app ZIP always has an empty installed directory. A local rebuild preserves existing runtime installations. Custom `--out` paths are reserved for generated files.
+On native Windows use `zig build package -Dsdk=PATH_TO_NATIVE_ENGINE`. See [verification](docs/verification.md#reproduce) for offscreen rendering, SDK compatibility, source discovery and extracted archive checks.
 
 [Fieldwork integration and measurements](docs/fieldwork-integration.md) covers the engine snapshot, service boundaries and regression checks.
 

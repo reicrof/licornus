@@ -1,0 +1,125 @@
+//! Publish only complete, validated builds. Keep the live app directory open
+//! for Model Studio, replacing its files atomically on the same filesystem.
+const std = @import("std");
+const fs = @import("common.zig");
+const Validator = @import("package.zig").Validator;
+const Str = fs.Str;
+const join = fs.join;
+const eq = fs.eq;
+
+fn shared(v: Validator, app: Str, tmp: Str) !void {
+    try fs.tree("assets", join(app, "assets"), &.{});
+    for ([_]Str{ "body0_0.part", "body0_1.part", "head0.part", "head1.part", "humanoid.glb", "logos.png", "decals.cfg" }) |name|
+        _ = try v.validate("licornus", join("assets/characters", name), true);
+    const faces = "assets/characters/faces";
+    const found = if (fs.exists(faces)) try fs.list(faces, ".png") else &[_]Str{};
+    for ([_]Str{ "normal.png", "_stubble.png" }) |name| {
+        if (!fs.contains(found, name)) _ = try v.validate("licornus", join(faces, name), true);
+    }
+    for (found) |name| {
+        const file = join(faces, name);
+        if (try v.validate("licornus", file, true) == null) try fs.remove(join(app, file));
+    }
+    const clips = "assets/animations";
+    const names = if (fs.exists(clips)) try fs.list(clips, ".clip") else &[_]Str{};
+    if (!fs.contains(names, "idle.clip")) _ = try v.validate("licornus", clips ++ "/idle.clip", true);
+    const bake = join(tmp, "bake");
+    try fs.mkdir(bake);
+    var argv: fs.List = .empty;
+    try argv.appendSlice(fs.arena, &.{ v.check, v.rig(), "--bake", bake });
+    for (names) |name| {
+        const file = join(clips, name);
+        const valid = try v.validate("licornus", file, eq(name, "idle.clip")) != null;
+        if (valid) try argv.append(fs.arena, file);
+        if (!valid or v.strict) try fs.remove(join(app, file));
+    }
+    if (argv.items.len > 4) {
+        _ = try fs.run(argv.items);
+        try fs.move(join(bake, "humanoid.glb"), join(app, v.rig()));
+    }
+}
+
+fn publish(staged: Str, dest: Str, root: bool) !void {
+    const kind = try fs.kind(dest);
+    if (kind == null) return fs.move(staged, dest);
+    if (kind != .directory) return error.UnsafeProductDirectory;
+    const keep: []const Str = if (root) &.{ "installed", "exports" } else &.{};
+    for (try fs.list(dest, "")) |name| {
+        if (fs.contains(keep, name)) continue;
+        const old = join(dest, name);
+        const old_kind = try fs.kind(old);
+        if (old_kind == .sym_link or old_kind != try fs.kind(join(staged, name))) {
+            if (old_kind == .directory) try fs.removeTree(old) else try fs.remove(old);
+        }
+    }
+    for (try fs.list(staged, "")) |name| {
+        const file = join(staged, name);
+        const target = join(dest, name);
+        if (fs.contains(keep, name) and try fs.kind(target) != null) continue;
+        if (try fs.kind(file) == .directory) try publish(file, target, false) else try fs.move(file, target);
+    }
+}
+
+fn prepare(out: Str, platform: Str) !void {
+    try fs.mkdir(out);
+    const marker = join(out, ".licornus-build");
+    if (try fs.kind(marker) == null) {
+        for ([_]Str{ "app", "sdk", "packages", "check", "check.exe" }) |name| {
+            if (try fs.kind(join(out, name)) != null) {
+                std.log.err("{s} is not a Licornus output. Choose an empty -Dout folder.", .{out});
+                return error.UnmarkedDirectory;
+            }
+        }
+        try fs.write(marker, platform);
+    } else if (!eq(try fs.read(marker), platform)) {
+        std.log.err("Choose a different output directory for each platform", .{});
+        return error.WrongPlatform;
+    }
+}
+
+pub fn main(process: std.process.Init) !void {
+    const args = try fs.init(process);
+    const out = args[2];
+    const platform = args[3];
+    if (eq(args[1], "archive")) return @import("archives.zig").package(out, platform);
+    const win = eq(platform, "windows-x64");
+    const sdk = args[5];
+    const native = args[6];
+    try prepare(out, platform);
+    const tmp = try fs.temp(out);
+    defer fs.removeTree(tmp) catch {};
+    const app = join(tmp, "app");
+    const kit = join(tmp, "sdk");
+    const packages = join(tmp, "packages");
+    try fs.mkdir(packages);
+    try fs.tree(join(sdk, "bin"), app, &.{});
+    const validate: Validator = .{ .check = args[7], .shared = "assets", .strict = eq(args[4], "release") };
+    try shared(validate, app, tmp);
+    const shader = join(native, "tools/fieldwork-shader" ++ fs.ext);
+    _ = try fs.run(&.{ shader, "shaders/practice.frag", join(app, "shaders/practice.frag.spv") });
+    if (fs.exists(join(sdk, "licenses"))) try fs.tree(join(sdk, "licenses"), join(app, "licenses"), &.{});
+    try fs.mkdir(join(app, "installed"));
+    try fs.tree("include", join(kit, "include"), &.{});
+    for ([_]Str{ "reflect_common.zig", "world_generate.zig" }) |name|
+        try fs.copy(join(join(native, "tools/zig"), name), join(join(kit, "snapshot_tools"), name));
+    try fs.copy(args[8], join(kit, if (win) "check.exe" else "check"));
+    try fs.copy(args[9], join(kit, if (win) "package.exe" else "package"));
+    const exe = if (win) @as(Str, "licornus.exe") else "licornus";
+    try fs.copy(args[10], join(app, exe));
+    if (fs.exists("docs/authoring.md")) try fs.copy("docs/authoring.md", join(kit, "authoring.md"));
+    if (fs.exists("docs/assets.md")) try fs.copy("docs/assets.md", join(app, "ASSETS.md"));
+    var i: usize = 11;
+    while (i < args.len) : (i += 2) {
+        const id = args[i];
+        const module = args[i + 1];
+        const dynamic = !eq(module, "-");
+        const dest = join(if (dynamic) packages else join(app, "bundled"), id);
+        try validate.game(join("games", id), dest, if (dynamic) platform else null);
+        if (dynamic) try fs.copy(module, join(dest, if (win) "game.dll" else "game.so"));
+    }
+    try fs.copy(validate.check, join(out, "check" ++ fs.ext));
+    try publish(app, join(out, "app"), true);
+    try publish(kit, join(out, "sdk"), false);
+    try publish(packages, join(out, "packages"), false);
+    std.debug.print("{s}/app/{s}\n", .{ out, exe });
+}

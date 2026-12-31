@@ -4,17 +4,15 @@ import argparse
 import json
 import os
 import re
-import sys
+import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(root))
-from build import COMMON, DEFAULT_SDK, NATIVE_WINDOWS, libs, run
 
 os.chdir(root)
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('source', type=Path)
-parser.add_argument('--sdk', type=Path, default=DEFAULT_SDK)
+parser.add_argument('--sdk', type=Path)
 args = parser.parse_args()
 assets = args.source.resolve()/'Assets'
 res = assets/'Resources'
@@ -51,9 +49,9 @@ output.mkdir(parents=True, exist_ok=True)
 (root/'.cache').mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory() as folder:
     tmp = Path(folder)
-    exe = tmp/('face_bake.exe' if NATIVE_WINDOWS else 'face_bake')
     (tmp/'expressions.inc').write_text(',\n'.join(entries))
-    run(*COMMON, '-O2', '-Isrc', '-I'+str(tmp), '-I'+str(args.sdk/'include'),
-        'tools/face_bake.c', 'src/face.c', 'src/palette.c', *libs(args.sdk, NATIVE_WINDOWS), '-o', exe)
-    run(exe, res/'AvatarBrowMasks.png', res/'FacialHair.png')
+    command = ['zig', 'build', 'bake-faces', f'-Dexpressions={tmp}']
+    if args.sdk:
+        command.append(f'-Dsdk={args.sdk.resolve()}')
+    subprocess.run([*command, '--', res/'AvatarBrowMasks.png', res/'FacialHair.png'], check=True)
 print('Imported',len(entries),'expressions on both heads')

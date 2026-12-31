@@ -14,13 +14,15 @@ The head importer derives the stride of stream zero from Unity channel offsets. 
 
 The logo sheet and picker labels come from `Assets/Resources/PlayerLogos` and `Assets/Scripts/Core/FacialHairCatalog.cs`. The twelve source marks remain part of this local project. Game covers are grayscale crops of actual offscreen gameplay.
 
+Only asset authoring needs these Python tools. The checked-in runtime assets are ready for `zig build`. Run `python3 tools/parts.py` to check the optional Unity mesh importer against synthetic vertex and index buffers.
+
 ### Regenerate character motion only
 
 ```sh
 python3 tools/animations.py
-python3 tests/animations.py
-python3 build.py --release
-python3 tests/export.py --sdk build/fw-integrated-linux/engine
+zig build test-animations
+zig build -Doptimize=ReleaseFast
+zig build test-export -Dsdk=build/fw-integrated-linux/engine
 ```
 
 This uses the exported rig and existing hand poses without rewriting meshes or wardrobe parts. Licornus owns idle, walk, walk_f, run, tackle, shove, stumble and the four get-ups. Quick Tap owns its press. Neon Rash owns ride and throw. Motion includes pelvis and chest counter-rotation, ankle/toe articulation, head stabilization and action-specific anticipation, bracing and recovery. Grounded cycles bake two-bone leg targets at authoring time. The eleven hand-library entries remain deliberately static.
@@ -76,8 +78,8 @@ The checked-in assets are sufficient to play. To refresh the catalog from a sibl
 ```sh
 python3 tools/faces.py ../GameJam2026 --sdk build/fw-integrated-linux/engine
 blender --factory-startup -b ../GameJam2026/Tools/ClassicEnhanced/Hands/ClassicHands.blend --python-exit-code 1 -P tools/export.py
-python3 build.py --release
-python3 tests/export.py --sdk build/fw-integrated-linux/engine
+zig build -Doptimize=ReleaseFast
+zig build test-export -Dsdk=build/fw-integrated-linux/engine
 ```
 
 `tools/face_bake.c` adapts the projection and fit rules from `ToadFace.shader`, `FaceExpressions.cs` and `AvatarExpressionInk.hlsl`. It samples the original atlas at import time and removes painted nose ink where the sculpted nose sits. Each `assets/characters/faces/<id>.png` has two 320×320 color and opacity cells above two matching dye masks. Red and green store the linear iris and brow contributions. `_stubble.png` holds five beard masks and the mustache mask. The Blender step embeds the generated `.cache/neutral.png` and `.cache/finishes.png` and maps both head meshes in the original 0.86-unit square. Only front-facing head triangles use that projection. The back stays on the skin swatch.

@@ -27,7 +27,7 @@ The GameJam source inventory contains 49 registered scenes. See [pregame design 
 - [Host cases](../src/script_ownership.c) exercise entry points and inspect submitted models, solved state and rendered UI. Both base/Midas themes run offscreen; redraw/resize, pause, completion, skip, abort and repeat paths are covered.
 - [Allocation shim](../tests/fail_allocation.c) runs externally on Linux/glibc. No product allocator test hooks were added.
 - [Controller tests](../tests/controller.c) check borrowed presentation physics and its scope, recovery, camera follow and unchanged live snapshot.
-- [Integration runner](../tests/pregame_integration.py) packages the fixture and runs the cases; [reference](../tests/run.py), [conformance](../tests/conformance.py) and [discovery](../tests/discovery.py) cover existing games and exported packages.
+- [Integration runner](../tests/pregame.zig) packages the fixture and runs the cases; [reference](../tests/runner.zig), [conformance](../tests/conformance.zig) and [discovery](../tests/discovery.zig) cover existing games and exported packages.
 
 Minigames own content, rules, camera choreography and cast reservation. Licornus owns validated configuration, instance allocation, input admission, phase clocks, physics/visual lifetime, countdown and majority votes. Fieldwork supplies rendering/physics/audio primitives, including the new mixer transport and worker decode; it has no tutorial, cinematic or minigame policy.
 
@@ -35,7 +35,7 @@ Minigames own content, rules, camera choreography and cast reservation. Licornus
 
 The implementation passed a native release build, the reference suite, SDK conformance with offscreen rendering, discovery tests, extracted archive checks, and targeted controller UBSan. Pregame regression rendering passed in base and Midas themes, including a final run against the applied checkout and exported SDK. All automated rendering used offscreen mode and worker physics. The D03/D05 update additionally runs mixer sample/async-load regressions and focused ASan/UBSan/LSan through the engine quiet runner. The F05–F07 follow-up adds deterministic adapter regressions and paired-voice mixer checks, reruns the native/offscreen preparation paths, and retains the same ownership boundaries. The F08/F09 follow-up reruns the native build, reference suite, offscreen preparation paths in both themes and archive checks, with targeted host UBSan. Fieldwork and the public SDK contract are unchanged by these two fixes. Hardware output latency and remote synchronization are not covered.
 
-Reproduce the relevant checks with `python3 build.py --release`, `python3 tests/run.py`, `python3 tests/pregame_integration.py --render`, `python3 tests/conformance.py --render`, `python3 tests/discovery.py`, then `python3 tools/archives.py build/linux-x64-release` and `python3 tests/archives.py`. Set `FW_TEST_OFFSCREEN=1` and `SDL_AUDIO_DRIVER=dummy` for standalone runs. See [controller tests](../tests/controller.c) for the targeted sanitizer case.
+Reproduce the relevant checks with `zig build -Doptimize=ReleaseFast`, `zig build test -Doptimize=ReleaseFast`, `zig build test-pregame -Doptimize=ReleaseFast -Drender`, `zig build test-conformance -Doptimize=ReleaseFast -Drender`, `zig build test-discovery -Drender`, then `zig build package` and `zig build test-archives`. Set `FW_TEST_OFFSCREEN=1` and `SDL_AUDIO_DRIVER=dummy` for standalone runs. See [controller tests](../tests/controller.c) for the targeted sanitizer case.
 
 ## Limits retained
 

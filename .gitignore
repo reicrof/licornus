@@ -4,3 +4,5 @@ build/
 .export
 __pycache__/
 *.log
+.zig-cache/
+zig-out/

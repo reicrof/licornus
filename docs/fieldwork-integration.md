@@ -2,7 +2,7 @@
 
 ## Reproducing this build
 
-Use Fieldwork commit `830acb937053913d60389735e8f1d344e90c8971` from `main`. Local builds use `../Fieldwork-licornus-consolidated` on `feature/licornus-engine-consolidated`. It consolidates the integration, synchronized-audio and animation authoring work, including the general recovery implementation and its tests. The original integration and synchronized-audio checkouts remain available; the primary checkout’s older pending files are preserved in the named pre-merge stash. Earlier patches describe historical snapshots only. The engine plugin ABI is 85; the game-facing Licornus ABI is 6. Older SDK directories remain available for rollback with the old host.
+Use the [matching Fieldwork SDK](../README.md#fieldwork-sdk) with offline F11 snapshots, the synchronized audio APIs and pose capture support. The engine plugin ABI is 87 and the Licornus ABI is 6.
 
 The initial integration snapshot lives in `build/fieldwork-baseline/integration.patch`. Its accompanying `baseline.json` records the SDK hashes before keyboard list support. Both this snapshot and the subsequent `list-navigation.patch` predate the UI atlas. Use the current integration worktree for the matching renderer, headers and shaders. These generated files stay outside Git and the release archives. The UI and binding tests passed in normal and sanitizer runs.
 
@@ -60,14 +60,14 @@ Hold **Backspace** to move backward through a live round, interactive practice o
 
 The separate highlight tracks hold up to 180 ticks of scenes and solved poses per clip. Fieldwork trims later samples when play branches. Licornus discards future nominations and keeps two previous best clips for undo. A jump beyond that clip cache can lose an older highlight. The host then waits for a higher-ranked nomination instead of attaching an unrelated scene to the old score. Clips from completed party rounds survive a rewind within the current round.
 
-`python3 tests/run.py --render` runs the offscreen regression cases. They compare game state, round data, scene and poses after resimulation, check a held rewind and release, cut a falling character, move the world to a fresh allocation and verify package unload clears history. The public game API is version 2.
+`zig build test -Doptimize=ReleaseFast -Drender` runs the offscreen regression cases. They compare game state, round data, scene and poses after resimulation, check a held rewind and release, cut a falling character, move the world to a fresh allocation and verify package unload clears history. The game ABI is 6.
 
 ## Linux measurements
 
-Run `python3 tests/measure.py --art 99` separately to exercise Studio with extra stage, courtyard and bike art. Each of the two offscreen app processes opens the same library. On the development machine the two 711-model opens took 773 and 709 ms before the packaging index, then 126 and 88 ms with the index. These are individual observations. The index is optional and the host still validates actual meshes on activation.
+Run `zig build measure -Doptimize=ReleaseFast -Dart=99` separately to exercise Studio with extra stage, courtyard and bike art. Each of the two offscreen app processes opens the same library. On the development machine the two 711-model opens took 773 and 709 ms before the packaging index, then 126 and 88 ms with the index. These are individual observations. The index is optional and the host still validates actual meshes on activation.
 
 
-Run `python3 tests/measure.py --populate` on a Linux release with a C compiler and GNU time. The script uses temporary app copies, dummy audio, worker physics and offscreen rendering. It fills the remaining catalog slots with independently compiled Quick Tap variants with distinct IDs, native libraries, manifests and copied assets. It exercises lazy discovery, selection and activation of a late entry. The variants share one design. This test says little about the size of 400 distinct art sets.
+Run `zig build measure -Doptimize=ReleaseFast -Dpopulate` on a Linux release with Zig 0.16. The script uses temporary app copies, dummy audio, worker physics and offscreen rendering. It fills the remaining catalog slots with independently compiled Quick Tap variants with distinct IDs, native libraries, manifests and copied assets. It exercises lazy discovery, selection and activation of a late entry. The variants share one design. This test says little about the size of 400 distinct art sets.
 
 The following runs used the same fixture and script on both sides of the cache and batching change. Times are single-run observations unless marked median. The preparation times include host and model setup. Presentation times include other frame work. RSS is process memory, separate from GPU residency.
 

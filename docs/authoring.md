@@ -65,14 +65,14 @@ LC_GAME(.id="first_press", .state_size=sizeof(Race), .initialize=initialize, .st
         .badge="Lightning", .description="Win in the first twelve ticks.")
 ```
 
-Run `python3 build.py --release`. The new card appears in Quick Play. Select one bot. Change `distribution` to `package` to produce an installable game, or use `--external first_press` for one build. Delete the source folder and rebuild to remove it. Runtime installations live separately under `app/installed`. Never reuse a retired ID for an unrelated game because the profile retains that ID.
+Run `zig build -Doptimize=ReleaseFast`. The new card appears in Quick Play. Select one bot. Change `distribution` to `package` to produce an installable game, or use `-Dexternal=first_press` for one build. Delete the source folder and rebuild to remove it. Runtime installations live separately under `app/installed`. Never reuse a retired ID for an unrelated game because the profile retains that ID.
 
 ## Build outside the source repository
 
-Place the extracted `sdk` and `app` folders next to one another. On a machine with Python 3.10+ and Zig 0.16, run the following from their parent directory. The SDK includes the native asset checker. It reads the actual shared assets from the target app.
+Place the extracted `sdk` and `app` folders next to one another. Install Zig 0.16 and run the native packager from their parent directory. On Windows the executable is `sdk\package.exe`. The SDK includes the native asset checker. It reads the actual shared assets from the target app.
 
 ```sh
-python3 sdk/package.py path/to/first_press --out packages
+./sdk/package path/to/first_press --out packages
 ```
 
 Specify `--app path/to/app` for a different layout. On Linux, add `--windows` to produce a Windows package. Use a new output directory for each platform. The compiler sees only the public include directory, the game's files and standard C headers. There is no dependency on Fieldwork headers or a local engine checkout. Copy the resulting `first_press` directory into `app/installed`, then click the circular arrows at the top right of the Quick Play or Party Mode game selector. The host rejects conflicting IDs. Return Home before replacing the directory to release the loaded native module.
@@ -83,7 +83,7 @@ Only install trusted code. Native libraries share the process and its permission
 
 The shared F11 panel measures a full baseline, including the host's round/presentation state and every field of the game's `sizeof(State)` record. The builder and exported packager generate the codec from the target C declarations; adding a scalar or fixed array automatically updates the estimate. Use a named struct typedef for the state. Replace native pointers with IDs or indices. Padding, asset addresses, heap bookkeeping and unused arena capacity are never counted as game data. This defines a full-snapshot budget; it does not enable multiplayer or predict compression, delta updates or transport overhead. The bandwidth row uses the full encoded snapshot at an assumed 20 updates/s (KB/s = bytes × 20 / 1000), independent of rendering and diagnostics refresh. Older installed packages need repackaging with the current SDK.
 
-Run `FW_TEST_OFFSCREEN=1 python3 -B tests/snapshots.py` for serializer-only checks of every game field, array endpoints, source immutability and the exported package encoder. It does not run gameplay or open a renderer.
+Run `zig build test-snapshots` for serializer-only checks of every game field, array endpoints, source immutability and the exported package encoder. It does not run gameplay or open a renderer.
 
 ## Contract
 
@@ -514,4 +514,4 @@ The exported checker and the catalog use the same metadata parser. To diagnose a
 
 1. Include deterministic rule tests in `tests.c` beside `game.c`. Define a local `LC_ENTRY` and include `"game.c"` as the other examples do. Exercise practice, normal play, a draw or timeout, bot decisions, the award and an unusual edge case.
 2. Check the header and sibling implementations for repetition. When a second game needs a behavior, move it into Licornus, update both callers, add shared coverage and document the small new operation. Keep art and rules specific to a single game inside its folder.
-3. Validate the package with the target app. Remove the game, rebuild and make sure other games and old saves work. Run `python3 tests/conformance.py --render` against a native release. This suite derives the lineup from manifests and exercises installed runtime compatibility. Use offscreen tests. The repository's `tests/discovery.py` demonstrates this workflow in disposable copies.
+3. Validate the package with the target app. Remove the game, rebuild and make sure other games and old saves work. Run `zig build test-conformance -Drender` against a native release. This suite derives the lineup from manifests and exercises installed runtime compatibility. Use offscreen tests. The repository's `tests/discovery.zig` demonstrates this workflow in disposable copies.

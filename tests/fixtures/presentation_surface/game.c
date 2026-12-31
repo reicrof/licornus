@@ -102,7 +102,8 @@ static void cinematic(const void *data, const LcPregameContext *c, const LcPrese
     (void)t;
     content(c, s, o);
 }
-LC_GAME(.id = "presentation_surface", .state_size = 1, .step = step, .draw = draw, .configure = configure,
+typedef struct { unsigned char value; } LiveState;
+LC_GAME(.id = "presentation_surface", .state_size = sizeof(LiveState), .step = step, .draw = draw, .configure = configure,
         .practice = {.mode = LC_CUSTOM_PRACTICE,
                      .state_size = sizeof(Practice),
                      .step = practice_step,

@@ -14,8 +14,14 @@ static void compare_playback(const ModelFile *file, Clip *clip) {
     const fw_motion_t *motion = fw_motion_create(rig, assets);
     Binding binding;
     assert(clip_bind(&binding, clip, rig, motion));
-    // GLB decoding bakes to 30 Hz. Compare at that sampling lattice; the
-    // serialized channels and their original key times are checked in Python.
+    // Licornus reads the original keys back from the GLB. Exercise that
+    // playback path at every sample, including loop and boundary cases.
+    Clip restored;
+    Binding published;
+    assert(humanoid_open(file->path));
+    assert(humanoid_load_clip(&restored, clip->name, NULL));
+    humanoid_close();
+    assert(clip_bind(&published, &restored, rig, motion));
     const fw_animation_clip_t *baked = fw_rig_clip(rig, clip->name);
     assert(baked && baked->frames > 1);
     for (int loop = 0; loop < 2; loop++) {
@@ -27,8 +33,15 @@ static void compare_playback(const ModelFile *file, Clip *clip) {
             fw_clip_sample_t sample = {.clip = baked,
                                        .time = fmaxf(0, time), .weight = 1, .loop = loop};
             fw_layers_t *layers = fw_layers_sample(motion, &sample, 1, scratch);
-            fw_pose_t *embedded = layers ? fw_layers_evaluate(layers, instance, scratch) : NULL;
-            assert(independent && embedded);
+            fw_pose_t *generic = layers ? fw_layers_evaluate(layers, instance, scratch) : NULL;
+            fw_pose_t *embedded = clip_pose(&published, time, loop, instance, scratch);
+            assert(independent && embedded && generic);
+            // Generic glTF bakes SLERP to a 30 Hz grid. The track API uses
+            // normalized lerp. They agree at keys and halfway between keys.
+            int phase = step < 0 ? 0 : step;
+            if (phase >= (int)baked->frames - 1)
+                phase = loop ? phase % (baked->frames - 1) : (int)baked->frames - 1;
+            bool coincident = (2u * phase * (clip->frames - 1)) % (baked->frames - 1) == 0;
             for (unsigned j = 0; j < fw_rig_joint_count(rig); j++) {
                 fw_joint_pose_t a, b;
                 assert(fw_pose_joint_world(independent, j, &a) && fw_pose_joint_world(embedded, j, &b));
@@ -41,9 +54,19 @@ static void compare_playback(const ModelFile *file, Clip *clip) {
                             clip->name, j, time, loop, position, dot);
                     assert(0);
                 }
+                if (coincident) {
+                    assert(fw_pose_joint_world(generic, j, &b));
+                    assert(fabsf(a.position.x-b.position.x) + fabsf(a.position.y-b.position.y) +
+                           fabsf(a.position.z-b.position.z) <= .0002f);
+                    dot = 0;
+                    for (int k = 0; k < 4; k++) dot += a.orientation[k]*b.orientation[k];
+                    assert(fabsf(fabsf(dot)-1) <= .0001f);
+                }
             }
         }
     }
+    free(published.tracks);
+    free(restored.tracks);
     free(binding.tracks);
     fw_alloc_release(scratch);
     fw_alloc_release(assets);
