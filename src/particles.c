@@ -18,11 +18,23 @@ void particle_init(fw_game_t *g) {
             fprintf(stderr, "Wind trails unavailable. %s\n", SDL_GetError());
         }
     }
+    const char *warning = "assets/effects/warning.png";
+    if (valid_effect_sheet(warning, "warning")) {
+        a->warningAtlas = fw_renderer_load_sprite_atlas(g->renderer, warning, 2, 1);
+    }
     // Ground stains and mesh wounds share a single renderer-owned sheet.
-    const fw_sprite_atlas_t *sheet =
-        fw_renderer_load_sprite_atlas(g->renderer, "assets/effects/blood.png", 2, 2);
-    if (sheet && fw_renderer_set_decal_atlas(g->renderer, sheet)) {
-        a->blood = sheet;
+    const char *blood = "assets/effects/blood.png";
+    a->blood =
+        valid_effect_sheet(blood, "blood") ? fw_renderer_load_sprite_atlas(g->renderer, blood, 2, 2) : NULL;
+    a->halo = fw_renderer_load_volume_shader(g->renderer, "halo.frag");
+    if (!a->halo) {
+        fprintf(stderr, "Soft glow unavailable. %s\n", SDL_GetError());
+    }
+    const char *impacts = "assets/effects/impacts.png";
+    if (valid_effect_sheet(impacts, "impacts")) {
+        a->impactAtlas = fw_renderer_load_sprite_atlas(g->renderer, impacts, 2, 2);
+    }
+    if (a->blood || a->impactAtlas) {
         uint64_t *tick = fw_world_new(g->level, uint64_t);
         if (tick && fw_decals_create(g->level, LC_MARKS, tick)) {
             a->markTick = tick;
@@ -54,9 +66,15 @@ static void ground_frame(fw_game_t *g, bool changed) {
         reset_marks(g, a);
     }
     bool studio = a->screen == STUDIO && s->bloodyCuts;
+    const Item *item = current(a);
     bool game = (a->screen == LIVE || a->screen == HOW || a->screen == PLAYBACK) &&
-                (s->groundProp || s->floorMarks) && current(a) && current(a)->blood;
-    if (!studio && !game) {
+                (s->groundProp || s->floorMarks) && item;
+    // The decal pool is reset on scene changes. Never reinterpret a cut as an
+    // impact if the optional wound sheet is absent.
+    bool impacts = game && item->impacts && !s->bloodyCuts;
+    const fw_sprite_atlas_t *atlas = impacts ? a->impactAtlas : a->blood;
+    if ((!studio && !(game && (impacts || item->blood))) || !atlas ||
+        !fw_renderer_set_decal_atlas(g->renderer, atlas)) {
         return;
     }
     unsigned first = seq > LC_MARKS ? seq - LC_MARKS : 0;
@@ -66,11 +84,32 @@ static void ground_frame(fw_game_t *g, bool changed) {
     while (a->markSequence < seq) {
         const LcMark *m = &s->marks.ring[a->markSequence % LC_MARKS];
         a->markSequence++;
-        if (m->tick > s->markTick || m->tick < *a->markTick || m->kind < LC_BLOOD_POOL ||
-            m->kind > LC_BLOOD_DROPS || s->markTick - m->tick >= 24 * RATE) {
+        if (m->tick > s->markTick || m->tick < *a->markTick ||
+            m->kind < (impacts ? LC_SCORCH : LC_BLOOD_POOL) ||
+            m->kind > (impacts ? LC_DART_WALL : LC_BLOOD_DROPS) || s->markTick - m->tick >= 24 * RATE) {
             continue;
         }
         *a->markTick = m->tick;
+        if (impacts) {
+            bool wall = m->kind == LC_DART_WALL;
+            bool scorch = m->kind == LC_SCORCH;
+            unsigned life = scorch ? 18000 : 5600;
+            if (s->markTick - m->tick < life * RATE / 1000) {
+                fw_decals_emit(
+                    g->level, (fw_decal_t){.position = {m->at.x, m->at.y, m->at.z},
+                                           .normal = wall ? fw_vec3(sinf(m->rotation), 0, cosf(m->rotation))
+                                                          : fw_vec3(0, 1, 0),
+                                           .radius = m->radius,
+                                           .rotation = wall ? 0 : m->rotation,
+                                           .depth = .14f,
+                                           .sprite = 1 + m->kind - LC_SCORCH,
+                                           .opacity = scorch ? .89f : .69f,
+                                           .grow_ms = scorch ? 110 : 0,
+                                           .lifetime_ms = life,
+                                           .fade_ms = life / 3});
+            }
+            continue;
+        }
         // Alpha-composite wet pools so several simultaneous hits don't multiply to black.
         bool pool = m->kind == LC_BLOOD_POOL;
         fw_decals_emit(g->level, (fw_decal_t){.position = {m->at.x, m->at.y, m->at.z},
@@ -155,6 +194,7 @@ void particle_frame(fw_game_t *g) {
         ++*a->effectTick;
     }
     const LcScene *s = &a->scene;
+    sand_spray(g, s);
     if (a->windAtlas && s->windTrails && a->screen != COUNTDOWN) {
         wind_trails(g, s);
     }
@@ -162,6 +202,21 @@ void particle_frame(fw_game_t *g) {
         const LcBurst *b = s->bursts + i;
         fw_particle_burst_t effect;
         switch (b->kind) {
+        case LC_CUSTOM_BURST: {
+            const LcParticles *p = &s->particle[i];
+            if (!p->count || p->count > 256 || !(p->life > 0 && p->life <= 30)) {
+                continue;
+            }
+            effect = (fw_particle_burst_t){.count = p->count,
+                                           .lifetime_ms = (unsigned)fmaxf(1, p->life * 1000 + .5f),
+                                           .radius = p->radius,
+                                           .end_radius = p->endRadius,
+                                           .velocity = {p->velocity.x, p->velocity.y, p->velocity.z},
+                                           .spread = p->spread,
+                                           .gravity = p->gravity,
+                                           .opacity = p->opacity};
+            break;
+        }
         case LC_SPARK:
             effect = (fw_particle_burst_t){.count = 16,
                                            .lifetime_ms = 320,

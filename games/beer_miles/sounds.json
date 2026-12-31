@@ -1,0 +1,18 @@
+{
+  "source": "BeerMiles",
+  "effects": {
+    "gulp1": "Resources/BeerAction/A-Quick-Hard-Gulp.wav",
+    "gulp2": "Resources/BeerAction/B-Natural-Double-Chug.wav",
+    "gulp3": "Resources/BeerAction/C-Arcade-Triple-Glug.wav",
+    "splash": "Resources/BeerAction/Beer Miles - B - Ground Splash.wav",
+    "wet1": "Resources/BeerAction/Wet-A.wav",
+    "wet2": "Resources/BeerAction/Wet-B.wav",
+    "rush": "../ClueRoyale/Audio/Fountain_Approved_Seamless_Loop.flac"
+  },
+  "duration": {"rush": 0.85},
+  "gain_db": {
+    "rush": -9,
+    "wet1": -9,
+    "wet2": -9
+  }
+}

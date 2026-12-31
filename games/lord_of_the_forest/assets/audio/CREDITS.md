@@ -1,0 +1,1 @@
+The supplied GameJam2026 project provides LordOfTheForest.mp3 and the Living Birds recordings assigned in LordOfTheForestVisuals. Check the source licences before redistributing them or the converted Living Birds and Skyden Games Low Poly Environment artwork.

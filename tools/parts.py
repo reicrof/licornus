@@ -18,7 +18,7 @@ def unity_mesh(path):
 
     count = int(field('m_VertexCount'))
     raw = bytes.fromhex(field('_typelessdata'))
-    if count <= 0 or len(raw) not in (24 * count, 48 * count):
+    if count <= 0 or len(raw) not in tuple(n * count for n in (24, 32, 48, 56, 96)):
         raise ValueError(f'{path}: invalid vertex stride')
     stride = len(raw) // count
     vertices = [struct.unpack_from('<6f', raw, i * stride) for i in range(count)]
@@ -38,6 +38,7 @@ class Library:
         self.doc = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[])],
                         nodes=[], meshes=[], accessors=[], bufferViews=[], buffers=[], materials=[])
         self.meshes = {}
+        self.textures = {}
 
     def view(self, data):
         views = self.doc["bufferViews"]
@@ -73,13 +74,25 @@ class Library:
         if png:
             attrs["TEXCOORD_0"] = self.stream(uv,2)
             images = self.doc.setdefault("images",[])
-            index = len(images)
-            images.append(dict(bufferView=self.view(Path(png).read_bytes()), mimeType="image/png"))
-            self.doc.setdefault("textures",[]).append(dict(source=index))
-            pbr["baseColorTexture"] = dict(index=index)
+            path = Path(png)
+            if path not in self.textures:
+                index = self.textures[path] = len(images)
+                images.append(dict(bufferView=self.view(path.read_bytes()), mimeType="image/png"))
+                self.doc.setdefault("textures",[]).append(dict(source=index))
+            pbr["baseColorTexture"] = dict(index=self.textures[path])
         materials = self.doc["materials"]
         self.meshes[name]["primitives"].append(dict(attributes=attrs, indices=ix, material=len(materials)))
         materials.append(dict(name=name, pbrMetallicRoughness=pbr))
+
+    def shape_keys(self, name, deltas):
+        """Attach up to four ordered position deltas to a single rigid primitive."""
+        mesh = self.meshes[name]
+        primitive, = mesh["primitives"]
+        n = self.doc["accessors"][primitive["attributes"]["POSITION"]]["count"]
+        if not 1 <= len(deltas) <= 4 or any(len(d) != n for d in deltas.values()):
+            raise ValueError(f"Unexpected shape keys for {name}")
+        mesh["extras"] = {"targetNames": list(deltas)}
+        primitive["targets"] = [{"POSITION": self.stream(d,3)} for d in deltas.values()]
 
     def save(self, path):
         self.doc["buffers"] = [dict(byteLength=len(self.data))]
@@ -87,6 +100,90 @@ class Library:
         raw += b" "*(-len(raw)%4)
         path.write_bytes(struct.pack("<4sIII4s",b"glTF",2,28+len(raw)+len(self.data),len(raw),b"JSON")+
                          raw+struct.pack("<I4s",len(self.data),b"BIN\0")+self.data)
+
+
+def cylinder(lib, name, sides=48, color=0xffffff, metal=0, rough=.8):
+    """Unit radius, unit height and origin at the center. Y points up."""
+    from math import cos, sin, tau
+    v, normals, faces = [], [], []
+    for i in range(sides):
+        a = tau*i/sides
+        x, z = sin(a), cos(a)
+        v.extend([(x, -.5, z), (x, .5, z)]*2)
+        normals.extend([(x,0,z), (x,0,z), (0,-1,0), (0,1,0)])
+        j, k = i*4, ((i+1)%sides)*4
+        faces.extend([(j,k,k+1),(j,k+1,j+1)])
+        if 0 < i < sides-1:
+            faces.extend([(2,k+2,j+2),(3,j+3,k+3)])
+    lib.add(name,v,normals,faces,color,metal,rough)
+
+
+def cuboid(lib, name, width=1, height=1, depth=1, color=0xffffff, rough=.88):
+    """Centred flat-colour prop without the tiling of the host's construction boxes."""
+    points, normals, faces = [], [], []
+    for axis in range(3):
+        for sign in (-1, 1):
+            start = len(points)
+            for x, y in ((-1,-1), (1,-1), (1,1), (-1,1)):
+                vec = [0,0,0]
+                vec[axis], vec[(axis+1)%3], vec[(axis+2)%3] = sign, x, y*sign
+                points.append(tuple(a*b*.5 for a,b in zip(vec,(width,height,depth))))
+                normals.append(tuple(sign if k==axis else 0 for k in range(3)))
+            faces.extend([(start,start+1,start+2),(start,start+2,start+3)])
+    lib.add(name,points,normals,faces,color,rough=rough)
+
+
+class Assembly:
+    """Group basic solids by colour into a single named prop. Coordinates are in metres."""
+    def __init__(self):
+        self.groups = {}
+
+    def add(self, _, xyz, normals, triangles, color, metal=0, rough=.8):
+        p, n, t = self.groups.setdefault(color, ([], [], []))
+        origin, scale, forward = self.pose
+        first = len(p)
+        for point, normal in zip(xyz, normals):
+            x, y, z = [a*b for a, b in zip(point, scale)]
+            if forward:
+                x, y, z = x, z, -y
+                normal = (normal[0], normal[2], -normal[1])
+            p.append((origin[0]+x, origin[1]+y, origin[2]+z))
+            n.append(normal)
+        t.extend(tuple(first+i for i in face) for face in triangles)
+
+    def box(self, at, size, color):
+        self.pose = at, (1,1,1), False
+        cuboid(self, "", *size, color)
+
+    def drum(self, at, radius, height, color, forward=False, sides=24):
+        self.pose = at, (radius, height, radius), forward
+        cylinder(self, "", sides, color)
+
+    def ball(self, at, size, color, sides=16, invert=False):
+        from math import cos, sin, pi
+        rings = sides//2
+        p, n, t = [], [], []
+        for j in range(rings+1):
+            a = (j/rings-.5)*pi
+            for i in range(sides):
+                b = i*2*pi/sides
+                v = sin(b)*cos(a), sin(a), cos(b)*cos(a)
+                p.append(tuple(x*d*.5 for x,d in zip(v,size)))
+                normal = tuple(x/d for x,d in zip(v,size))
+                length = sum(x*x for x in normal)**.5
+                n.append(tuple(x/length*(-1 if invert else 1) for x in normal))
+                if j:
+                    h, k = (j-1)*sides+i, (j-1)*sides+(i+1)%sides
+                    if j > 1:
+                        t.append((h,k,k+sides))
+                    if j < rings:
+                        t.append((h,k+sides,h+sides))
+        self.pose = at, (1,1,1), False
+        self.add("",p,n,[face[::-1] for face in t] if invert else t,color)
+
+    def save(self, lib, name, **material):
+        for color, (points, normals, faces) in self.groups.items():
+            lib.add(name, points, normals, faces, color, **material)
 
 
 # This exercises the optional Unity importer with no external artwork.

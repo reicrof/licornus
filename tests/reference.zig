@@ -146,6 +146,33 @@ fn assets() !usize {
     const catalog = try play("--catalog", .{});
     try check(catalog, fmt("Catalog: {d} games", .{n}));
     try expect(n >= 2 and t.count(catalog, "available") == n);
+    const warning = join(t.app, "assets/effects/warning.png");
+    if (fs.exists(join(pool, "dawnstone_keep"))) {
+        const pixels = try fs.read(warning);
+        try fs.remove(warning);
+        for ([_]bool{ false, true }) |is_invalid| {
+            if (is_invalid) {
+                try fs.copy(join(t.app, "assets/effects/blood.png"), warning);
+                _ = try t.command(&.{ t.check, warning, "--warning", "test" }, .{}, true, null);
+            }
+            const log = try play("--catalog", .{});
+            try check(log, "Unavailable effects.warning");
+            try expect(!fs.has(log, "dawnstone_keep available") and fs.has(log, "quick_tap available"));
+        }
+        try fs.write(warning, pixels);
+        try probe("--catalog", .{}, "dawnstone_keep available");
+    }
+    if (fs.exists(join(pool, "tank_rumble"))) {
+        const impacts = join(t.app, "assets/effects/impacts.png");
+        const pixels = try fs.read(impacts);
+        _ = try t.run(&.{ t.check, impacts, "--impacts", "test" });
+        try fs.copy(warning, impacts);
+        _ = try t.command(&.{ t.check, impacts, "--impacts", "test" }, .{}, true, null);
+        try probe("--catalog", .{}, "tank_rumble available");
+        try fs.remove(impacts);
+        try probe("--catalog", .{}, "tank_rumble available");
+        try fs.write(impacts, pixels);
+    }
     try sounds("sounds.json", t.app);
     for (try fs.list("games", "")) |id| {
         const spec = fmt("games/{s}/sounds.json", .{id});
@@ -153,7 +180,12 @@ fn assets() !usize {
         const bundled = join(pool, id);
         try sounds(spec, if (fs.exists(bundled)) bundled else join(join(t.out, "packages"), id));
     }
-    t.log("PASS  Shared and game clips, decoded PCM and game catalog\n", .{});
+    const collections = join(t.app, "assets/collections");
+    for (try fs.list(collections, "")) |id| {
+        const dir = join(join(collections, id), "audio");
+        if (fs.exists(dir)) for (try fs.list(dir, ".wav")) |wav| try audio(join(dir, wav));
+    }
+    t.log("PASS  Shared and game clips, effect sheets, decoded PCM and game catalog\n", .{});
     return n;
 }
 
@@ -312,6 +344,7 @@ fn scale(neon: Str, bundled: usize) !void {
         try fs.write(join(folder, fs.dll), "catalog only");
     }
     try probe("--scale", .{}, "Selected 400 unique");
+    if (t.render) _ = try play("--smoke", .{ .LC_REVIEW_GAME = "quick_tap", .LC_REVIEW_CATALOG = "30700", .LICORNUS_PROFILE = join(t.root, "scale.sav") });
     try probe("--party", .{}, "Champion");
     try fs.removeTree(t.installed);
     try fs.mkdir(t.installed);

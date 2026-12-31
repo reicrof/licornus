@@ -1,0 +1,91 @@
+{
+  "manifestVersion": 1,
+  "id": "midas_touch",
+  "version": "1.0.0",
+  "title": "Midas Touch",
+  "instructions": "Turn treasure into gold and bring it to your team's base. Outnumber rival carriers to take control. Most points after two minutes wins.",
+  "controls": "WASD or arrows to move. Mouse to orbit and wheel to zoom. Midas holds E to turn treasure gold. Workers press E to grab or drop.",
+  "min": 6,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "humanoid.hands",
+      "canvas.center",
+      "round.stats",
+      "scene.sun",
+      "scene.bloom",
+      "scene.sky",
+      "scene.fog",
+      "audio.spatial",
+      "scene.volumes", "scene.particles", "scene.lights"
+    ],
+    "assets": [
+      "props.garden",
+      "characters.humanoid",
+      "animations.idle",
+      "animations.run",
+      "local.hover",
+      "local.lift",
+      "local.gild",
+      "images.tutorial"
+    ],
+    "parts": [
+      "garden",
+      "sky",
+      "crown",
+      "wings",
+      "marker",
+      "mushroom",
+      "acorn",
+      "pebble",
+      "urn",
+      "pear",
+      "relic",
+      "m_gold",
+      "a_gold",
+      "p_gold",
+      "u_gold",
+      "f_gold",
+      "r_gold"
+    ]
+  },
+  "optionalAssets": [
+    "sound.pickup",
+    "sound.gold",
+    "sound.score"
+  ],
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Turn treasure into gold and bring it to your team's base. Outnumber rival carriers to take control. Most points after two minutes wins.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "up",
+        "text": "Move toward the garden.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "touch",
+        "text": "Hold to gild as Midas. As a worker, tap to grab or drop.",
+        "gesture": "press"
+      },
+      {
+        "type": "text",
+        "text": "Midas needs the bridges. Workers fly across the rivers. Carry unconverted treasure to your Midas or help your teammates claim the ten-point relic."
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Midas Touch"
+      }
+    ]
+  },
+  "input": {
+    "look": "captured"
+  }
+}

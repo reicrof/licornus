@@ -1,0 +1,11 @@
+{
+  "screenshot": "MinigameMedia/Screenshots/DatingSim.png",
+  "tracks": [
+    "MiniGames/DatingSim/Music/chrono_schala.mp3",
+    "MiniGames/DatingSim/Music/mother3_love.mp3",
+    "MiniGames/DatingSim/Music/zelda_lullaby.mp3",
+    "MiniGames/DatingSim/Music/dragonboule.mp3",
+    "MiniGames/DatingSim/Music/mimimi.mp3",
+    "MiniGames/DatingSim/Music/nyan_cat.mp3"
+  ]
+}

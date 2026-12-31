@@ -1,0 +1,15 @@
+{
+  "source": "DoubleDBounce/Resources/DoubleDBounce/Audio",
+  "effects": {
+    "spring": "sonic_bounce.mp3",
+    "leap": "sonic_bounce.mp3",
+    "ring": "sonic_ring.mp3",
+    "gasp": "cute-gasp.mp3"
+  },
+  "gain_db": {
+    "spring": -14,
+    "leap": -2,
+    "ring": -5,
+    "gasp": -5
+  }
+}

@@ -13,17 +13,32 @@
     "features": [
       "humanoid.hands",
       "race_movement",
-      "character.controller"
+      "character.controller",
+      "round.stats",
+      "scene.labelFade",
+      "scene.groundWarning",
+      "scene.lights",
+      "scene.emission",
+      "scene.bloom",
+      "scene.sand",
+      "scene.sandEvents",
+      "props.copies",
+      "scene.sandTracks",
+      "scene.sandHistory",
+      "scene.volumes",
+      "scene.particles"
     ],
     "parts": [
       "courtyard"
     ],
     "assets": [
+      "effects.warning",
       "props.keep",
       "images.tutorial"
     ]
   },
   "optionalAssets": [
+    "effects.impacts",
     "sound.red",
     "sound.green",
     "sound.start",

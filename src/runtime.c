@@ -77,8 +77,20 @@ LcVec lc_body_point(const LcCharacter *p, unsigned part) {
     bool prone = lc_crawling(p) || p->down;
     float forward = prone ? height[part] - .61f : 0;
     float y = prone ? .23f + .22f * height[part] : height[part];
-    return (LcVec){p->x + side[part] * cosf(p->yaw) + forward * sinf(p->yaw), p->y + y,
-                   -p->distance - side[part] * sinf(p->yaw) + forward * cosf(p->yaw)};
+    float lateral = side[part];
+    if (!p->down && lc_crawling(p)) {
+        // Mid-stride contact centres in the crawl clip, relative to the
+        // grounded pelvis. Guard rays and explosions use the same points.
+        const float crawlY[] = {.18f, .18f, .12f, .12f, .55f, .29f};
+        const float crawlZ[] = {.35f, .35f, -.34f, -.34f, .43f, .20f};
+        y = crawlY[part];
+        forward = crawlZ[part];
+        if (part <= LC_RIGHT_ARM) {
+            lateral *= .8f;
+        }
+    }
+    return (LcVec){p->x + lateral * cosf(p->yaw) + forward * sinf(p->yaw), p->y + y,
+                   -p->distance - lateral * sinf(p->yaw) + forward * cosf(p->yaw)};
 }
 LcVec lc_cut_launch(LcRegion part, float yaw, LcVec kick, float spread) {
     float side = part == LC_HEAD ? 0 : ((part == LC_LEFT_ARM || part == LC_LEFT_LEG) ? -1 : 1);
@@ -119,6 +131,9 @@ void draw_with_falls(const LcGame *game, const void *state, const LcRound *r, Lc
     CharacterFrame saved = frame;
     frame = (CharacterFrame){.scene = s, .motion = motion};
     game->draw(state, r, s);
+    if (s->volumes) {
+        s->volumeTime = r->time;
+    }
     frame = saved;
 }
 
@@ -300,6 +315,15 @@ static LcIntent advance_body(LcCharacter *p, unsigned i, LcRound *r, LcIntent in
     return (LcIntent){.x = in.x * amount, .d = in.d * amount};
 }
 
+// Arena rules that allow players to overlap still share the motor.
+void lc_character_step_solo(LcCharacter *p, unsigned i, LcRound *r, LcIntent input) {
+    if (i < r->count && i < LC_PLAYERS && lc_character_control(p, r, i, &input)) {
+        LcIntent step = advance_body(p, i, r, input);
+        p->x += step.x;
+        p->distance += step.d;
+    }
+}
+
 // Predict all moves first, evaluate each pair once, then commit. No contact
 // can cancel a simultaneous contact by mutating the next attacker's state.
 static void move_bodies(LcRoster *team, LcRound *r, unsigned targets, LcTouches *hits) {
@@ -458,11 +482,12 @@ void lc_character_pose(const LcCharacter *p, unsigned i, const LcRound *r, LcSce
         }
     }
     if (lc_crawling(p) && !p->down && !(override && override->fall)) {
-        s->actorPitch[i] = 1.35f;
-        y = .20f;
+        // A prone pose owns the hips, gaze and hand contacts. A standing
+        // shove or throw must not rotate the entire skinned character.
+        lc_actor(s, i, p->x, 0, -p->distance, p->yaw, "crawl",
+                 p->moving && p->rise <= r->time ? r->time - p->rise : 0);
         lc_face(s, i, "hurt");
-    }
-    if (override && override->clip) {
+    } else if (override && override->clip) {
         lc_actor(s, i, p->x, y + override->lift, -p->distance, override->yaw, override->clip,
                  override->phase);
     } else {
@@ -483,7 +508,7 @@ void lc_character_ability(const LcCharacter *p, const LcRound *r, LcScene *s) {
     if (p->down) {
         s->abilityState = r->time >= p->down ? LC_ABILITY_READY : LC_ABILITY_ACTIVE;
         lc_ability(s, ACTION, 1 - (p->down - r->time) / LC_FALL_SECONDS,
-                   r->time >= p->down ? "Stand up" : "Falling");
+                   r->time >= p->down ? (lc_crawling(p) ? "Crawl" : "Stand up") : "Falling");
     } else if (p->rise > r->time) {
         s->abilityState = LC_ABILITY_ACTIVE;
         lc_ability(s, ACTION, 1 - (p->rise - r->time) / LC_RECOVERY_SECONDS, "Recovering");
@@ -612,9 +637,21 @@ void lc_floor(LcScene *s, float size) {
     if (s->boxes || !isfinite(size) || size < 2 || size > 300) {
         return;
     }
-    lc_box(s, 0, -.1f, 0, size, .2f, size, 0x788797);
+    lc_box(s, 0, -.1f, 0, size, .2f, size, 0x53677b);
     s->floorMarks = s->bloodyCuts = true;
-    lc_grid(s, size, 2, .019f, .002f, 0x8796a5, 0xa1b1c0);
+    lc_grid(s, size, 2, .026f, .002f, 0x657c91, 0xa7ccdd);
+    if (size >= 8) {
+        float edge = size * .5f - 1;
+        for (int i = -1; i <= 1; i += 2) {
+            lc_box(s, edge * i, .004f, 0, .12f, .002f, 2 * edge, 0xffbf56);
+            lc_box(s, 0, .004f, edge * i, 2 * edge + .12f, .002f, .12f, 0xffbf56);
+            for (int j = -1; j <= 1; j += 2) {
+                lc_box(s, (edge - .35f) * i, .004f, (edge - 1.29f) * j, .09f, .002f, 2, 0xe8f4ff);
+                lc_box(s, (edge - 1.34f) * i, .004f, (edge - .34f) * j, 1.89f, .002f, .09f, 0xe8f4ff);
+            }
+        }
+        lc_volume(s, (LcVolume){LC_MIST, {0, 1, 0}, {size, 3, size}, 0x8cadcf, .009f, .0035f});
+    }
 }
 void lc_grid(LcScene *s, float size, float spacing, float width, float height, unsigned color,
              unsigned axis) {
@@ -717,3 +754,50 @@ const LcRuntime lc_runtime_v1 = {
 #undef LC_SERVICE
 #undef LC_VOID
 };
+// PlayerStation/TrapdoorPit has a 1.2x footprint and two independent
+// hinges along local Z. Rotate the long axis of each box onto the leaf.
+static void pit_piece(LcScene *s, float angle, float cx, float cz, float x, float y, float z, float w,
+                      float h, float d, float tilt, unsigned color) {
+    float sn = sinf(angle), cs = cosf(angle);
+    LcBox *b = lc_box(s, cx + z * sn + x * cs, y, cz + z * cs - x * sn, d, h, w, color);
+    if (b) {
+        b->yaw = angle + LC_PI * .5f;
+        b->tilt = tilt;
+    }
+}
+void lc_trapdoor(LcScene *s, float cx, float cz, float angle, float open) {
+    cx += .18f * sinf(angle);
+    cz += .18f * cosf(angle);
+    float turn = lc_smooth(open) * 105 * LC_PI / 180;
+    for (int side = -1; side <= 1; side += 2) {
+        pit_piece(s, angle, cx, cz, side * .696f, -.055f, 0, .072f, .11f, .96f, 0, 0x545860);
+        pit_piece(s, angle, cx, cz, 0, -.055f, side * .456f, 1.32f, .11f, .072f, 0, 0x545860);
+        if (open > 0) {
+            pit_piece(s, angle, cx, cz, side * .684f, -1.6f, 0, .048f, 3.1f, .864f, 0, 0x100805);
+            pit_piece(s, angle, cx, cz, 0, -1.6f, side * .432f, 1.32f, 3.1f, .048f, 0, 0x100805);
+        }
+        float x = side * (.66f - .33f * cosf(turn)), y = -.33f * sinf(turn);
+        float tilt = -side * turn;
+        pit_piece(s, angle, cx, cz, x + side * .04f * sinf(turn), y - .04f * cosf(turn), 0, .66f, .08f,
+                  .84f, tilt, 0x73401e);
+        for (int j = -1; j <= 1; ++j) {
+            pit_piece(s, angle, cx, cz, x, y, .228f * j, .552f, .006f, .03f, tilt, 0x999ca0);
+        }
+    }
+}
+
+void lc_confetti(LcScene *s, float x, float z, float time, unsigned color, bool sparks) {
+    for (int i = 0; i < (sparks ? 22 : 108); i++) {
+        float a = i * 2.4f, t = sparks ? time : fmodf(time + i * .023f, 2.2f);
+        float dist = t * (.32f + .31f * (i % 7));
+        float h = sparks ? -3.6f + t * (11 + i % 5) - 14 * t * t : 4.7f - t * t;
+        LcBox *b = lc_box(s, x + dist * sinf(a), h, z + dist * cosf(a), .065f, .128f, .025f,
+                          sparks  ? (i % 2 ? 0xff6c18 : 0xffcc35)
+                          : i % 3 ? color
+                                  : 0xffd953);
+        if (b) {
+            b->yaw = t * 5 + a;
+            b->tilt = a + t * 8;
+        }
+    }
+}

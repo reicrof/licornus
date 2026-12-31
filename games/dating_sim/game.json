@@ -1,0 +1,81 @@
+{
+  "manifestVersion": 1,
+  "id": "dating_sim",
+  "version": "1.0.0",
+  "title": "A Date With Her",
+  "instructions": "Learn her interests. At 100 points, everyone races for the finish.",
+  "controls": "Click an answer or press 1-4. Swim with WASD or arrows. Hold Space to boost.",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "round.stats",
+      "canvas.center"
+    ],
+    "assets": [
+      "images.girl1_clothed",
+      "images.girl1_upset",
+      "images.girl1_underwear",
+      "images.girl1_nude",
+      "images.girl2_clothed",
+      "images.girl2_upset",
+      "images.girl2_underwear",
+      "images.girl2_nude",
+      "images.girl3_clothed",
+      "images.girl3_upset",
+      "images.girl3_underwear",
+      "images.girl3_nude",
+      "images.girl4_clothed",
+      "images.girl4_upset",
+      "images.girl4_underwear",
+      "images.girl4_nude"
+    ]
+  },
+  "optionalAssets": [
+    "sound.baka1",
+    "sound.baka2",
+    "sound.baka3",
+    "sound.happy1",
+    "sound.happy2",
+    "sound.happy3",
+    "sound.finish",
+    "sound.altfinish"
+  ],
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Learn her interests. At 100 points, everyone races for the finish.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{choose}",
+        "text": "Pick one answer. The notebook records what she likes.",
+        "gesture": "press"
+      },
+      {
+        "type": "text",
+        "text": "Build a streak for up to 20 points. A wrong answer costs 20 points and locks you out for two seconds. At -50 you must sit out until the race."
+      },
+      {
+        "type": "control",
+        "binding": "{up} {left} {down} {right}",
+        "text": "Swim through moving gaps. Interest improves horizontal speed.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{boost}",
+        "text": "Boost while moving. Let go to recover stamina.",
+        "gesture": "hold"
+      },
+      {
+        "type": "image",
+        "image": "girl1_clothed",
+        "text": "A Date With Her"
+      }
+    ]
+  }
+}

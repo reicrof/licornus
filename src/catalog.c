@@ -1,5 +1,6 @@
 #include "asset_file.h"
 #include "host.h"
+#include "wardrobe_part.h"
 #include "face.h"
 #include "model_export.h"
 #include <stdarg.h>
@@ -60,20 +61,37 @@ static bool available(const char *id, const char *type) {
 }
 static bool asset(App *a, Item *i, const char *id, bool required) {
     char path[720];
-    Asset ref = resolve_asset(id, i->dir, required);
+    Asset ref = resolve_asset(id, i->dir, i->collection, required);
+    i->humanoid |= !strcmp(id, "characters.humanoid");
     const char *name = ref.name;
     asset_path(path, sizeof path, &ref, i->dir);
     if (ref.kind == IMAGE) {
         SDL_Surface *image = SDL_LoadPNG(LC_FILE(path));
         bool valid = image && image->w > 0 && image->h > 0 && image->w <= 4096 && image->h <= 4096;
+        unsigned slot = i->imageCount++;
+        SET(i->images[slot], "%s", name);
+        if (valid) {
+            i->imageAspect[slot] = (float)image->w / image->h;
+        }
         SDL_DestroySurface(image);
         if (required && !valid) {
             report(a, i, "Missing or incompatible image %.180s", path);
             return false;
         }
     } else if (ref.kind == EFFECT_SHEET) {
-        i->blood = file_ok(path) && (a->headless || a->blood);
-        if (!i->blood && required) {
+        bool blood = !strcmp(ref.name, "blood"), impacts = !strcmp(ref.name, "impacts");
+        bool available = a->headless ? valid_effect_sheet(path, name)
+                                     : file_ok(path) && (blood     ? a->blood
+                                                         : impacts ? a->impactAtlas
+                                                                   : a->warningAtlas);
+        if (blood) {
+            i->blood = available;
+        } else if (impacts) {
+            i->impacts = available;
+        } else {
+            i->warning = available;
+        }
+        if (!available && required) {
             report(a, i, "Unavailable %s at %.128s", id, path);
             return false;
         }
@@ -112,6 +130,12 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
         }
     }
     bool present = ref.kind == CLIP && !ref.local ? available(name, "animation") : file_ok(path);
+    if (ref.kind == GARMENT && present) {
+        size_t bytes;
+        unsigned char *data = lc_read(path, &bytes);
+        present = wardrobe_part_valid(data, bytes);
+        free(data);
+    }
     if (ref.kind == CLIP && present) {
         i->clips[i->clip_count++] = ref;
     }
@@ -120,7 +144,7 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
             SET(path, "%s", HUMANOID_GLB);
         }
 #ifndef LC_RELEASE
-        if (required && (ref.kind == CLIP || ref.kind == SOUND)) {
+        if (required && (ref.kind == CLIP || ref.kind == SOUND || ref.kind == GARMENT)) {
             fprintf(stderr, "%s / %s / humanoid: missing %s\n", i->id, id, path);
             return true;
         }
@@ -157,19 +181,7 @@ static void read_item(App *a, Item *i, const char *folder) {
     }
     *i->tutorial = m.tutorial;
     i->cinematic = m.cinematic;
-    for (unsigned k = 0; k < m.assets; ++k) {
-        if (!strncmp(m.ids[k], "images.", 7)) {
-            unsigned slot = i->imageCount++;
-            SET(i->images[slot], "%s", m.ids[k] + 7);
-            char imagePath[1024];
-            SET(imagePath, "%s/assets/images/%s.png", i->dir, m.ids[k] + 7);
-            SDL_Surface *image = SDL_LoadPNG(LC_FILE(imagePath));
-            if (image) {
-                i->imageAspect[slot] = (float)image->w / image->h;
-                SDL_DestroySurface(image);
-            }
-        }
-    }
+    SET(i->collection, "%s", m.collection);
     SET(i->title, "%s", m.title);
     SET(i->version, "%s", m.version);
     SET(i->instructions, "%s", m.instructions);
@@ -182,6 +194,8 @@ static void read_item(App *a, Item *i, const char *folder) {
     memcpy(i->parts, m.parts, sizeof m.parts);
     i->studioTools = m.studioTools;
     i->skinHits = m.skinHits;
+    i->ion = m.ion;
+    i->sandEvents = m.sandEvents;
     i->studio = m.studio;
     i->capabilities = m.capabilities;
     i->input = m.input;
@@ -293,7 +307,7 @@ void scan(fw_game_t *g) {
     App *a = g->state;
     // The order of installed games can change on rescan. Keep exclusions by ID.
     char excluded[CAP][sizeof a->items[0].id];
-    int count = 0, page = a->page;
+    int count = 0;
     for (int i = 0; i < a->total; i++) {
         if (!a->items[i].pool && !a->items[i].error[0]) {
             memcpy(excluded[count++], a->items[i].id, sizeof excluded[0]);
@@ -307,13 +321,13 @@ void scan(fw_game_t *g) {
     }
     face_shutdown();
     a->sheetCount = 0;
-    a->artPage = -1;
+    memset(a->covers, 0, sizeof a->covers);
     a->notice_count = 0;
     for (const Built *b = built; b->key; b++) {
         add(a, b->key, b->entry, b->studio);
     }
     SDL_EnumerateDirectory("installed", discover, a);
-    a->page = page <= (a->total - 1) / 6 ? page : (a->total - 1) / 6;
+    a->catalogFocus = lc_clamp(a->catalogFocus, 0, a->total ? a->total - 1 : 0);
     for (int i = 0; i < a->total; i++) {
         for (int j = 0; j < count; j++) {
             if (!strcmp(a->items[i].id, excluded[j])) {
@@ -351,8 +365,9 @@ bool activate(App *a, int n) {
         static const LcHost host = {LC_API,          sizeof(LcHost),  available,
                                     sizeof(LcScene), sizeof(LcRound), &lc_runtime_v1};
         const LcGame *g = i->entry(&host);
-        if (!g || g->api != LC_API || g->size != sizeof *g || !g->id || strcmp(g->id, i->id) || !g->draw ||
-            !g->step || g->state_size > 32u * 1024 * 1024 || !g->badge || !g->description) {
+        if (!g || g->api != LC_API || (g->size != offsetof(LcGame, scenery) && g->size != sizeof *g) ||
+            !g->id || strcmp(g->id, i->id) || !g->draw || !g->step || g->state_size > 32u * 1024 * 1024 ||
+            !g->badge || !g->description) {
             report(a, i, "Incompatible game interface");
             return false;
         }

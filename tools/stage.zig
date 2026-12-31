@@ -134,11 +134,13 @@ pub fn main(process: std.process.Init) !void {
         std.log.err("Missing {s}. Supply -Dshader-compiler with the host tool for {s} (see README).", .{ shader, platform });
         return error.MissingShaderCompiler;
     }
-    const practice = join(app, fs.fmt("shaders/practice.frag{s}", .{target.shaderExt()}));
-    _ = try fs.run(&.{ shader, "shaders/practice.frag", practice });
-    if (!target.validShader(try fs.read(practice))) {
-        std.log.err("{s} did not produce a {s} shader for {s}. Check -Dshader-compiler.", .{ shader, target.shaderExt(), platform });
-        return error.WrongShaderFormat;
+    for ([_]Str{ "shaders/practice.frag", "shaders/halo.frag" }) |source| {
+        const output = join(app, fs.fmt("{s}{s}", .{ source, target.shaderExt() }));
+        _ = try fs.run(&.{ shader, source, output, join(sdk, "include") });
+        if (!target.validShader(try fs.read(output))) {
+            std.log.err("{s} did not produce a {s} shader for {s}. Check -Dshader-compiler.", .{ shader, target.shaderExt(), platform });
+            return error.WrongShaderFormat;
+        }
     }
     if (fs.exists(join(sdk, "licenses"))) try fs.tree(join(sdk, "licenses"), join(app, "licenses"), &.{});
     try fs.mkdir(join(app, "installed"));

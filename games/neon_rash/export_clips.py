@@ -7,19 +7,16 @@ def export(motion, write):
         p = dict(motion.hands['narrow_grip'])
         a = math.tau*t
         breath, settle = math.sin(a), math.sin(a-.4)
-        motion.hips(p, y=-.008+.002*breath, roll=.35*settle)
-        p['Spine'] = rotation(14+.7*breath, .4*settle, -.35*settle)
-        p['Chest'] = rotation(4+.5*breath, -.4*settle)
-        p['Neck'] = rotation(-10-.4*breath)
-        p['Head'] = rotation(-8-.8*breath)
+        # Match NeonRashCycle's riding contacts on the common humanoid.
+        motion.hips(p, y=.85-motion.rest['Hips'][1]+.002*breath, z=-.23, roll=.35*settle)
+        p['Spine'] = rotation(56+.7*breath, .4*settle, -.35*settle)
+        p['Chest'] = rotation(15+.5*breath, -.4*settle)
+        p['Neck'] = rotation(-39-.4*breath)
+        p['Head'] = rotation(-32-.8*breath)
         for side, s in SIDES:
-            # Opposing shoulder/elbow adjustments keep grip drift small.
             p[side+'Shoulder'] = rotation(-.3*breath, -.2*s*settle)
-            motion.arm(p, side, -60-.9*breath, 22+.5*breath, 75,
-                       wrist=.5*breath)
-            p[side+'UpperLeg'] = rotation(-70-.3*breath)
-            p[side+'LowerLeg'] = rotation(76+.5*breath)
-            p[side+'Foot'] = rotation(-6-.2*breath)
+            motion.reach(p, side+'Hand', (s*.286,.955,.365), (s*.41,1.17,.08), rotation(0,-90*s,0))
+            motion.reach(p, side+'Foot', (s*.335,.39,-.57), (s*.26,.56,.18), rotation(123))
             p[side+'Toes'] = rotation()
         return p
 
@@ -33,16 +30,16 @@ def export(motion, write):
         wind = curve(t,[(0,0),(.20,1),(.48,0),(1,0)])
         release = curve(t,[(0,0),(.20,0),(.43,1),(.60,.75),(1,0)])
         follow = curve(t,[(0,0),(.40,0),(.64,1),(.85,.5),(1,0)])
-        motion.hips(p,x=.008*wind-.022*release-.012*follow,y=-.008-.012*wind-.012*release,
-                    z=.035*release,yaw=5*wind-4*release,roll=-3*wind+4*follow)
-        p['Spine'] = rotation(14-3*wind+14*release+10*follow,10*wind-13*release,3*wind-4*follow)
-        p['Chest'] = rotation(4-3*wind+5*follow,10*wind-12*release)
-        p['Neck'] = rotation(-10+2*wind-9*release-8*follow,-12*wind+15*release)
-        p['Head'] = rotation(-8+2*wind-5*release-6*follow,-13*wind+14*release)
+        motion.hips(p,x=.008*wind-.022*release-.012*follow,y=.85-motion.rest["Hips"][1]-.012*wind-.012*release,
+                    z=-.23+.035*release,yaw=5*wind-4*release,roll=-3*wind+4*follow)
+        p['Spine'] = rotation(56-12*wind-4*release+2*follow,10*wind-13*release,3*wind-4*follow)
+        p['Chest'] = rotation(15-3*wind+5*follow,10*wind-12*release)
+        p['Neck'] = rotation(-39+9*wind+3*release-4*follow,-12*wind+15*release)
+        p['Head'] = rotation(-32+6*wind+release-3*follow,-13*wind+14*release)
         p['RightShoulder'] = rotation(-4*release,5*wind-6*release,-3*follow)
         p['LeftShoulder'] = rotation(-2*release,4*release,2*follow)
-        target = tuple(curve(t,[(0,wrist[j]),(.20,(.44,1.04,.10)[j]),
-                               (.43,(.22,1.12,.55)[j]),(.64,(-.10,1.04,.47)[j]),
+        target = tuple(curve(t,[(0,wrist[j]),(.20,(.53,1.09,.07)[j]),
+                               (.43,(.31,1.1,.66)[j]),(.64,(-.09,1.04,.47)[j]),
                                (.82,(.02,.99,.37)[j]),(1,wrist[j])]) for j in range(3))
         effort = max(wind,release,follow)
         elbow = motion.joint(seated,'RightLowerArm')[0]

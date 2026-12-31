@@ -8,6 +8,14 @@
 #else
 #include <unistd.h>
 #endif
+void load_digits(fw_game_t *g) {
+    App *a = g->state;
+    size_t bytes = 0;
+    void *digits = lc_read("assets/menu/countdown.r8", &bytes);
+    a->countdownArt = digits && bytes == 192 * 576 &&
+                      fw_renderer_update_ui_artwork(g->renderer, 192, 0, 192, 576, digits, bytes);
+    free(digits);
+}
 static bool open_studio;
 static bool init(fw_game_t *g) {
     if (!fw_asset_pack_wait()) {
@@ -27,9 +35,9 @@ static bool init(fw_game_t *g) {
     a->rebind = -1;
     a->champion = -1;
     if (!a->testing || !getenv("LC_NO_TRACK")) {
-        a->track = fw_game_track_create(g, (fw_track_desc_t){sizeof(LcScene), 181});
+        a->track = fw_game_track_create(g, (fw_track_desc_t){sizeof(ReplayFrame), TRACK_TICKS});
         if (g->renderer && a->track) {
-            a->fallTrack = fw_game_track_create(g, (fw_track_desc_t){sizeof(FallFrame), 181});
+            a->fallTrack = fw_game_track_create(g, (fw_track_desc_t){sizeof(FallFrame), TRACK_TICKS});
         }
     }
     if (!history_init(g)) {
@@ -37,6 +45,7 @@ static bool init(fw_game_t *g) {
     }
     decals_load(&a->decals);
     if (g->renderer) {
+        load_digits(g);
         particle_init(g);
         a->logos = fw_renderer_load_sprite_atlas(g->renderer, "assets/characters/logos.png", 4, 3);
         if (!a->logos) {
@@ -105,12 +114,23 @@ static void shutdown_app(fw_game_t *g) {
     }
     fw_text_edit_clear(&a->text);
 }
+// PBR is chosen once. The current frame owns any optional post-processing.
+static const fw_hdr_t hdr = {.pbr = true, .exposure_ev = -.55f};
 static fw_camera_t camera(const fw_game_t *g, float alpha) {
     (void)alpha;
     App *a = g->state;
     preparation_surface(g);
     preparation_draw(a);
     const LcScene *s = &a->scene;
+    if (g->renderer &&
+        (a->bloomStrength != s->bloomStrength || a->bloomThreshold != s->bloomThreshold)) {
+        fw_hdr_t current = hdr;
+        current.bloom_strength = a->bloomStrength = s->bloomStrength;
+        current.bloom_threshold = a->bloomThreshold = s->bloomThreshold;
+        if (!fw_renderer_set_hdr(g->renderer, current)) {
+            fprintf(stderr, "Could not change bloom. %s\n", SDL_GetError());
+        }
+    }
     return (fw_camera_t){.eye = {s->eye.x, s->eye.y, s->eye.z},
                          .yaw = s->yaw,
                          .pitch = s->pitch,
@@ -146,19 +166,20 @@ int main(int argc, char **argv) {
                           .sample_track = record,
                           .network_sample = lic_network_sample};
     // Fieldwork selects the material pipeline once, before loading any rigs or props.
-    const fw_hdr_t hdr = {.pbr = true, .exposure_ev = -.55f};
+    const char *reviewWidth = mode && !strcmp(mode, "--smoke") ? getenv("LC_REVIEW_WIDTH") : NULL;
+    int width = reviewWidth ? (int)lc_clamp(atoi(reviewWidth), 640, 3840) : 1280;
     fw_game_config_t config = {.hdr = &hdr,
                                .title = "Licornus",
                                .input = {.actions = controls, .count = KEY_COUNT},
-                               .width = 1280,
-                               .height = 720,
+                               .width = width,
+                               .height = width * 9 / 16,
                                .threaded_physics = true,
                                .rewind_bytes = FW_GAME_REWIND_DEFAULT_BYTES,
                                .threaded_rewind = true,
-                               .instance_capacity = 2048,
+                               .instance_capacity = LC_RADIAL_LIMIT + 2048,
                                .resizable = true,
                                .player_names = true,
-                               .ui_artwork = {.width = 192, .height = 6 * 108},
+                               .ui_artwork = {.width = 384, .height = COVER_SLOTS * 108},
                                .fixed_frame = mode != NULL,
                                .offscreen = mode || getenv("FW_TEST_OFFSCREEN")};
     int result = mode && strcmp(mode, "--smoke") ? fw_game_run_headless(&config, &m, mode)

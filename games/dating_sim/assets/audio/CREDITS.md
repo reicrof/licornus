@@ -1,0 +1,1 @@
+Source files from the supplied GameJam2026 project, Assets/MiniGames/DatingSim. See sounds.json for the reaction and finish samples and media.json for the source of each music slot. The first five slots follow the prefab's standard tracks and character overrides. Slot six is the final race. Check music and artwork permissions before public distribution.

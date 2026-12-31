@@ -178,7 +178,7 @@ bool recovery_test(fw_game_t *g) {
     FallHistory *history = calloc(1, sizeof *history);
     VERIFY(scratch && saved && history);
     VERIFY(recovery_choices(a, scratch));
-    for (unsigned scenario = 0; scenario < 4; ++scenario) {
+    for (unsigned scenario = 0; scenario < 5; ++scenario) {
         falls_clear(a);
         LcCharacter p[LC_PLAYERS] = {0};
         a->round.tick = 0;
@@ -190,8 +190,11 @@ bool recovery_test(fw_game_t *g) {
         }
         recovery_tick(a, p);
         if (scenario >= 2) {
-            VERIFY(lc_character_cut(p, scenario == 2 ? LC_RIGHT_ARM : LC_LEFT_LEG, (LcVec){0, 1, 0},
-                                    (LcVec){0, 1, 1}));
+            VERIFY(lc_character_cut(p,
+                                    scenario == 2   ? LC_RIGHT_ARM
+                                    : scenario == 3 ? LC_LEFT_LEG
+                                                    : LC_RIGHT_LEG,
+                                    (LcVec){0, 1, 0}, (LcVec){0, 1, 1}));
         }
         for (unsigned i = 0; i < a->avatars; ++i) {
             VERIFY(lc_character_trip(p + i, a->round.time));
@@ -232,8 +235,13 @@ bool recovery_test(fw_game_t *g) {
         }
         printf("Shared recovery %u: maximum joint step %.4f m\n", scenario, largest);
         VERIFY(!a->scene.recovering && !a->scene.falling && largest < .30f);
-        if (scenario == 3) {
-            VERIFY(a->scene.actorPitch[0] > 1 && a->scene.actor[0].at.y == .20f);
+        if (scenario >= 3) {
+            VERIFY(!a->scene.actorPitch[0] && !a->scene.actor[0].at.y &&
+                   !strcmp(a->scene.actor[0].clip, "crawl"));
+            int head = fw_rig_joint(a->avatar[0].rig, "Head");
+            int hips = fw_rig_joint(a->avatar[0].rig, "Hips");
+            VERIFY(head >= 0 && hips >= 0 && now[head].y > now[hips].y && now[head].y < .85f &&
+                   now[hips].y < .35f);
         }
 
         // Recorded poses have no renderer history: seek backward, forward and

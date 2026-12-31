@@ -1,0 +1,41 @@
+{
+  "source": "Roulette",
+  "effects": {
+    "add": "Resources/add.mp3",
+    "dry_2": "Resources/dry_2.mp3",
+    "gun_slide": "Resources/gun_slide.mp3",
+    "hs": "Resources/hs.mp3",
+    "pre_pull": "Resources/pre_pull.mp3",
+    "reload": "Resources/reload.mp3",
+    "revolvercock": "Resources/revolvercock.mp3",
+    "shot": "Resources/shot.mp3",
+    "spin": "Resources/spin.mp3",
+    "spin_2": "Resources/spin_2.mp3",
+    "tkov_1": "Resources/tkov_1.mp3",
+    "tkov_2": "Resources/tkov_2.mp3",
+    "tkov_3": "Resources/tkov_3.mp3",
+    "tkov_4": "Resources/tkov_4.mp3",
+    "tkov_5": "Resources/tkov_5.mp3",
+    "tkov_6": "Resources/tkov_6.mp3",
+    "tkov_7": "Resources/tkov_7.mp3",
+    "tkov_8": "Resources/tkov_8.mp3",
+    "tkov_9": "Resources/tkov_9.mp3",
+    "tkov_10": "Resources/tkov_10.mp3",
+    "tkov_11": "Resources/tkov_11.mp3",
+    "tkov_12": "Resources/tkov_12.mp3",
+    "tkov_13": "Resources/tkov_13.mp3",
+    "tkov_14": "Resources/tkov_14.mp3",
+    "tkov_15": "Resources/tkov_15.mp3",
+    "tkov_16": "Resources/tkov_16.mp3",
+    "dry_1": "../../Shared/StandoffReuse/Resources/dry_1.mp3"
+  },
+  "gain_db": {
+    "revolvercock": -10,
+    "shot": -1,
+    "reload": -8,
+    "gun_slide": -5
+  },
+  "duration": {
+    "gun_slide": 0.8
+  }
+}

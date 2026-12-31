@@ -1,5 +1,6 @@
 #include "../src/model_export.h"
 #include "../src/manifest.h"
+#include "../src/wardrobe_part.h"
 #include "../src/face.h"
 #include "../src/decals.h"
 #include <fieldwork/parts.h>
@@ -63,7 +64,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc >= 4 && !strcmp(argv[2], "--images")) {
-        if (argc > 19) return 1;
+        if (argc > MAX_IMAGES + 3) return 1;
         SDL_Surface *sheet = SDL_CreateSurface(2048, ((argc-4)/4+1)*512, SDL_PIXELFORMAT_RGBA32);
         if (!sheet) return 1;
         SDL_ClearSurface(sheet,0,0,0,0);
@@ -114,7 +115,7 @@ int main(int argc, char **argv) {
         if (manifest_read(&m, argv[1], argv[3], !files && argc > 4 ? argv[4] : NULL, error, sizeof error)) {
             if (files) {
                 for (unsigned k = 0; k < m.assets; k++) {
-                    Asset a = resolve_asset(m.ids[k], argv[4], k < m.required);
+                    Asset a = resolve_asset(m.ids[k], argv[4], m.collection, k < m.required);
                     printf("%c%s\t%c\t%s\n", a.required ? '+' : '?', m.ids[k], a.local ? 'L' : 'S', a.file);
                 }
             } else if (resolve) {
@@ -131,9 +132,12 @@ int main(int argc, char **argv) {
         Decals d;
         return decals_read(&d, argv[1]) ? 0 : 1;
     }
-    if (!strcmp(argv[2], "--logos") || !strcmp(argv[2], "--blood")) {
+    if (!strcmp(argv[2], "--warning") || !strcmp(argv[2], "--blood") || !strcmp(argv[2], "--impacts")) {
+        return valid_effect_sheet(argv[1], argv[2] + 2) ? 0 : 1;
+    }
+    if (!strcmp(argv[2], "--logos")) {
         SDL_Surface *png = SDL_LoadPNG(argv[1]);
-        bool valid = png && png->w == 512 && png->h == (!strcmp(argv[2], "--blood") ? 512 : 384);
+        bool valid = png && png->w == 512 && png->h == 384;
         SDL_DestroySurface(png);
         return valid ? 0 : 1;
     }
@@ -142,6 +146,11 @@ int main(int argc, char **argv) {
     }
     size_t n;
     void *bytes = lc_read(argv[1], &n);
+    if (!strcmp(argv[2], "--garment")) {
+        bool valid = wardrobe_part_valid(bytes, n);
+        free(bytes);
+        return valid ? 0 : 1;
+    }
     fw_alloc_t *a = fw_alloc_create("rig", 256u << 20, 0),
                *scratch = fw_alloc_create("scratch", 512u << 20, 0);
     if (!bytes) {

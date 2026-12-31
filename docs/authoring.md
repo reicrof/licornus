@@ -89,9 +89,9 @@ Only install trusted code. Native libraries share the process and its permission
 
 ## Offline network diagnostics
 
-The shared F11 panel measures a full baseline, including the host's round/presentation state and every field of the game's `sizeof(State)` record. The builder and exported packager generate the codec from the target C declarations; adding a scalar or fixed array automatically updates the estimate. Use a named struct typedef for the state. Replace native pointers with IDs or indices. Padding, asset addresses, heap bookkeeping and unused arena capacity are never counted as game data. This defines a full-snapshot budget; it does not enable multiplayer or predict compression, delta updates or transport overhead. The bandwidth row uses the full encoded snapshot at an assumed 20 updates/s (KB/s = bytes × 20 / 1000), independent of rendering and diagnostics refresh. Older installed packages need repackaging with the current SDK.
+The shared F11 panel measures a full baseline, including the host's round and presentation state and the shared fields of the game's `sizeof(State)` record. The host encodes the active plot or sprite layer using `LcScene.spriteLayer`. Empty plots without a background add no record. The sand patch center and width are shared. Contacts, gait, blast commands and track histories stay local to the client and its replays. The builder and exported packager generate the codec from the target C declarations; adding a scalar or fixed array automatically updates the estimate. Use a named struct typedef for the state. Replace native pointers with IDs or indices. Padding, asset addresses, heap bookkeeping and unused arena capacity are never counted as game data. This defines a full-snapshot budget; it does not enable multiplayer or predict compression, delta updates or transport overhead. The bandwidth row uses the full encoded snapshot at an assumed 20 updates/s (KB/s = bytes × 20 / 1000), independent of rendering and diagnostics refresh. Older installed packages need repackaging with the current SDK.
 
-Run `zig build test-snapshots` for serializer-only checks of every game field, array endpoints, source immutability and the exported package encoder. It does not run gameplay or open a renderer.
+Run `zig build test-snapshots` for serializer-only checks of the active canvas, local sand exclusions, shared game fields, array endpoints, source immutability and the exported package encoder. It does not run gameplay or open a renderer.
 
 ## Contract
 
@@ -100,7 +100,7 @@ Run `zig build test-snapshots` for serializer-only checks of every game field, a
 * `game.c` is the one translation unit. Put helper code in local headers. Give internal functions static linkage. Include only the SDK and standard headers. Do not add an engine include, copy a rig, load a file, create threads, or reach into another game.
 * The host zeroes state for every ordinary practice and real round and calls `initialize(state, round, context)` before its first draw. Custom/no-practice games defer gameplay initialization until Start passes readiness. Initialize positions, random choices and rules there without advancing time or emitting effects. The countdown draws this initialized live state with simulation stopped. Use at most 32 MiB of plain state. In `step`, use `tick`, `dt` and `lc_rand`. Slot zero is local. Keep bot decisions separate from the rules consuming them so future network input can follow the same path. Inputs include `held`, `pressed`, `released` and aim according to the manifest input map. The host resets the round after practice. Avoid external side effects.
 * Live rewind works automatically for bundled and installed games. Keep all mutable simulation data in the supplied state block and `LcRound`. Use indices or IDs for references, including references within the block. Its address may change on restore. Globals, heap objects, wall clocks and external random generators cannot rewind with the game. There is no save callback, manifest entry or special rewind input to handle.
-* `draw` receives a fresh scene. It can run without advancing a tick. Leave simulation state alone. Return only values and asset IDs. All handles, clips, mixer voices and frame allocations belong to the host. Recording uses a fixed-size, pointer-free scene. A new persistent field in that scene increases the cost of every replay frame.
+* `draw` receives a fresh scene. It can run without advancing a tick. Leave simulation state alone. Return only values and asset IDs. All handles, clips, mixer voices and frame allocations belong to the host. The host records fixed presentation fields and a separate stream of sand changes. New fixed fields increase the cost of every replay frame.
 * Set `"preview": true` and supply `.preview` to draw an optional 3D preview. The host provides the saved character and orbit camera. Players cycle previews with **P** in Customize. Read `r->metal`, `r->logo` and `r->color`. Do not change the equipped outfit. The preview disappears with the game.
 
 | Task | SDK operations |
@@ -131,7 +131,7 @@ For a smaller game, combine the features below in place of the full controller. 
 | `character.shove` | `LC_SHOVE` | Delayed close-range shove |
 | `character.throw` | `LC_THROW` | Allow the game's item rules to pick up and release objects |
 | `character.ragdoll` | `LC_RAGDOLL` | Fall, recover and stand up |
-| `character.dismember` | `LC_DISMEMBER` | Cut limbs, inherit velocity and restrict injured characters |
+| `character.dismember` | `LC_DISMEMBER` | Cut limbs, inherit velocity and recover into the shared crawl pose after losing a leg. Includes `animations.crawl` |
 
 Keep one `LcCharacter` in game state per player. Spawn at a world position in `initialize`. Positive course distance maps to negative world Z. A game may narrow the mask for any participant. Use `lc_character_can(body, LC_THROW)` at item pickup and release so a missing arm pair or disabled ability takes effect. Shoving is independent of throwing. The game chooses the item and its trajectory.
 
@@ -249,7 +249,7 @@ The original `lc_character_view` still accepts the compact `LcCamera` value with
 
 The game ABI is **6**. This release deliberately changes `LcGame`, `LcRound` and the preparation/input types; rebuild every native package against the exported SDK. ABI 1–5 packages are rejected. There is no binary compatibility adapter. Keep the `LC_GAME` entry guard.
 
-The runtime service table remains version 1 because its services have not changed. The packager records `runtime`, `runtimeBytes`, `sceneBytes` and `roundBytes` from the matching checker. Discovery validates these requirements before loading code, and the entry checks host, scene, round and service sizes. Source manifests should omit the generated size requirements. Runtime implementations live in `src/runtime.c`; games include only `<licornus/game.h>` and standard C headers.
+Runtime 1 preserves the original service offsets and appends new functions at the end. The packager records `runtime`, `runtimeBytes`, `sceneBytes` and `roundBytes` from the matching checker. Discovery validates these requirements before loading code, and the entry checks host, scene, round and service sizes. Source manifests should omit the generated size requirements. Runtime implementations live in `src/runtime.c`; games include only `<licornus/game.h>` and standard C headers.
 
 For future releases, treat the published ABI as a compatibility boundary. Changing a layout or callback signature requires an explicit ABI/version decision and coordinated package rebuilds. This release is that boundary for the pregame API.
 
@@ -283,6 +283,21 @@ The shared body uses a skull-centered head sphere and mass concentrated in the t
 
 Games choose their hazards and damage rules. The controller supplies movement and recovery. The host simulates a flat floor at y = 0 and other active ragdolls in the same scene. Course props and animated runners have no bodies in this cosmetic simulation. Collision results never decide wins or damage. See the shared character controller for launch velocities and Dawnstone Keep’s injury rules for target selection. Model Studio uses the same command and solver for its Laser tool.
 
+### Local light, fog and particles
+
+Require `scene.volumes` in the game manifest. Submit up to ten volumes in priority order during draw. The host stores the descriptors and simulation time in the scene for replay. A volume uses world coordinates, radii in metres and an RGB tint. Use a small extinction per metre for a broad mist. Scatter sets how much sunlight reaches the camera.
+
+```c
+lc_volume(scene, (LcVolume){LC_MIST, {0, 1, 0}, {15, 3, 15}, 0xabc07c, .009f, .003f});
+lc_halo(scene, contact, (LcVec){.8f, .5f, .8f}, 0xffba43, .52f);
+```
+
+- `lc_halo` adds a soft, depth-tested glow. `lc_beacon` also lights nearby surfaces and requires `scene.lights`.
+- `lc_sunbeam` takes an opening position, vertical drop, width and strength. It follows a downward shadow-casting sun. Use `LC_PLUME` for rising smoke.
+- `lc_motes` emits one drifting particle per call. Use a simulation tick as the seed. Declare `scene.particles`. For a custom trail, use `lc_emit` and choose a short lifetime.
+- `lc_stage_lighting` combines a key, rim, shaft, pool of reflected color and dust for a floating table. Declare `scene.volumes`, `scene.sun`, `scene.lights`, `scene.bloom` and `scene.particles`.
+- Use `LC_REVIEW_EFFECTS=1` during an offscreen game capture to log the rendered and dropped volume counts, active decals and particles.
+
 ### Ground decals and cuts
 
 Declare `effects.blood` as an optional asset. Set `scene->bloodyCuts` for marks attached to the cut surfaces of hidden and separated regions. The host emits droplets, a trail and contact stains for physical cuts. After submitting a stationary ground prop, use `lc_ground_marks(scene, round->tick, NULL)` to receive the automatic marks. Pass your own mark ring in place of `NULL` to add more stamps.
@@ -290,6 +305,8 @@ Declare `effects.blood` as an optional asset. Set `scene->bloodyCuts` for marks 
 Keep a zero-initialized `LcMarks` in round state. During step call `lc_mark` with the round tick, kind, ground contact, radius in metres and rotation in radians. The kinds are `LC_BLOOD_SPRAY`, `LC_BLOOD_DROPS` and `LC_BLOOD_POOL`. Immediately after a successful `lc_prop` for a stationary floor, call `lc_ground_marks(scene, round->tick, &state->marks)` on every draw. Only that prop receives the upward-facing projections.
 
 The latest 128 stamps travel with the replay. They last up to 24 seconds, fading over the final four. Missing optional artwork disables the visuals and leaves the simulation intact.
+
+For impact marks, declare `effects.impacts` in `optionalAssets`. Use the same ring and prop registration. The receiver can include fixed walls. Use `LC_SCORCH` for blasts, `LC_TREAD` for tracks and `LC_DART` for floor hits. For `LC_DART_WALL`, pass `atan2f(normal.x, normal.z)` as the rotation. Stamp once at impact or after travelling a fixed distance. Treads and dart prints fade over 5.6 seconds and scorch marks last 18 seconds. The host uses one world decal sheet at a time. Scenes with `bloodyCuts` select the blood sheet. For deformable terrain, use sand contacts. Large blasts can use this sheet directly on the sand while character cuts use the blood sheet.
 
 ### Timed effects and dialogue
 
@@ -345,7 +362,7 @@ Every game gets a host-owned tutorial menu. The title comes from the manifest. A
 }
 ```
 
-Declare `images.course` in `requires.assets` and place the PNG at `assets/images/course.png`. Up to 16 images, each at most 4096 × 4096, are supported. The packager validates and fits them into 512-pixel atlas cells, preserving aspect ratio. The host loads the generated `assets/tutorial.png`; individual declared files remain available for validation. Missing optional images leave an empty slot, while their textual captions remain. Use images for diagrams, portraits, instructions and card artwork.
+Declare `images.course` in `requires.assets` and place the PNG at `assets/images/course.png`. Up to 24 images, each at most 4096 × 4096, are supported. The packager validates and fits them into 512-pixel atlas cells, preserving aspect ratio. The host loads the generated `assets/tutorial.png`; individual declared files remain available for validation. Missing optional images leave an empty slot, while their textual captions remain. Use images for diagrams, portraits, instructions and card artwork.
 
 For roster-dependent rules, implement `tutorial(context, guide)`. It receives the manifest content and may append or replace blocks using `lc_guide_add`, `lc_guide_control` and `lc_guide_image`. `LC_GUIDE_CHOICE` and `LC_GUIDE_NUMBER` expose configuration widgets: give them stable `id`, `value` and bounds. Setting `disabled` removes interaction while preserving the numeric value or selected state.
 
@@ -439,17 +456,20 @@ Use stable, case-sensitive IDs. A leaf name has up to 31 ASCII letters, digits o
 | `sharedProps.weapons` | Host `assets/weapons.glb`, when supplied |
 | `props.ion` | Game's `assets/ion.glb` |
 | `effects.blood` | Shared `assets/effects/blood.png` for ground stains and cuts |
+| `effects.warning` | Shared `assets/effects/warning.png` for projected hazard rings, generated by `tools/warning.py` |
 | `sound.impact` | Game's `assets/audio/impact.wav` followed by the shared audio directory |
 
 Use `requires.parts` for indispensable GLB node names, for example `["base","cap"]`. Up to 32 names can resolve across the game's declared prop libraries. Both packaging and activation check the actual library. A missing required part warns in development and fails that game in release. The optional `.glb.parts` browser index contains names and bounds for Studio. Delete it after manually replacing a library or rebuild the package. Loose files and old packages still open through the normal decoder.
 
-Use the leaf name for actor clips. Up to 48 clip names must be distinct. Call `lc_prop` with a GLB node name. Up to eight declared part libraries are searched in order. A full scene refuses additional boxes or props. An unavailable part or actor clip is skipped with a bounded, once-per-name diagnostic. The checker decodes required WAV files even on systems without a mixer. Local sounds take precedence over shared sounds. The current limits are 768 boxes, 128 props and 48 explicitly declared effects. Controller defaults have separate capacity. Both immediate and delayed requests resolve the same local override or shared sound. `assets/cover.r8` is an optional 192×108 single-channel screenshot. The game folder may also supply `assets/audio/music.ogg` and `assets/audio/action.wav`. Packaging copies declared local files and those conventional extras. Include game-specific sound credits in `assets/audio/CREDITS.md` to package them.
+Use the leaf name for actor clips. Up to 48 clip names must be distinct. Call `lc_prop` with a GLB node name. Up to eight declared part libraries are searched in order. A full scene refuses additional boxes or props. An unavailable part or actor clip is skipped with a bounded, once-per-name diagnostic. The checker decodes required WAV files even on systems without a mixer. Local sounds take precedence over shared sounds. The current limits are 768 boxes, 128 props and 96 explicitly declared effects. Controller defaults have separate capacity. Both immediate and delayed requests resolve the same local override or shared sound. `assets/cover.r8` is an optional 192×108 single-channel screenshot. The game folder may also supply `assets/audio/music.ogg` and `assets/audio/action.wav`. Packaging copies declared local files and those conventional extras. Include game-specific sound credits in `assets/audio/CREDITS.md` to package them.
 
 ## Shared controls and presentation
 
 The host runs `step`, consumes round sounds, advances time, clears input edges and hits, then draws a fresh scene. Record `lc_event_tick(r)` when an event occurs in simulation. In `draw`, check `lc_event_now(r, stamp)` before adding a burst. Repeated draws describe the same frame. Only a completed simulation step submits audio. Highlights store the scene and any solved fall poses so seeking never calls the game to reapply a hit.
 
 Use `lc_item(s, label, actions, ready)` for the item prompt. The host resolves a bound key and suppresses the instruction while unavailable. Pass the actual action to `lc_ability`. Use `lc_meter` for progress, `lc_vitality` for a labeled status bar and `lc_reticle(s, x, y)` for a normalized position measured from the top left. Older modules that set only the reticle flag retain their existing aim point.
+
+Declare `input.startHeld` and set `bindings->startHeld` to the action bits that may carry over from the countdown. Only bound keyboard actions held through Go are admitted. They set `held` without a new press. Leave the mask zero for timing games.
 
 The optional top-level `input` object separates pointer look from actions. For example, Playground uses `{"look":"drag","primary":"throw","shift":"sprint"}`. Right drag controls the view, left click requests a shove, and Shift tackles. Use `look` values `off`, `free` for accumulated aim, `drag` for accumulated right drag, or `delta` for motion cleared after each step. Right drag reserves the secondary button.
 
@@ -459,7 +479,10 @@ Use `lc_crossed` for the tick containing an event, `lc_cooldown` to reserve a cu
 
 Opt into the following features by setting scene fields in `draw`. Each frame starts at zero. New SDK builds check the host scene size before accepting a package.
 
-* Set `nameplates` to label visible actors with player names and colors. Licornus handles projection and overlap.
+* Set `nameplates` to label visible actors with player names and colors. Licornus handles projection and overlap. Declare `scene.labelFade` and set `nameplateFadeDistance` in world units for translucent labels that fade with distance from the camera.
+* Declare `animation.blend` and call `lc_blend_actor(scene, seat, clip, time, weight)` after submitting the primary actor. Declare both clips. The host blends joint poses at the same world transform and keeps the primary pose if the second sample fails.
+* Declare `scene.groundWarning` and the `effects.warning` asset to show a timed hazard. Register the floor with `lc_ground_marks`, then call `lc_ground_warning(scene, center, radius, remaining, color)` each frame. The outer ring stays at the blast radius in metres. The inner ring shrinks as the remaining fraction drops from 1 to 0. The scene supports one active warning, including on floors without blood effects.
+* Declare `canvas.sectors` and use `plotSectors` to repeat strokes around the board center. Use 2 to 32 sectors and keep the expanded stroke count within `LC_RADIAL_LIMIT`.
 * Set `orthoHeight` to the vertical extent in world units for an orthographic camera. Keep zero for perspective. Set `blackStage` to use the indoor stage lighting setup.
 * Use `lc_radial_prop` for a centered circular prop whose diameter scales with the lobby size while its height stays fixed. Supply `clickCenter` and a positive `clickRadius` to restrict primary clicks in live play to a horizontal disk. Practice and keyboard play remain unrestricted.
 * Call `lc_charges` with the current charge count, maximum and next-charge fraction for a segmented display. Use `lc_meter` for shared progress.
@@ -522,4 +545,128 @@ The exported checker and the catalog use the same metadata parser. To diagnose a
 
 1. Include deterministic rule tests in `tests.c` beside `game.c`. Define a local `LC_ENTRY` and include `"game.c"` as the other examples do. Exercise practice, normal play, a draw or timeout, bot decisions, the award and an unusual edge case.
 2. Check the header and sibling implementations for repetition. When a second game needs a behavior, move it into Licornus, update both callers, add shared coverage and document the small new operation. Keep art and rules specific to a single game inside its folder.
-3. Validate the package with the target app. Remove the game, rebuild and make sure other games and old saves work. Run `zig build test-conformance -Drender` against a native release. This suite derives the lineup from manifests and exercises installed runtime compatibility. Use offscreen tests. The repository's `tests/discovery.zig` demonstrates this workflow in disposable copies.
+3. Validate the package with the target app. Remove the game, rebuild and make sure other games and old saves work. Run `zig build test-conformance -Doptimize=ReleaseFast -Drender` against a native release. This suite derives the lineup from manifests and exercises installed runtime compatibility. Use offscreen tests. The repository's `tests/discovery.zig` demonstrates this workflow in disposable copies.
+
+## Overhead boards and repeated scenery
+
+Set `scene->boardView` to keep the status panel in the side margin and disable cast shadows and distance fog. Use `lc_player_label(scene, seat, position)` for a named marble, pawn or vehicle. This reserves the seat's actor slot for the anchor. A game with no humanoid model, clips, faces or skin hits can skip the wardrobe entirely.
+
+For a circular stage, remember `unsigned first = scene->boxes`, submit one sector with normal box helpers and call `lc_radial_copies(scene, first, sectors)` before drawing anything else. It returns false for invalid ranges, counts outside 2–32, more than 6,144 instances or a second group in the same scene. The count includes the original. Replays store the source sector. Collisions and any sector-specific gameplay stay in the game.
+
+Use `python3 tools/gamejam.py games/ball_race /path/to/GameJam2026` to refresh a port's cover, tutorial image and optional audio from its media.json and sounds.json. Paths in media.json are relative to the original Assets directory.
+
+## Screen-space games
+
+Use the scene's `canvas` for an in-world scoreboard or a whole board. `lc_panel`, `lc_line`, `lc_text`, `lc_name` and `lc_image` accept 1280 × 720 logical coordinates. `lc_over` tests the corresponding pointer rectangle in play and embedded practice. Each recorded frame owns up to 256 commands and 2048 bytes of strings. A full buffer drops the next command safely. Names resolve from the roster. Images come from the same 24 declared `images.*` slots as tutorial illustrations. Keep the top right corner free for Pause. See dating_sim for the complete flow.
+
+Music defaults to the optional `assets/audio/music.ogg`. Games with phase changes can include `music1.ogg` through `music8.ogg` and set `r->music` to the desired number in simulation. Start numbered tracks at 1. Use LC_MUSIC_SILENT for a silent finish. The host decodes these optional tracks asynchronously after the initial sounds, then caches them until leaving the game. Use synchronized audio commands for timing-sensitive playback. They take priority over numbered background music. No mixer handle belongs in a game's state.
+
+## Hand-held and joint-mounted props
+
+`lc_attach(scene, seat, "RightHand", "part", offset, yaw, scale, tint)` places a declared prop in a named joint's local frame. It accepts the same height, tilt and quaternion overrides as lc_prop. The host uses the final animated or physics pose, including avatar scale. A missing or detached joint suppresses the prop. Author the grip with the motion and compute changing fill levels or other dimensions in the game. Beer Miles provides an example.
+
+`lc_look_at` takes an eye, a focus point and vertical field of view in radians. Use `lc_segment` for a solid beam between two 3D points. For opaque FBX and OBJ geometry see tools/blender_parts.py. Generate game-specific motions alone with `animations.export(root, game=folder.name)`.
+
+## Trapdoors and celebrations
+
+`lc_trapdoor(s, x, z, outwardYaw, open)` draws the shared two-leaf pit relative to the actor. Supply a normalized opening fraction. The caller owns the timer and the seat's fall distance. `lc_confetti(s, x, z, seconds, rgb, sparks)` emits a timed burst. Both services are appended to Runtime 1. Door, fire and screams live in the shared audio library under door, flame and cry0 through cry11. See assets/audio/Elimination-Credits.md.
+
+Use `lc_score_label(scene, seat, points)` to include an integer total in a player's nameplate. It works with both a scene actor and an explicit `lc_player_label` position and uses the same overlap handling.
+
+## Scoring and flat artwork
+
+Declare `round.stats` for result details. Use `lc_rank_progress(round, progress, winner)` to give higher scores a better place. Equal scores share a place unless a game has already resolved a winning tie. Pass -1 to rank without a tie break. The host owns the winner banner, badges and Party standings.
+
+Call `lc_points(round, seat, value)` to populate a results column. `lc_leaders(round, eligibleMask)` returns every top-scoring eligible seat, including negative and tied scores. Use `lc_win` for a single winner or draw and `lc_share_win` to give each selected seat one win. Empty masks draw. Party Mode recognizes simultaneous champions. PachiPachi resolves ties as a draw and DoubleDBounce shares them.
+
+For 2D art submitted through rigid parts, set boardView and a positive boardLight on the scene to use uniform ambient light. The default zero keeps regular stage lighting. `Library.shape_keys` exports up to four ordered position deltas. Assign their weights on the prop in draw.
+
+Use `lc_limit(v, maximum)` for bounded movement or impulses in a plane. It preserves direction and returns zero for a nonpositive bound.
+
+Use `lc_bind_movement(b)` in a game's bindings callback to map WASD and the arrow keys to the left, right, up and down actions (LEFT, RIGHT, BOOST and GUARD). For solid surfaces without atlas seams, `tools/parts.py` provides `cuboid`. Legacy FBX sources can be sampled offline with ufbx 0.0.13 and `tools/fbx_parts.py`. The helper duplicates UV seams consistently across sampled positions and generates normals. Use triangulated meshes or convex faces.
+
+Use `lc_pregame_round(context)` when drawing a cinematic that shares gameplay drawing. The embedded `LcRoundInfo` is the original fixed-size input snapshot. Keeping its size stable preserves context offsets for previously installed games. Extend live round state only at the tail. Set `r->pointScale` for fractional results, e.g. 2 for scores in half points.
+
+Use `lc_xz` and `lc_xyz` to switch between planar and spatial motion. `lc_vadd`, `lc_vsub`, `lc_vmul`, `lc_vdot`, `lc_vlength`, `lc_vunit` and `lc_vreflect` work on LcVec. `lc_aim` takes yaw and pitch in radians. Sphere, box and cylinder casts use offset from centre and full tick displacement. They return a contact fraction in [0,1] or 2 for a miss.
+
+For dense 2D geometry, draw into `scene->plot` with `lc_stroke` before overlaying text and sprites via the canvas. Coordinates use the same logical board. An optional nonzero background fills the board. Each stroke holds endpoints, width, RGB, opacity and halo strength. Up to 1856 strokes are stored with the frame. Invalid, offscreen or excess strokes return false. Submit gameplay-critical lines first.
+
+Require the `canvas.plot` feature before writing to the plot extension. `lc_rotate` uses yaw in radians, positive from +Z toward +X. The offscreen smoke capture accepts `LC_REVIEW_AUDIO=1` to check every declared cue was decoded, including optional effects.
+
+### Aiming and results
+
+`lc_ray(forward, verticalFov, aspect, pointer)` unprojects a normalised pointer into world space. `lc_cast_rounded_box` and `lc_cast_triangle` test a swept sphere against a centred axis-aligned box or a two-sided triangle. Both return the first fraction in [0,1], or 2 on a miss.
+
+For multi-column recaps require the `round.stats` feature. Use `lc_stat(r, seat, 0, "Time (s)", "%.2f", seconds)` before declaring a winner. Columns 0–3 use short labels and formatted cells (11 and 15 bytes respectively). Column zero switches on the table in place of the single points column. `lc_place(r, seat, rank)` optionally orders rows by one-based place, preserving ties and putting unranked rows last. Placement never declares a winner. Party wins remain host-owned.
+
+### First-person movement, lights, repeated props and audio
+
+Set `input.look` to `captured` for a first-person game requiring unbounded mouse travel. Licornus owns mouse capture for live play and focused practice. Use `lc_player_intent` and `lc_character_step_solo` for a character that moves independently of other bodies, then apply arena boundaries. Use `lc_cast_capsule` with the relative displacement and the heights of the two sphere centres for swept contacts.
+
+Require `props.copies` for up to 256 extra placements of simple, unattached prop geometry. After a successful `lc_prop`, retain its index and use `lc_prop_copy(s, index, position, yaw, pitch)` to share geometry, scale and tint. Copies have independent angles and no morph weights. `lc_prop_angles` adds local pitch and roll to the last ordinary prop. Set rollFirst for camera-local rotations. Use `lc_sunlight` with `scene.sun` to set a directional light and ambient colour. Board lighting takes precedence.
+
+Use `lc_sound_at(r, id, position, nearDistance, farDistance)` with the `audio.spatial` feature to play a nearby sound relative to the scene camera. Coordinates and distances are in metres. Up to 16 requests per tick share the host's effects bus. Use `lc_sound` for UI and listener-local effects. An optional `loop_ms` array in media.json sets the import-time crossfade per supplied music track.
+
+For tile games, require `canvas.sprites` and declare a square 512×512 image. Start the frame with `lc_sheet(scene, "sheet", background)` and use `lc_sprite(&scene->sprites, u, v, sw, sh, x, y, w, h, rgb, opacity)`. Sources use image pixels, destinations use 1280×720 canvas coordinates. Sprites draw in insertion order below the canvas. Up to LC_SPRITES quads share recording storage with the line plot. Choose one of these layers per frame. Use `lc_approach(value, target, maxDelta)` for a bounded step without overshoot.
+
+Require `canvas.center` for `lc_center` and `lc_center_name`. They take the same bounds and color as the left-aligned versions. Use the supplied width for localization and long player names. `lc_vlerp` and `lc_hermite` interpolate scene positions. The Hermite call takes endpoint velocities per unit of track time, segment duration and normalized progress. In Python clip exporters, `motion.seated(height)` supplies the pelvis and legs for a seated pose.
+
+### Background characters and repeated props
+
+Declare `scene.extras` to draw up to 64 independently animated nonparticipants. Set `.actor_capacity` high enough to prepare the source wardrobe slots. Use `lc_extra(scene, source, position, yaw, scale, clip, seconds)` with a zero-based slot and a declared clip. Each sample is visual only. Extras share the source model and ordinary face, cost no player seats and have no physics or mounts. Check the return value and omit associated props on failure. See Frontline Arcade for a crowd using a dedicated slot.
+
+Declare `props.copies` and start a zeroed `LcPropGroup` each draw for each distinct part, tint and scale. `lc_repeat` creates the template on first use, then submits transformed copies for that frame. For a perspective camera, `lc_project` returns visibility and 1280 by 720 canvas coordinates. Use `lc_ground_hit` with a ray and a fallback point for aiming over a plane at zero height.
+
+### Ion equipment
+
+Use `uniform.ion` for the shared suit and helmet and `sharedProps.ion_disc` for the shared disc. The default metal slots use graphite for Ion games. Custom swatches carry through previews and rounds. `lc_ion_wrist` binds the wearable to the right hand. `lc_ion_flight` evolves a free projectile with a remaining speed budget, `lc_ion_return` steers in the carrier's velocity frame, and each game owns its collision surfaces. `lc_segment_gap` measures the closest distance between two closed XZ segments, including a point and a segment.
+
+### Moving sound sources and scene controls
+
+Require `audio.loops` to submit `lc_loop_at(round, slot, id, position, near, far, gain, pitch)` each step. Use a stable slot below `LC_PLAYERS` per moving sound. The listener is the active camera. Gain ranges from 0 to 1 and pitch from 0.25 to 4. Omitting a slot fades the sound out. A sound ID or distance change restarts it. Declare sounds as usual. Playback handles stay in the host so a rewind can recreate the right mix.
+
+For games with captured look, require `input.cursor` and call `lc_free_cursor(scene)` on each draw of a pointer-driven picker. For distance haze, require `scene.fog` and submit `lc_fog(scene, linearRgb, start, end, strength)` in world units. Use `lc_turn_toward` and `lc_wrap_angle` with radians. `lc_push_disk` resolves a disk in box-local coordinates and `lc_disk_exit` returns the movement fraction to a circular boundary.
+
+### Balanced teams and presentation
+
+`lc_teams(&teams, round, count)` deals the shuffled seats in order around the teams. Use `teams.side[seat]`, the zero-based `teams.slot[seat]`, `teams.size[team]` and `lc_share_win(round, teams.members[team])`. Keep roles, control of shared items and score rules inside the game.
+
+Require `scene.sky` for a camera-centered inward-facing background. Call `lc_sky(scene, name, radius, tint)` after setting the camera. The host excludes this one prop from shadow casting, capture probes, picking and decals. For time-based overlays, save the canvas count before adding commands, then use `lc_canvas_fade(canvas, first, factor)` to fade that group.
+
+For repeatable offscreen checks, `LC_REVIEW_STEPS` takes comma-separated `tick:held[:dx:dy:wheel]` samples. The mask uses the game's logical input bits. It persists to the next sample, and the host derives press and release edges. Mouse deltas and wheel apply once. For example, `LC_REVIEW_STEPS=0:8,90:1,390:0` holds forward for 90 steps, then Action for 300, then releases.
+
+### World lighting and particles
+
+The scene owns these effects for the current frame. Opt in via manifest features.
+
+- `scene.lights` enables up to eight `lc_point_light` submissions. Colors are linear RGB. Reserve shadow casting for important lights.
+- `scene.emission` enables `lc_emission` after a successful box or segment draw. This gives the geometry a glowing surface without blocking its own lights. Submit lights separately for illumination.
+- `scene.bloom` enables `lc_bloom(scene, strength, threshold)`. The host restores its normal HDR settings when leaving the scene.
+- `scene.particles` enables `lc_emit` with a seed, lifetime in seconds and a velocity vector. It shares the frame's 32 burst slots. Use `lc_burst` for the standard presets.
+- `lc_project` supports both perspective and orthographic 16:9 views. Place the camera before projecting labels.
+
+### Shared presentation for the playtest games
+
+Declare each feature you use in `requires.features`. The host checks this before activating a native package.
+
+- **Moving throws** use `animation.upperBody`. Submit the normal walk or run with `lc_actor`, then call `lc_upper_body(scene, seat, "serve", seconds, weight)`. This uses the secondary clip slot. The host resolves the spine and its descendants on the active rig, so the base stride and hips continue through the action. Keep the action clock separate from locomotion.
+- **Tinted indicators** use `canvas.marker`. Give `lc_marker` the center, dimensions, RGB and byte opacity of a declared image. For an animated square sheet use `canvas.tile` and `lc_tile` with the top left, dimensions, grid width (2 to 16), zero-based row-major frame and opacity. Regenerate the current indicators with `python3 tools/hud_sprites.py` and pycairo.
+- **Neon trim** uses `props.gain`. Call `lc_prop_gain` immediately after a successful `lc_prop` to scale its linear tint. For orthographic full-screen line boards, finish the plot with `lc_neon_plot` before adding HUD text. Require `canvas.plot`, `canvas.neon`, `scene.emission` and `scene.bloom`. The plot owns the view and uses the scene box budget for glow. Use `LC_FLUSH_ENDS` for connected segments whose rounded caps would overlap.
+- **Static instances** use `props.scenery`. Set `.scenery` and `.sceneryCount` on the game descriptor to a table of up to 64 immutable `LcScenery` groups. Keep each group's declared part name and `LcPlacement` array alive for the module lifetime. The combined limit is 4,096 placements. Set `scene->scenery = true` on the frames where the batches should appear. Only this flag is recorded. Keep destructible objects separate. Tank Rumble's exporter shows how to leave non-uniform transforms in the level mesh.
+
+### Client-side sand
+
+Require `scene.sand` and `scene.sandEvents` for round and practice play. Use `games/frontline_arcade/game.c` for the short form and `games/dawnstone_keep/game.c` for sliding objects and wide blasts. Games supply the current tick’s contacts. Licornus keeps the accumulated surface on the client. Treat these commands as local presentation output and exclude them from gameplay replication.
+
+1. Keep an `LcSand` for the patch and an `LcGait` per runner. Initialize the patch center and square width in metres, up to 500. A zero width disables the effect.
+2. At the start of each fixed step call `lc_sand_begin(&sand, NULL)`. It preserves the patch geometry. Call `lc_sand_step` with the previous and current positions and the ground contact flag. Use `lc_imprint` for small impacts. Licornus adds drag marks from ragdolls and detached limbs.
+3. During draw call `lc_sand_surface(scene, &sand, round->tick, 0, NULL)`. Repeat draws of a tick leave the surface unchanged. With default recovery the client retains up to 320 contacts. Require `scene.sandHistory` and supply a recovery time in seconds for up to 2,048 contacts. For explosions pass a pointer to the latest `LcSandBlast` with the impact location, radius and `lc_event_tick(round)` from the step. Two independent blast slots keep footsteps from erasing a crater. The depression spans up to four metres. The spray and optional `effects.impacts` scorch use the full blast radius.
+4. For a shallow layer and object trails, require `scene.sandTracks`. Set `scene->sandCover` to the floor width, length, thickness and loose and packed sRGB colors. Keep an `LcSandTracks` for this tick, pass its address as the second argument of `lc_sand_begin`, and copy it to `scene->sandTracks` during draw. Call `lc_sand_stroke` for grounded XZ segments up to four metres. Use a stable slot from 1 to 255 per object or zero for independent marks. The client merges connected strokes, retaining up to 192 object and 192 solver strokes.
+
+The host reconstructs the start of each highlight, then records only changes to contacts, blasts and strokes. The same code handles backward seeks and rewind branches. No game replay callback is required. Packages without `scene.sandEvents` can still submit assembled journals via the original SDK 6 layout. Cinematics that support arbitrary seeks should draw the surface for the requested time directly.
+
+### Related games with a shared media collection
+
+Declare a top-level `"mediaCollection": "fleet"` and require the feature `media.collections`. Use `bankImage.portrait` for `assets/collections/fleet/images/portrait.png` on the host and `bankSound.launch` for `assets/collections/fleet/audio/launch.wav`. Call `lc_image` or `lc_sound` with the short names. Local images, normal sound overrides and implicit character cues keep their existing lookup rules. Don't declare the same short image or cue name twice. Put optional tracks in the collection's audio directory as `music.ogg` or `music1.ogg` through `music8.ogg`. A local file takes priority for that slot.
+
+Both build paths validate the same declarations and preserve image indices in the game's generated atlas. The SDK packager expects the host to supply the collection. Required media missing on a target host disables only the affected game. Use optionalAssets for effects that can be silent. Keep each variant's registration, rules specific to that mode, cover and instructions in its own game folder. The two VoidWars entries define `LC_WITH_VOID_WARS` before including `<licornus/game.h>` to reuse the optional sector module. Neither entry needs its sibling folder. The module compiles into each game, so changes specific to the sector require repackaging those two games. Common runtime services still come from the host.

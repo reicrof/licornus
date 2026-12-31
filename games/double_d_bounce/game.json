@@ -1,0 +1,73 @@
+{
+  "manifestVersion": 1,
+  "id": "double_d_bounce",
+  "version": "1.0.0",
+  "title": "DoubleDBounce",
+  "instructions": "Stay airborne for 90 seconds. Earn one point per full second alive, five per heart, and 15 for a perfect run.",
+  "controls": "Move with A/D or arrows. Space jumps. WASD or arrows steer the bubble.",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "canvas.marker",
+      "scene.particles", "scene.volumes"
+    ],
+    "assets": [
+      "props.course",
+      "images.aura",
+      "images.tutorial"
+    ],
+    "parts": [
+      "backdrop",
+      "spring",
+      "dot",
+      "heart",
+      "body",
+      "mask",
+      "bubble"
+    ]
+  },
+  "optionalAssets": [
+    "sound.spring",
+    "sound.leap",
+    "sound.ring",
+    "sound.gasp"
+  ],
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "Stay airborne for 90 seconds. Earn one point per full second alive, five per heart, and 15 for a perfect run.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{left} {right}",
+        "text": "Move across the scrolling course. Taller springs throw you higher.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{jump}",
+        "text": "Press just before landing or during compression for a higher bounce.",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{up} {left} {down} {right}",
+        "text": "Steer your bubble toward a survivor for a rescue. Bubbles do not score.",
+        "gesture": "hold"
+      },
+      {
+        "type": "text",
+        "text": "If everyone falls, the round ends. Equal leaders share the win."
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "DoubleDBounce"
+      }
+    ]
+  }
+}

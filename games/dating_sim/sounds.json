@@ -1,0 +1,13 @@
+{
+  "source": "DatingSim",
+  "effects": {
+    "baka1": "Audio/Baka/baka1.mp3",
+    "baka2": "Audio/Baka/baka2.mp3",
+    "baka3": "Audio/Baka/baka3.mp3",
+    "happy1": "Audio/Happy/happy1.mp3",
+    "happy2": "Audio/Happy/happy2.mp3",
+    "happy3": "Audio/Happy/happy3.mp3",
+    "finish": "Audio/orgasm.mp3",
+    "altfinish": "Audio/rick_orgasm.mp3"
+  }
+}

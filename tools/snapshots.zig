@@ -89,7 +89,7 @@ const Field = struct {
 };
 
 const Loop = struct { prefix: Str, bound: usize };
-fn emit(root: Str, rows: Str, dir: Str) !void {
+fn emit(root: Str, rows: Str, w: *std.Io.Writer, test_fields: ?Str) !void {
     var code: std.Io.Writer.Allocating = .init(fs.arena);
     const body = &code.writer;
     var checks: std.Io.Writer.Allocating = .init(fs.arena);
@@ -106,7 +106,7 @@ fn emit(root: Str, rows: Str, dir: Str) !void {
             std.log.err("{s}: replace native pointers with IDs in snapshot state", .{line});
             return error.NativePointer;
         }
-        if (!fs.starts(line, root) or line[root.len] != '.') return error.BadRecord;
+        if (!fs.starts(line, root) or line[root.len] != '.') continue;
         const field = try Field.parse(tag);
         schema.update("\n");
         schema.update(line);
@@ -157,8 +157,6 @@ fn emit(root: Str, rows: Str, dir: Str) !void {
     if (size == 8) return error.EmptyRecord;
     const hash = schema.finalResult();
     const id = std.mem.readInt(u64, hash[0..8], .little);
-    var file: std.Io.Writer.Allocating = .init(fs.arena);
-    const w = &file.writer;
     try w.writeAll(
         \\#pragma once
         \\#include <stdbool.h>
@@ -179,8 +177,7 @@ fn emit(root: Str, rows: Str, dir: Str) !void {
     try w.print("if (!fw_data || !fw_put) return false;\nconst uint64_t schema=UINT64_C(0x{x});\nLC_WIRE_FIELD(schema,uint64_t);\n", .{id});
     try w.writeAll(code.written());
     try w.writeAll("return true;\n}\n#undef LC_WIRE_FIELD\n");
-    try fs.write(join(dir, "fieldwork_snapshots.h"), file.written());
-    try fs.write(join(dir, "snapshot_fields.inc"), checks.written());
+    if (test_fields) |path| try fs.write(path, checks.written());
 }
 
 pub fn generate(zig: Str, tools: Str, source: Str, translated: Str, symbol: Str, dir: Str) !void {
@@ -193,13 +190,24 @@ pub fn generate(zig: Str, tools: Str, source: Str, translated: Str, symbol: Str,
     defer fs.removeTree(tmp) catch {};
     const state = join(tmp, "state.zig");
     // Only reflect declarations. Translated C function bodies must stay lazy.
-    try fs.write(state, try std.mem.replaceOwned(u8, fs.arena, translated, "pub export ", "pub "));
+    try fs.write(join(tmp, "view.zig"), @embedFile("snapshot_view.zig"));
+    const declarations = try std.mem.replaceOwned(u8, fs.arena, translated, "pub export ", "pub ");
+    const projection = fmt("\npub const __LcSnapshot = @import(\"view.zig\").view(@This(), {s}, {});\n", .{ root, host });
+    try fs.write(state, try std.mem.concat(fs.arena, u8, &.{ declarations, projection }));
     const options = join(tmp, "options.zig");
-    try fs.write(options, fmt("pub const root = \"{s}\";\n", .{root}));
+    const roots: Str = if (host) "__LcSnapshot,LcPlot,LcSprites" else "__LcSnapshot";
+    try fs.write(options, fmt("pub const root = \"{s}\";\n", .{roots}));
     const scan = join(tmp, "scan" ++ fs.ext);
     _ = try fs.run(&.{ zig, "build-exe", "-OReleaseSmall", "--dep", "entities", "--dep", "options", fmt("-Mroot={s}", .{join(tools, "world_generate.zig")}), fmt("-Mentities={s}", .{state}), fmt("-Moptions={s}", .{options}), "-lc", fmt("-femit-bin={s}", .{scan}) });
-    const rows = try fs.run(&.{scan});
-    try emit(root, rows, dir);
+    // Keep the declared name in the schema and in C, regardless of the reflection alias.
+    const rows = try std.mem.replaceOwned(u8, fs.arena, try fs.run(&.{scan}), "__LcSnapshot.", fmt("{s}.", .{root}));
+    var header: std.Io.Writer.Allocating = .init(fs.arena);
+    try emit(root, rows, &header.writer, if (host) null else join(dir, "snapshot_fields.inc"));
+    if (host) {
+        try emit("LcPlot", rows, &header.writer, null);
+        try emit("LcSprites", rows, &header.writer, null);
+    }
+    try fs.write(join(dir, "fieldwork_snapshots.h"), header.written());
     if (host) return;
     const path = try std.mem.replaceOwned(u8, fs.arena, try fs.absolute(source), "\\", "/");
     try fs.write(join(dir, "game_snapshot.c"), fmt(

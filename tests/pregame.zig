@@ -30,9 +30,9 @@ fn metadata() !void {
         .{ "\"image\":\"diagram\",", "" },
     }) |pair| try validate(try t.replace(guide, pair[0], pair[1]), false);
     var m = try fs.parse(guide);
-    for (0..16) |i| {
+    for (0..24) |i| {
         try t.append(field(field(&m, "requires"), "assets"), fmt("images.i{d}", .{i}));
-        if (i >= 14) try validate(try fs.encode(m), i == 14);
+        if (i >= 22) try validate(try fs.encode(m), i == 22);
     }
     m = try fs.parse(guide);
     const blocks = field(field(&m, "tutorial"), "blocks");

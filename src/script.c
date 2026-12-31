@@ -120,6 +120,12 @@ static int studio_test_row(const Studio *s, const char *target) {
     }
     return -1;
 }
+static void reveal_studio_clip(fw_game_t *g, Studio *s, const char *target) {
+    int row = studio_test_row(s, target);
+    if (row >= 0 && (row < s->firstClip || row >= s->firstClip + s->layout.motions.rows)) {
+        studio_action(g, ST_SCROLL_CLIP, row - s->firstClip);
+    }
+}
 // Use a disposable clip in the test export directory. Never edit library assets.
 static bool inspect_live_clip(fw_game_t *g, Studio *s) {
     int slot = studio_test_row(s, "button_press");
@@ -261,6 +267,8 @@ static void inspect_studio(fw_game_t *g) {
             return;
         }
         studio_key(g, FW_KEY_B);
+        // More installed games can push the merge fixtures below the visible rows.
+        reveal_studio_clip(g, s, "button_press");
         break;
     case 4:
         studio_key(g, FW_KEY_B);
@@ -270,6 +278,7 @@ static void inspect_studio(fw_game_t *g) {
             fail(g, "first merge");
             return;
         }
+        reveal_studio_clip(g, s, "ride");
         break;
     case 5:
         if (!studio_click(g, ST_MERGE, studio_test_row(s, "ride")) || !model_contains(&s->file, "ride")) {
@@ -890,7 +899,7 @@ static void measure(fw_game_t *g) {
     a->probeStart = SDL_GetTicksNS();
     if (step == 1 || step == 2) {
         a->screen = BROWSE;
-        a->page = step == 1 ? 0 : (a->total - 1) / 6;
+        a->catalogScroll.offset = a->catalogScroll.target = step == 1 ? 0 : 1e6f;
     } else if (step <= 9) {
         a->screen = CLOSET;
         a->profile.value[OUTFIT] = (step - 3) % 6;
@@ -1067,7 +1076,7 @@ static bool effects_ready(App *a) {
         return false;
     }
     for (int k = 0; k < i->effectCount; k++) {
-        if (!a->effects[k]) {
+        if (!a->effects[k] || a->audioAssets[k].state != LC_LOAD_READY) {
             return false;
         }
     }
@@ -1117,21 +1126,20 @@ static float camera_miss(const LcScene *s, float distance, float x, float z) {
     return hypotf(s->eye.x + radius * sinf(s->yaw) - x, s->eye.z - radius * cosf(s->yaw) - z);
 }
 
-static void inspect_flow(fw_game_t *g) {
-    App *a = g->state;
-    // Hold the scripted click while normal preparation keeps advancing.
-    // These checks inspect optional cues too, which can finish after Start is enabled.
-    static unsigned waiting;
-    if (a->screen == HOW && current(a) && !a->audioLoadFailed &&
-        (a->prep.context.resources == LC_LOAD_PENDING || a->prep.loading.state == LC_LOAD_PENDING ||
-         (a->localAudio && a->audioLoadIndex < current(a)->effectCount))) {
-        if (++waiting > 900) {
-            return fail(g, "practice preparation timeout");
+static int fixture_index(const App *a, const char *id) {
+    for (int i = 0; i < a->total; ++i) {
+        if (!strcmp(a->items[i].id, id)) {
+            return i;
         }
-        --a->clock;
-        return;
     }
-    waiting = 0;
+    return -1;
+}
+static void inspect_flow(fw_game_t *g) {
+    static LcSandTracks drag[3];
+    App *a = g->state;
+    if (a->screen == LIVE) {
+        drag[a->roundTicks % 3] = a->scene.bodyTracks;
+    }
     LcRound *r = &a->round;
     bool ok = true;
     switch (a->clock) {
@@ -1159,12 +1167,16 @@ static void inspect_flow(fw_game_t *g) {
         break;
     case 8:
         ok = a->screen == HOME && menu_click(g, 640, 215);
+        a->catalogScroll.offset = a->catalogScroll.target = fixture_index(a, "dawnstone_keep") / 2 * 155;
         break;
-    case 9:
-        ok = a->screen == BROWSE && menu_click(g, 122, 190);
+    case 9: {
+        int slot = fixture_index(a, "dawnstone_keep");
+        ok = a->screen == BROWSE && slot >= 0 &&
+             menu_click(g, 122 + slot % 2 * 592, 190 + slot / 2 * 155 - a->catalogScroll.offset);
         break;
+    }
     case 10:
-        ok = a->screen == HOW && effects_ready(a) && r->count == 4 && menu_click(g, 253, 124);
+        ok = a->screen == HOW && effects_ready(a) && r->count == 4 && menu_click(g, 1140, 58);
         break;
     case 11:
         ok =
@@ -1254,6 +1266,9 @@ static void inspect_flow(fw_game_t *g) {
             }
         } else if (a->script == 9) {
             bool blood = !getenv("LC_NO_BLOOD");
+            if (!a->scene.sand.sequence || !a->scene.bodyTracks.sequence) {
+                return fail(g, "missing footprints or physical drag marks");
+            }
             if (!landing_pools(&a->scene.marks) || blood != !!a->blood ||
                 fw_decals_count(g->level) != (blood ? a->scene.marks.sequence : 0)) {
                 return fail(g, "live stain count");
@@ -1272,6 +1287,10 @@ static void inspect_flow(fw_game_t *g) {
                 !fw_ragdoll_snapshot_valid(&a->fallFrame.limb[0]) ||
                 memcmp(a->fallFrame.limb, a->best.falls[a->frame - 1].limb, sizeof a->fallFrame.limb)) {
                 return fail(g, "missing replay pose or detached limb");
+            }
+            if (!a->scene.bodyTracks.sequence ||
+                memcmp(&a->scene.bodyTracks, &drag[(a->best.tick - 2) % 3], sizeof(LcSandTracks))) {
+                return fail(g, "replayed sand contacts");
             }
             // Dawnstone keeps its seven-metre orbit. A sampled frame must
             // follow the prior solved torso, including on an out-of-order seek.
@@ -1295,7 +1314,11 @@ static void inspect_flow(fw_game_t *g) {
                 return fail(g, "rewind retained later stains");
             }
             leave(g);
-            start(g, 1);
+            int tap = fixture_index(a, "quick_tap");
+            if (tap < 0) {
+                return fail(g, "missing tap fixture");
+            }
+            start(g, tap);
             a->script++;
         } else if (a->script == 13) {
             if (a->screen != HOW || !effects_ready(a) ||
@@ -1525,7 +1548,217 @@ static void inspect_playground(fw_game_t *g) {
     }
 }
 
+// A deterministic, composed frame for comparing a port with its reference.
+// Use the normal session and countdown. Only the requested live tick is saved.
+static unsigned review_tick(void) {
+    const char *tick = getenv("LC_REVIEW_TICK");
+    return tick ? (unsigned)lc_clamp(atoi(tick), 1, 36000) : 60;
+}
+// Optional comma-separated tick:held[:dx:dy:wheel] commands for offscreen comparison.
+static void review_input(fw_game_t *g) {
+    App *a = g->state;
+    LcRound *r = &a->round;
+    // Route physical letter events through the host. Uppercase is down,
+    // lowercase is up. These exercise real game bindings, including releases.
+    for (const char *p = getenv("LC_REVIEW_KEYS"); p && *p;) {
+        unsigned at;
+        char key;
+        if (sscanf(p, "%u:%c", &at, &key) == 2 && at == r->tick) {
+            bool up = key >= 'a' && key <= 'z';
+            if (up || (key >= 'A' && key <= 'Z')) {
+                input(g, &(fw_game_event_t){.type = up ? FW_GAME_KEY_UP : FW_GAME_KEY_DOWN,
+                                            .key = FW_KEY_A + key - (up ? 'a' : 'A')});
+            }
+        }
+        p = strchr(p, ',');
+        if (p) {
+            ++p;
+        }
+    }
+    const char *step = getenv("LC_REVIEW_STEPS");
+    while (step && *step) {
+        unsigned tick = 0, held = 0;
+        float x = 0, y = 0, wheel = 0;
+        if (sscanf(step, "%u:%u:%f:%f:%f", &tick, &held, &x, &y, &wheel) >= 2 && tick == r->tick &&
+            isfinite(x) && isfinite(y) && isfinite(wheel)) {
+            r->pressed |= held & ~r->held;
+            r->released |= r->held & ~held;
+            r->held = held;
+            r->pointer.dx = x;
+            r->pointer.dy = y;
+            r->pointer.wheel = wheel;
+        }
+        step = strchr(step, ',');
+        if (step) {
+            step++;
+        }
+    }
+    if (getenv("LC_REVIEW_ACTION") && !(r->tick % 12)) {
+        r->pressed |= ACTION;
+    }
+}
+static int review_hover_ticks(void) {
+    const char *ticks = getenv("LC_REVIEW_HOVER");
+    return ticks ? lc_clamp(atoi(ticks), 0, 120) : 0;
+}
+
+static void review_game(fw_game_t *g, const char *id) {
+    App *a = g->state;
+    if (getenv("LC_REVIEW_THEME")) {
+        a->profile.theme = lc_clamp(atoi(getenv("LC_REVIEW_THEME")), 0, 7);
+    }
+    if (getenv("LC_REVIEW_CATALOG")) {
+        if (a->clock == 1) {
+            a->screen = BROWSE;
+        }
+        if (a->clock == 2) {
+            studio_key(g, FW_KEY_END);
+        }
+        if (a->clock == 3) {
+            if (a->catalogFocus != a->total - 1 || a->catalogScroll.limit - a->catalogScroll.offset > 8) {
+                return fail(g, "catalog End");
+            }
+            studio_key(g, FW_KEY_HOME);
+            if (a->catalogFocus || a->catalogScroll.offset) {
+                return fail(g, "catalog Home");
+            }
+            a->catalogScroll.offset = a->catalogScroll.target =
+                lc_clamp(atoi(getenv("LC_REVIEW_CATALOG")), 0, a->catalogScroll.limit);
+        }
+        if (a->clock >= 4 && a->clock < 7 && getenv("LC_REVIEW_REFOCUS")) {
+            static const uint8_t empty[192 * 108 * COVER_SLOTS];
+            if (!fw_renderer_update_ui_artwork(g->renderer, 0, 0, 192, 108 * COVER_SLOTS, empty,
+                                               sizeof empty)) {
+                return fail(g, "clear covers");
+            }
+            input(g, &(fw_game_event_t){.type = FW_GAME_FOCUS_LOST});
+            return;
+        }
+        if (a->clock >= 5) {
+            fw_game_exit(g, 0);
+        }
+        return;
+    }
+    if (a->clock == 1) {
+        int k = 0;
+        while (k < a->total && strcmp(a->items[k].id, id)) {
+            ++k;
+        }
+        if (k == a->total) {
+            return fail(g, "unknown review game");
+        }
+        Item *item = a->items + k;
+        a->bots = lc_clamp(getenv("LC_BOTS") ? atoi(getenv("LC_BOTS")) : 5, item->min - 1, item->max - 1);
+        uint64_t startNs = SDL_GetTicksNS();
+        start(g, k);
+        if (getenv("LC_REVIEW_PROFILE")) {
+            printf("activation %.3f workers %d\n", (SDL_GetTicksNS() - startNs) * 1e-6,
+                   fw_game_physics_threaded(g));
+        }
+        if (a->screen != HOW) {
+            return fail(g, "review activation");
+        }
+        for (const char *p = getenv("LC_REVIEW_OPTIONS"); p && *p;) {
+            unsigned id = 0;
+            int value = 0;
+            if (sscanf(p, "%u:%d", &id, &value) != 2) {
+                return fail(g, "review option");
+            }
+            preparation_action(g, id, value);
+            p = strchr(p, ',');
+            if (p) {
+                p++;
+            }
+        }
+    } else if (a->screen == HOW) {
+        if (getenv("LC_REVIEW_AUDIO") && !effects_ready(a)) {
+            return fail(g, "review audio");
+        }
+        if (getenv("LC_REVIEW_PRACTICE")) {
+            if (getenv("LC_REVIEW_STEPS")) {
+                if (a->clock == 2) {
+                    preparation_focus(a, true);
+                }
+                if (a->round.tick >= review_tick()) {
+                    fw_game_exit(g, 0);
+                } else if (a->clock > (int)review_tick() + 90) {
+                    fail(g, "practice tick unavailable");
+                } else {
+                    review_input(g);
+                }
+            } else if (a->clock > 5) {
+                fw_game_exit(g, 0);
+            }
+            return;
+        }
+        countdown(g);
+        if (getenv("LC_REVIEW_INTRO")) {
+            if (!a->intro || review_tick() >= a->prep.flow.cinematic_end * RATE) {
+                return fail(g, "requested tick outside cinematic");
+            }
+            a->prep.flow.age = (review_tick() - .5f) / RATE;
+            return;
+        }
+        if (a->intro) {
+            preparation_vote(g);
+        }
+        if (getenv("LC_REVIEW_COUNTDOWN")) {
+            a->prep.flow.age =
+                a->prep.flow.countdown_start + 3.3 - lc_clamp(atoi(getenv("LC_REVIEW_COUNTDOWN")), 1, 3);
+            return;
+        }
+        a->prep.flow.age = a->prep.flow.go_at - .5f / RATE;
+        if (getenv("LC_REVIEW_HOLD")) {
+            char key = getenv("LC_REVIEW_HOLD")[0];
+            if (key >= 'A' && key <= 'Z') {
+                studio_key(g, FW_KEY_A + key - 'A');
+            }
+        }
+    } else if (getenv("LC_REVIEW_COUNTDOWN") && a->screen == COUNTDOWN) {
+        fw_game_exit(g, 0);
+    } else if (getenv("LC_REVIEW_INTRO") && a->screen == COUNTDOWN) {
+        fw_game_exit(g, 0);
+    } else if (getenv("LC_REVIEW_PAUSE") && a->screen == PAUSED) {
+        if (a->script++ >= review_hover_ticks()) {
+            fw_game_exit(g, 0);
+        }
+    } else if (getenv("LC_REVIEW_RESULT") && a->screen == PLAYBACK) {
+        a->screen = RESULT;
+    } else if (getenv("LC_REVIEW_RESULT") && a->screen == RESULT) {
+        fw_game_exit(g, 0);
+    } else if (a->screen == LIVE) {
+        if (a->round.tick >= review_tick()) {
+            if (getenv("LC_REVIEW_PAUSE")) {
+                pause_game(g, true);
+                a->script = 0;
+                if (review_hover_ticks()) {
+                    input(g, &(fw_game_event_t){.type = FW_GAME_POINTER_MOVE,
+                                                .x = a->xoff + 535 * a->scale,
+                                                .y = a->yoff + 300 * a->scale});
+                }
+                return;
+            }
+            fw_game_exit(g, 0);
+            return;
+        }
+        // Optional rules-only fast forward for late board states. Leave the
+        // last step to the normal capture path. Do not use for physics shots.
+        if (getenv("LC_REVIEW_FAST")) {
+            unsigned goal = review_tick();
+            while (a->round.tick + 1 < goal && a->round.winner == -1) {
+                review_input(g);
+                sample_round(a);
+            }
+        }
+        review_input(g);
+    } else if (a->screen != COUNTDOWN || a->clock > 600) {
+        fail(g, "review frame unavailable");
+    }
+}
 static void inspect(fw_game_t *g) {
+    if (getenv("LC_REVIEW_GAME")) {
+        return review_game(g, getenv("LC_REVIEW_GAME"));
+    }
     const char *probe = getenv("LC_SKIN_TEST");
     if (probe) {
         static FallFrame pausedFall;
@@ -1674,7 +1907,17 @@ static void inspect(fw_game_t *g) {
                 }
             }
             if (getenv("LC_TUTORIAL_SCROLL")) {
-                a->prep.scroll = a->prep.scrollMax;
+                fw_ui_scroll_t *s = &a->prep.guideScroll;
+                if (s->limit > 0) {
+                    input(g, &(fw_game_event_t){.type = FW_GAME_POINTER_WHEEL,
+                                                .x = a->xoff + 160 * a->scale,
+                                                .y = a->yoff + 280 * a->scale,
+                                                .dy = -1000});
+                    if (s->target != s->limit) {
+                        return fail(g, "tutorial wheel");
+                    }
+                    fw_ui_scroll_reveal(s, s->limit, s->view.h);
+                }
             }
         }
         if (a->clock == 6) {
@@ -1815,7 +2058,8 @@ static void inspect(fw_game_t *g) {
         int k = (a->clock - 6) / 2;
         if (!(a->clock % 2)) {
             a->profile.value[OUTFIT] = 0;
-            a->bots = getenv("LC_VIEW_BOTS") ? lc_clamp(atoi(getenv("LC_VIEW_BOTS")), 1, 11) : 1;
+            int requested = getenv("LC_VIEW_BOTS") ? atoi(getenv("LC_VIEW_BOTS")) : 1;
+            a->bots = lc_clamp(requested, a->items[k].min - 1, a->items[k].max - 1);
             start(g, k);
             if (a->screen != HOW) {
                 fail(g, "game unavailable");
@@ -2292,11 +2536,16 @@ static void pause_test(fw_game_t *g) {
             fail(g, "countdown resume");
         }
     } else if (a->screen == LIVE) {
+        // Overlapping nominations stay seekable through a pause and must
+        // match the corresponding prefix of the final, immediate capture.
+        if (a->roundTicks == 21 || a->roundTicks == 23) {
+            lc_highlight(&a->round, 0, "prefix", 500 + (int)a->roundTicks);
+        }
         if (a->roundTicks == 25 && duration && !a->script && !fw_game_tap(g, KEY_BACK)) {
             fail(g, "pause injection");
         }
         if (a->roundTicks == 65) {
-            lc_highlight(&a->round, 0, "probe", 100);
+            lc_highlight(&a->round, 0, "probe", 1000);
             lc_win(&a->round, 0);
         }
     } else if (a->screen == PAUSED) {
@@ -2310,17 +2559,39 @@ static void pause_test(fw_game_t *g) {
         if (a->best.frame_count != 65 || a->script != duration) {
             return fail(g, "replay length");
         }
+        static LcScene frame, prefix;
+        for (int k = 0; k < 2; k++) {
+            const Highlight *h = a->earlier + k;
+            if (!h->frames || h->frame_count != 23 - 2 * k || h->copied != h->frame_count ||
+                memcmp(h->frames, a->best.frames, sizeof *h->frames * h->frame_count)) {
+                return fail(g, "incremental highlight changed across pause or replacement");
+            }
+            for (int j = h->frame_count - 1; j >= 0; --j) {
+                replay_scene(&prefix, h->frames, h->sand, j);
+                replay_scene(&frame, a->best.frames, a->best.sand, j);
+                if (memcmp(&frame, &prefix, sizeof frame)) {
+                    return fail(g, "earlier replay surface changed");
+                }
+            }
+        }
         for (int j = 0; j < 65; j++) {
-            if (!a->best.frames[j].boxes && !a->best.frames[j].props) {
+            replay_scene(&frame, a->best.frames, a->best.sand, j);
+            if (!frame.boxes && !frame.props) {
                 return fail(g, "empty scene in replay");
             }
         }
-        if (memcmp(&a->best.frames[64], &a->scene, sizeof a->scene)) {
+        if (memcmp(&frame, &a->scene, sizeof a->scene)) {
             return fail(g, "final frame");
         }
         const char *output = getenv("LC_RECORD");
         FILE *f = output ? fopen(output, "wb") : NULL;
-        if (!f || fwrite(a->best.frames, sizeof(LcScene), 65, f) != 65 || fclose(f)) {
+        size_t bytes = replay_sand_bytes(a->best.sand);
+        if (!f) {
+            return fail(g, "probe file");
+        }
+        bool wrote = fwrite(a->best.frames, sizeof *a->best.frames, 65, f) == 65 &&
+                     (!bytes || fwrite(a->best.sand, 1, bytes, f) == bytes);
+        if (fclose(f) || !wrote) {
             return fail(g, "probe output");
         }
         a->screen = LIVE;
@@ -2476,6 +2747,22 @@ void script_step(fw_game_t *g) {
     if (a->scripted) {
         if (getenv("LC_REWIND_TEST")) {
             return;
+        }
+        // Wait for the same readiness gate as Start. Scenarios that inspect
+        // optional cues must additionally wait for the last effect to decode.
+        if (a->screen == HOW && current(a) && !in_playground(a)) {
+            static unsigned waiting;
+            bool effects = getenv("LC_FLOW") || getenv("LC_WIND") || getenv("LC_REVIEW_AUDIO");
+            if (a->prep.context.resources == LC_LOAD_PENDING || a->prep.loading.state == LC_LOAD_PENDING ||
+                (effects && a->localAudio && a->audioLoadIndex < current(a)->effectCount &&
+                 !a->audioLoadFailed)) {
+                if (++waiting > 900) {
+                    return fail(g, "preparation readiness timeout");
+                }
+                --a->clock;
+                return;
+            }
+            waiting = 0;
         }
         inspect(g);
         return;
@@ -2643,6 +2930,9 @@ void script_step(fw_game_t *g) {
         }
         a->mode = getenv("LC_MODE") ? atoi(getenv("LC_MODE")) : 0;
         a->rematch = !!getenv("LC_REMATCH");
+        if (!a->party) {
+            a->bots = lc_clamp(a->bots, a->items[found].min - 1, a->items[found].max - 1);
+        }
         a->current = found;
         const char *probe = getenv("LC_CHECK_CLIP");
         if (probe) {
@@ -2727,6 +3017,8 @@ void script_step(fw_game_t *g) {
             }
             return;
         } else if (!getenv("LC_ONLY") && ++a->script < a->total) {
+            int requested = getenv("LC_BOTS") ? atoi(getenv("LC_BOTS")) : 1;
+            a->bots = lc_clamp(requested, a->items[a->script].min - 1, a->items[a->script].max - 1);
             start(g, a->script);
         } else {
             fw_game_exit(g, 0);
@@ -3038,6 +3330,70 @@ static void rewind_test(fw_game_t *g, const char *id) {
     ++a->script;
 }
 
+// Exercise a real wrap of the recording ring, rewind through a blast and
+// nominate the re-simulated scene. Compare both sides of the cut to live data.
+static void sand_rewind_test(fw_game_t *g) {
+    App *a = g->state;
+    static LcScene *before, *after;
+    static unsigned impact, particles;
+    if (a->screen == LIVE) {
+        const LcScene *s = &a->scene;
+        if (!before) {
+            before = malloc(sizeof *before);
+            if (!before) {
+                return fail(g, "sand probe allocation");
+            }
+        }
+        if (!impact) {
+            if (!s->sandHistory.blast[0].radius) {
+                *before = *s;
+                return;
+            }
+            impact = s->sandHistory.blast[0].tick;
+        }
+        if (a->round.tick != impact + 7) {
+            return;
+        }
+        if (!after) {
+            after = malloc(sizeof *after);
+            if (!after) {
+                return fail(g, "sand probe allocation");
+            }
+            *after = *s;
+            particles = fw_particles_count(g->level);
+            if (impact <= TRACK_TICKS || !before->sandHistory.count || !before->warning.radius ||
+                fw_game_rewind_ticks(g, 8) != 8 || memcmp(s, before, sizeof *s)) {
+                return fail(g, "restoring sand before the blast");
+            }
+        } else {
+            if (memcmp(s, after, sizeof *s) || particles != fw_particles_count(g->level)) {
+                return fail(g, "sand or spray changed on resimulation");
+            }
+            lc_highlight(&a->round, 0, "Sand probe", 1000000);
+            lc_win(&a->round, 0);
+        }
+    } else if (a->screen == PLAYBACK) {
+        const Highlight *h = &a->best;
+        if (!after || h->copied != HIGHLIGHT_TICKS || !h->sand) {
+            return fail(g, "sand clip");
+        }
+        LcScene sample;
+        replay_scene(&sample, h->frames, h->sand, h->copied - 1);
+        if (memcmp(&sample, after, sizeof sample)) {
+            return fail(g, "recorded blast");
+        }
+        replay_scene(&sample, h->frames, h->sand, h->copied - 9);
+        if (memcmp(&sample, before, sizeof sample)) {
+            return fail(g, "future marks after seek");
+        }
+        printf("Sand rewind passed at tick %u with %u contacts and %zu bytes for %d frames\n", impact,
+               after->sandHistory.sequence, replay_sand_bytes(h->sand), h->copied);
+        free(before);
+        free(after);
+        fw_game_exit(g, 0);
+    }
+}
+
 void presented(fw_game_t *g, fw_frame_info_t info) {
     App *a = g->state;
     if (!a->scripted || !info.width || !info.height) {
@@ -3051,6 +3407,49 @@ void presented(fw_game_t *g, fw_frame_info_t info) {
     }
     if (a->measuring) {
         printf("present %d %.3f\n", a->clock, (SDL_GetTicksNS() - a->probeStart) * 1e-6);
+    }
+    if (getenv("LC_REVIEW_GAME")) {
+        if (getenv("LC_REVIEW_SAND_REWIND")) {
+            return sand_rewind_test(g);
+        }
+        if (getenv("LC_REVIEW_PROFILE")) {
+            uint64_t now = SDL_GetTicksNS();
+            const fw_physics_timing_t *p = fw_game_physics_timing(g);
+            if (a->probeStart && a->screen == LIVE) {
+                printf("frame %u %.4f %.4f %.4f %u %u %u %.4f %u %u %u\n", a->round.tick,
+                       (now - a->probeStart) * 1e-6, p->solve_ns * 1e-6, p->cpu_ns * 1e-6, a->scene.props,
+                       a->scene.copies, a->scene.burstCount, a->probeDolls * 1e-6, a->scene.sand.sequence,
+                       a->scene.falling, a->round.seed);
+                a->probeDolls = 0;
+            }
+            a->probeStart = now;
+        }
+        bool ready = getenv("LC_REVIEW_INTRO") ? (a->screen == COUNTDOWN && a->intro)
+                                               : (a->screen == LIVE && a->round.tick == review_tick());
+        if (getenv("LC_REVIEW_PRACTICE")) {
+            ready = a->screen == HOW &&
+                    (getenv("LC_REVIEW_STEPS") ? a->round.tick == review_tick() : a->clock == 5);
+        }
+        if (getenv("LC_REVIEW_PAUSE")) {
+            ready = a->screen == PAUSED && a->script == review_hover_ticks();
+        }
+        if (getenv("LC_REVIEW_RESULT")) {
+            ready = a->screen == RESULT;
+        }
+        if (getenv("LC_REVIEW_CATALOG")) {
+            ready = a->screen == BROWSE && a->clock == (getenv("LC_REVIEW_REFOCUS") ? 6 : 4);
+        }
+        if (getenv("LC_REVIEW_COUNTDOWN")) {
+            ready = a->screen == COUNTDOWN && !a->intro;
+        }
+        if (!ready) {
+            return;
+        }
+        if (getenv("LC_REVIEW_EFFECTS")) {
+            printf("effects volumes=%u dropped=%u decals=%u particles=%u pending=%u\n", info.volumes_drawn,
+                   info.volumes_dropped, fw_decals_count(g->level), fw_particles_count(g->level),
+                   info.layer_pending);
+        }
     }
     const char *path = getenv("LC_CAPTURE_DIR");
     if (getenv("LC_OWNERSHIP_CASES")) {

@@ -26,6 +26,92 @@ static void move(Race *c, LcRound *r, unsigned i, Intent input) {
     advance_race(c, r, &team, 1u << i);
 }
 
+static void check_sand(void) {
+    Race c = {0};
+    LcRound r = {.capabilities = LC_CHARACTER_ALL, .count = 1, .dt = 1.f / 60, .seed = 12};
+    initialize(&c, &r);
+    for (unsigned i = 0; i < 30; ++i) {
+        move(&c, &r, 0, (Intent){.d = 1});
+        r.time = ++r.tick * r.dt;
+    }
+    assert(c.sand.sequence >= 2);
+    assert(c.sand.contacts[0].x * c.sand.contacts[1].x < 0);
+    unsigned steps = c.sand.sequence;
+    for (unsigned i = 0; i < 15; ++i) {
+        move(&c, &r, 0, (Intent){.jump = !i, .d = 1});
+        r.time = ++r.tick * r.dt;
+    }
+    assert(c.runner->body.y > 0 && c.sand.sequence == steps);
+
+    // A continuous scrape ends at the bounce. Returning along the same
+    // line must not erase the incoming groove or join unrelated objects.
+    c.wallCount = 0;
+    c.objects[0] = (Object){.at = {29.35f, 11}, .dir = {1, 0}, .kind = SHELL};
+    for (unsigned i = 0; i < 6; ++i) {
+        test_items(&c, &r);
+        r.time = ++r.tick * r.dt;
+    }
+    assert(c.objects[0].bounces == 1 && c.tracks.sequence == 2);
+    const LcSandTrack *in = c.tracks.ring, *out = in + 1;
+    assert(in->kind == LC_TRACK_SLIDE && in->bx == out->ax && out->bx < in->bx);
+
+    // An exact reversal can have zero net travel and still leave a trail.
+    LcSandTracks turn = {0};
+    unsigned cursor = 0;
+    LcXZ a = {0, -10}, b = {.25f, -10};
+    lc_sand_track(&c.sand, &turn, &cursor, 10, LC_TRACK_SLIDE, a, b);
+    lc_sand_track(&c.sand, &turn, &cursor, 11, LC_TRACK_SLIDE, b, a);
+    assert(turn.sequence == 2 && turn.ring[0].bx == 25 && turn.ring[1].bx == 0);
+
+    c.bomb = (Point){2, 44};
+    c.launch = 0;
+    for (unsigned i = 0; i <= 95; ++i) {
+        float t = i * r.dt;
+        bomb_contact(&c, i, t, r.dt, false);
+        if (t < touchdown) {
+            assert(c.tracks.sequence == 2);
+        }
+    }
+    assert(c.tracks.sequence == 3 && c.tracks.ring[2].kind == LC_TRACK_SKID);
+    assert(c.tracks.ring[2].bx == 200 && c.tracks.ring[2].bz == 1400);
+    bomb_contact(&c, 240, 4, r.dt, true);
+    assert(c.sand.sequence == steps);
+    assert(c.blast.tick == 240 && c.blast.radius == blastRadius);
+    assert(c.blast.at.x == 2 && c.blast.at.z == -44);
+    r.tick = 240;
+    r.time = 4;
+
+    LcScene s = {0};
+    draw(&c, &r, &s);
+    assert(s.sandCover.thickness > 0 && s.sandCover.thickness < .025f);
+    assert(s.sand.tick == r.tick && s.sandTracks.sequence == c.tracks.sequence);
+    unsigned rocks = 0;
+    for (unsigned i = 0; i < s.props; i++) {
+        if (!strcmp(s.prop[i].name, "stone")) {
+            assert(s.prop[i].at.y > s.sandCover.thickness);
+            ++rocks;
+        }
+    }
+    for (unsigned i = 0; i < s.copies; i++) {
+        if (!strcmp(s.prop[s.copy[i].source].name, "stone")) {
+            assert(s.copy[i].at.y > s.sandCover.thickness);
+            ++rocks;
+        }
+    }
+    assert(rocks == ROCKS);
+    assert(s.sandHistory.recovery == 40 && s.sand.sequence == steps && !s.sandHistory.count);
+    for (int t = 0; t < 3; t++) {
+        s = (LcScene){0};
+        r.tick = 240 + (t == 1);
+        draw(&c, &r, &s);
+        unsigned blasts = 0;
+        for (unsigned i = 0; i < s.burstCount; i++) {
+            blasts += s.bursts[i].kind == LC_BLAST;
+        }
+        assert(blasts == (r.tick == 240));
+    }
+}
+
 static void fall_bounds(void) {
     Race c = {0};
     LcRound r = {.count = 1, .dt = 1.f / 60};
@@ -142,6 +228,15 @@ static void check_effects(void) {
                         s.bursts[i].kind == LC_SPARK && s.bursts[i].color == (shot ? 0xd91927u : 0xffcc31u);
                 }
                 assert(sparks == (frame == 0));
+                unsigned bright = 0;
+                for (unsigned k = 0; k < s.boxes; ++k) {
+                    bright += s.radiance[k] != 0;
+                }
+                if (shot) {
+                    assert(bright == 2 && s.lights >= 3 && s.lights <= 8 && s.bloomStrength > 0);
+                } else {
+                    assert(!bright && !s.lights);
+                }
             }
         }
     }
@@ -164,9 +259,29 @@ static void check_audio(void) {
                                 .dt = r.dt,
                                 .duration = 10};
         frame = (LcScene){0};
-        LcPregameContext context = {.round_info = r};
+        LcPregameContext context = {0};
+        memcpy(&context.round_info, &r, sizeof context.round_info);
         LcPresentationOverlay overlay = {0};
         intro_draw(&c, &context, &t, &frame, &overlay);
+        unsigned blasts = 0;
+        for (unsigned j = 0; j < frame.burstCount; j++) {
+            blasts += frame.bursts[j].kind == LC_BLAST;
+        }
+        assert(blasts == (i == 538));
+        if (i >= 538) {
+            assert(!frame.warning.radius && frame.sandHistory.blast[0].tick == 538);
+            assert(frame.sandHistory.blast[0].radius == blastRadius && frame.sand.tick == (unsigned)i);
+        }
+        if (i == 54) {
+            assert(frame.lights >= 3 && frame.bloomStrength > 0);
+        }
+        if (i == 450) {
+            assert(frame.warning.radius == blastRadius && frame.warning.at.z == -99);
+            assert(fabsf(frame.warning.remaining - .48667f) < .001f);
+        }
+        if (i == 590) {
+            assert(!frame.warning.radius);
+        }
         if (!i) {
             assert(frame.audio.count == 5 && !strcmp(frame.audio.cues[0].id, "intro"));
             assert(!strcmp(frame.audio.cues[2].id, "laser") && frame.audio.cues[2].delay == .35f);
@@ -235,6 +350,7 @@ static void check_rewards(void) {
     r.pressed = RECALL;
     test_items(&c, &r);
     assert(p->held == SHELL && p->releaseAt > r.time && c.objects[0].kind == EMPTY);
+    assert(!c.tracks.sequence);
     r.aimX = LC_PI * .5f; // Turning after the windup cannot steer the released shell.
     r.time += .16f;
     test_items(&c, &r);
@@ -244,6 +360,7 @@ static void check_rewards(void) {
         test_items(&c, &r);
     }
     assert(!c.objects[0].kind && p[1].body.down && !p->held);
+    assert(c.tracks.sequence && c.tracks.ring[0].kind == LC_TRACK_SLIDE);
     r.pressed = 0;
     r.time = 11;
     test_items(&c, &r);
@@ -260,6 +377,7 @@ static void check_rewards(void) {
         assert(reward(&c, 0, 2) != BLUE);
     }
     for (int k = WOOFER; k <= BLUE; k++) {
+        unsigned strokes = c.tracks.sequence, marks = c.sand.sequence;
         p[1].body.down = 0;
         p[1].body.distance = p->body.distance + 7;
         p->held = (enum Reward)k;
@@ -268,6 +386,8 @@ static void check_rewards(void) {
             test_items(&c, &r);
         }
         assert(!p->held && p[1].body.down && !p->body.down);
+        assert(c.tracks.sequence == strokes);
+        assert(c.sand.sequence == marks + (k == BLUE));
     }
 }
 
@@ -353,8 +473,14 @@ static void check_injuries(void) {
     assert(!p->body.impact);
     c.shotSeed = 0;
     assert(shoot(&c, &r, 0) && lc_crawling(&p->body) && drain(p) == 7.5f);
-    p->body.down = 0;
     r.time = 6;
+    move(&c, &r, 0, (Intent){.jump = true});
+    view = (LcScene){0};
+    draw(&c, &r, &view);
+    assert(view.recovering & 1);
+    assert(view.nameplateFadeDistance == FINISH / 2 && !view.actorPitch[0] &&
+           !strcmp(view.actor[0].clip, "crawl"));
+    r.time = p->body.rise;
     float start = p->body.distance;
     move(&c, &r, 0, (Intent){.d = 1, .jump = true, .sprint = true});
     assert(fabsf(p->body.distance - start - 2.5f * r.dt) < .0001f && !p->body.y && !p->body.sprint);
@@ -365,7 +491,7 @@ static void check_injuries(void) {
     p->bloodLoss = 99.99f;
     move(&c, &r, 0, (Intent){0});
     assert(p->respawn && p->faults == 1);
-    r.time = 7;
+    r.time = p->respawn;
     for (int j = 0; j < ROCKS; j++) {
         c.rock[j] = (Point){22, 22};
     }
@@ -411,6 +537,7 @@ static void check_stains(void) {
 
 int main(void) {
     check_intro_cast();
+    check_sand();
     fall_bounds();
     check_camera();
     check_effects();
@@ -546,19 +673,29 @@ int main(void) {
     move(&cover, &test, 0, (Intent){.d = 1});
     assert(cover.runner[0].respawn && cover.runner[0].laser);
     // A bomb throw only starts the fuse as the guard finishes turning away.
-    Race attack = {.signal = RETURN, .attack = THROW_BOMB, .thrown = true, .until = 1};
+    Race attack = {.sand.width = 128, .signal = RETURN, .attack = THROW_BOMB, .thrown = true, .until = 1};
     signal_step(&attack, &test);
     assert(!attack.thrown && attack.fuse == 4 && attack.signal == GREEN);
     attack.until = 5;
     attack.bomb = (Point){0, 15};
     attack.runner[0] = (Runner){.body.abilities = LC_CHARACTER_ALL, .body.distance = 15, .body.y = .92f};
+    LcScene danger = {0};
+    assert(!lc_ground_warning(&danger, (LcVec){0}, 1, 1, 0xffffff));
+    draw(&attack, &test, &danger);
+    assert(danger.warning.radius == blastRadius && danger.warning.at.z == -15 &&
+           danger.warning.remaining == 1);
+    assert(!lc_ground_warning(&danger, (LcVec){0}, NAN, 1, 0xffffff));
     test.time = 4;
     test.sound[0] = 0;
     step(&attack, &test);
-    assert(!attack.fuse && attack.explosion == 4 && attack.runner[0].respawn && !attack.runner[0].laser);
+    assert(!attack.fuse && attack.blast.tick == test.tick + 1 && attack.runner[0].respawn &&
+           !attack.runner[0].laser);
     assert(strstr(test.sound, "blast,impact") && !strstr(test.sound, "laser"));
     LcScene view = {0};
+    ++test.tick;
     draw(&attack, &test, &view);
+    assert(!view.warning.radius && view.sandHistory.blast[0].radius == danger.warning.radius);
+    assert(view.sandHistory.blast[0].at.z == danger.warning.at.z);
     assert(view.falling & 1);
     assert(view.hidden[0] == 15 && view.separation[0].regions == 15);
     assert(view.burstCount > 0);

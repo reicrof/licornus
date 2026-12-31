@@ -61,7 +61,8 @@ typedef struct {
     const char *game_id;
     unsigned count, local, seed;
     LcParticipant players[LC_PLAYERS];
-    LcRound round_info;
+    // Embedded by value in API 6. Live round extensions must never move settings.
+    LcRoundInfo round_info;
     LcSettings settings;
     LcSurface surface;
     bool authority, reduced_motion;
@@ -70,6 +71,11 @@ typedef struct {
     unsigned audio_asset_count;
     LcLoadState resources; /* required host audio resources */
 } LcPregameContext;
+static inline LcRound lc_pregame_round(const LcPregameContext *context) {
+    LcRound r = {0};
+    memcpy(&r, &context->round_info, sizeof context->round_info);
+    return r;
+}
 typedef struct {
     LcLoadState state;
     char reason[160];

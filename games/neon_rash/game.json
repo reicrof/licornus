@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "id": "neon_rash",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "title": "Ultimatron - Neon Rash",
   "instructions": "Last bike riding wins. Avoid light walls and bank charged discs. Three damage wrecks your bike.",
   "controls": "Mouse aim   Hold {primary} to charge   {secondary} recall   {sprint} boost   {block} guard",
@@ -12,17 +12,42 @@
     "licornusApi": 6,
     "features": [
       "humanoid.hands",
-      "trails"
+      "trails",
+      "uniform.ion",
+      "round.stats",
+      "canvas.center",
+      "scene.sun",
+      "props.gain",
+      "scene.lights",
+      "scene.emission",
+      "scene.bloom",
+      "scene.particles",
+      "scene.volumes"
     ],
     "parts": [
-      "bike0"
+      "bike0",
+      "disc0",
+      "disc1",
+      "bike1",
+      "bike2",
+      "bike3",
+      "bike4",
+      "ramp",
+      "left",
+      "right",
+      "ribs",
+      "vault",
+      "rim",
+      "guard"
     ],
     "assets": [
       "characters.humanoid",
       "props.ion",
       "animations.idle",
       "local.ride",
-      "local.throw"
+      "local.throw",
+      "sharedProps.ion_disc",
+      "images.tutorial"
     ]
   },
   "optionalAssets": [
@@ -30,11 +55,19 @@
     "sound.tap",
     "sound.impact",
     "sound.launch",
-    "sound.catch"
+    "sound.catch",
+    "sound.start",
+    "sound.motor",
+    "sound.lift",
+    "sound.throttle",
+    "sound.descent",
+    "sound.bank",
+    "sound.crash",
+    "sound.charge"
   ],
   "preview": true,
   "input": {
-    "look": "delta",
+    "look": "captured",
     "primary": "throw",
     "shift": "boost",
     "secondary": "recall",
@@ -42,7 +75,7 @@
     "block": "guard"
   },
   "cinematic": {
-    "policy": "none"
+    "policy": "first_per_session"
   },
   "tutorial": {
     "objective": "Last bike riding wins. Avoid light walls and bank charged discs. Three damage wrecks your bike.",
@@ -72,14 +105,14 @@
       {
         "type": "control",
         "binding": "{primary} / {throw}",
-        "text": "Charge, then release your disc",
+        "text": "Charge, then release your disc.",
         "gesture": "release"
       },
       {
         "type": "control",
         "binding": "{secondary} / {recall}",
-        "text": "Recall the disc",
-        "gesture": "press"
+        "text": "Pull your disc back when the path is clear.",
+        "gesture": "hold"
       },
       {
         "type": "control",
@@ -89,7 +122,7 @@
       },
       {
         "type": "text",
-        "text": "Outlast the other riders. Manage energy, shield and your disc. Practice steering, charging a throw and recalling it before entering the arena."
+        "text": "Mouse orbits freely. Your throwing arm aims from 30 degrees left to 95 right. A quick lift costs a quarter tank. After 90 seconds the walls stay and speed rises."
       }
     ]
   }

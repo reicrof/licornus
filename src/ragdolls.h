@@ -9,16 +9,23 @@ typedef struct {
     const char *names[FW_RAGDOLL_PARTS];
     unsigned count;
 } DollForm;
+// Each cursor points into the bounded solver journal. Body replacement or
+// lifting a collider breaks that contact without disturbing other trails.
+typedef struct {
+    unsigned cursor[FW_RAGDOLL_PARTS];
+} SandDrag;
 typedef struct {
     const DollForm *form;
     fw_ragdoll_id_t id;
     unsigned missing;
+    SandDrag drag;
 } Doll;
 typedef struct {
     fw_ragdoll_id_t id;
     unsigned player, region, age;
     bool landed;
     LcVec origin;
+    SandDrag drag;
 } Limb;
 typedef struct {
     fw_ragdoll_scene_t *world;
@@ -27,6 +34,7 @@ typedef struct {
     Limb limb[LC_FRAGMENTS];
     unsigned count;
     LcMarks stains;
+    LcSandTracks tracks;
     unsigned imported;
 } Ragdolls;
 
@@ -47,10 +55,12 @@ typedef struct {
     struct {
         fw_ragdoll_id_t id;
         unsigned missing;
+        SandDrag drag;
     } actor[LC_PLAYERS];
     Limb limb[LC_FRAGMENTS];
     unsigned count, imported;
     LcMarks stains;
+    LcSandTracks tracks;
     bool active;
 } FallHistory;
 void falls_save(const App *, FallHistory *);
@@ -64,6 +74,7 @@ void dolls_clear(Ragdolls *);
 const DollForm *doll_form(Ragdolls *, const fw_rig_t *, unsigned player, unsigned missing, int branch);
 bool doll_change(Ragdolls *, Doll *, const fw_rig_t *, unsigned player, const LcScene *,
                  const fw_pose_t *pose, const fw_pose_t *previous, fw_alloc_t *);
+void doll_drag(Ragdolls *, fw_ragdoll_id_t, SandDrag *, const LcSand *);
 void dolls_step(Ragdolls *, LcScene *, unsigned tick);
 void dolls_publish(const Ragdolls *, LcScene *, FallFrame *, unsigned tick);
 fw_pose_t *doll_limb_pose(const Ragdolls *, const FallFrame *, const LcScene *, unsigned index,

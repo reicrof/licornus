@@ -183,6 +183,7 @@ static void seek_leader(Race *c, Object *o, LcRound *r) {
         return;
     }
     lc_sound(r, "boom");
+    lc_imprint(&c->sand, r->tick, (LcVec){o->at.x, 0, -o->at.d}, 0, true);
     for (unsigned j = 0; j < r->count; j++) {
         Runner *p = c->runner + j;
         if (!p->respawn && p->body.distance > 6.45f &&
@@ -256,7 +257,12 @@ static void items(Race *c, LcRound *r) {
             continue;
         }
         Point prior = o->at;
-        if (o->kind == SHELL && advance_shell(c, o, r->dt)) {
+        bool bounced = o->kind == SHELL && advance_shell(c, o, r->dt);
+        if (o->kind == SHELL) {
+            lc_sand_stroke(&c->sand, &c->tracks, i + 1, r->tick, LC_TRACK_SLIDE, (LcXZ){prior.x, -prior.d},
+                           (LcXZ){o->at.x, -o->at.d});
+        }
+        if (bounced) {
             if (++o->bounces > 5) {
                 o->kind = EMPTY;
                 continue;

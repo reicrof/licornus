@@ -368,7 +368,7 @@ bool input_cases_presented(fw_game_t *g, fw_frame_info_t info) {
     if (!bit || (rendered & bit)) {
         return false;
     }
-    bool cover = false, countdown = false, aligned = false;
+    bool cover = false, countdown = false, aligned = false, filled = false;
     fw_view_t view = fw_game_play_view(g, fw_game_alpha(g));
     fw_vec3_t point;
     bool projected = fw_view_project(&view, fw_vec3(1, 3, 0), &point);
@@ -383,12 +383,21 @@ bool input_cases_presented(fw_game_t *g, fw_frame_info_t info) {
             aligned = projected && fabsf((q->rect.x + q->rect.w / 2) * scale - point.x) < 1 &&
                       fabsf((q->rect.y + q->rect.h / 2) * scale - point.y) < 1;
         }
-        countdown |= fabsf(q->rect.w - 164 * factor) < .1f && fabsf(q->rect.h - 164 * factor) < .1f &&
-                     fabsf(q->radius - 82 * factor) < .1f;
+        // Check the foreground numeral, excluding its offset outline. Leave the
+        // game visible behind the countdown in both full and skipped intros.
+        float cx = ((q->rect.x + q->rect.w / 2) * scale - a->xoff) / a->scale;
+        float cy = ((q->rect.y + q->rect.h / 2) * scale - a->yoff) / a->scale;
+        if (fabsf(cx - 640) < 1 && fabsf(cy - 339) < 1) {
+            countdown |= q->uv.x == 192 && q->uv.y >= FW_UI_ATLAS_H && q->uv.w == 192 && q->uv.h == 192 &&
+                         q->color[3] == 255 && fabsf(q->rect.w - 128 * factor) < .1f &&
+                         fabsf(q->rect.h - 128 * factor) < .1f;
+            filled |= q->radius >= 70 * factor && q->color[3] > 160;
+        }
     }
-    if (!countdown || ((bit & 5) && (!cover || !aligned))) {
-        fprintf(stderr, "FAIL rendered pregame stage %d: countdown %d full cover %d alignment %d\n",
-                a->script, countdown, cover, aligned);
+    if (!countdown || filled || ((bit & 5) && (!cover || !aligned))) {
+        fprintf(stderr,
+                "FAIL rendered pregame stage %d: countdown %d filled %d full cover %d alignment %d\n",
+                a->script, countdown, filled, cover, aligned);
         fw_game_exit(g, 1);
         return false;
     }

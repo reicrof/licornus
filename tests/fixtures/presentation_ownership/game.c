@@ -118,7 +118,7 @@ static void begin(void *data, const LcPregameContext *c, LcPrepPhase phase) {
 static void story_step(void *data, const LcPregameContext *c, const LcPresentationTime *t) {
     Story *s = data;
     assert(s && (s->begun & (1u << t->phase)) && !(s->ended & (1u << t->phase)));
-    LcRound r = c->round_info;
+    LcRound r = lc_pregame_round(c);
     r.time = t->elapsed;
     r.dt = t->dt;
     LcIntent input = {0};
@@ -129,7 +129,7 @@ static void story_draw(const void *data, const LcPregameContext *c, const LcPres
                        LcScene *scene, LcPresentationOverlay *overlay) {
     const Story *s = data;
     assert(s && s->steps);
-    LcRound r = c->round_info;
+    LcRound r = lc_pregame_round(c);
     r.time = t->elapsed;
     lc_floor(scene, 30);
     for (unsigned i = 0; i < 5; ++i) {

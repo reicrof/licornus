@@ -1,0 +1,66 @@
+{
+  "manifestVersion": 1,
+  "id": "mushroom_siege",
+  "version": "1.0.0",
+  "title": "Mushroom Siege",
+  "instructions": "One hero at the flag wins for all heroes. The enemy team wins by defending it for three minutes. Roles and stage are drawn each round.",
+  "controls": "A/D move, Space jumps. Shift runs and fires. Enemies place cards, steer with WASD, click to use abilities and press Q to leave.",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "canvas.sprites",
+      "round.stats"
+    ],
+    "assets": [
+      "images.sheet",
+      "images.tutorial"
+    ]
+  },
+  "optionalAssets": [
+    "sound.jump",
+    "sound.coin",
+    "sound.defeat",
+    "sound.deploy"
+  ],
+  "cinematic": {
+    "policy": "none"
+  },
+  "tutorial": {
+    "objective": "One hero at the flag wins for all heroes. The enemy team wins by defending it for three minutes. Roles and stage are drawn each round.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{left} {right}",
+        "text": "Move. Hold Shift to run, S to duck.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{jump}",
+        "text": "Jump. Hold for extra height. Stomp unprotected enemies.",
+        "gesture": "hold"
+      },
+      {
+        "type": "control",
+        "binding": "{deploy}",
+        "text": "Place a card, use an ability or shoot. Q releases control.",
+        "gesture": "press"
+      },
+      {
+        "type": "text",
+        "text": "Enemies earn coins over time. Scroll, drag or click the minimap. Practice uses the hero."
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Mushroom Siege"
+      }
+    ]
+  },
+  "input": {
+    "look": "off"
+  }
+}

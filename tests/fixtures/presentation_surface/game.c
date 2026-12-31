@@ -63,7 +63,8 @@ static void practice_draw(const void *data, const LcPregameContext *c, LcScene *
         lc_fall(s, 0, (LcVec){3, 0, 0});
     }
     LcCharacter body = lc_character_spawn((LcVec){0}, LC_CHARACTER_ALL);
-    lc_character_view(s, &body, 0, &c->round_info, (LcCamera){.model = LC_CHASE});
+    LcRound frame = lc_pregame_round(c);
+    lc_character_view(s, &body, 0, &frame, (LcCamera){.model = LC_CHASE});
 }
 static LcPregameTiming timing(const LcPregameContext *c) {
     return c->settings.round.value[0] ? lc_pregame_timing(.003f, .004f) : lc_pregame_timing(10, 0);

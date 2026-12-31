@@ -1,5 +1,10 @@
 #include "../src/camera_placement.h"
 #include <assert.h>
+#include <stddef.h>
+_Static_assert(offsetof(LcRound, music) == sizeof(LcRoundInfo), "live-only fields follow the API 6 prefix");
+_Static_assert(sizeof(void *) != 8 ||
+                   (sizeof(LcPregameContext) == 1592 && offsetof(LcPregameContext, settings) == 1288),
+               "preserve API 6 preparation offsets");
 
 static void fall_step(void *state, LcRound *r) {
     LcCharacter *players = state;
@@ -47,7 +52,7 @@ static void landings(void) {
 
 static void practice_fall_step(void *state, const LcPregameContext *c, const LcInput *in, float dt) {
     /* A custom exercise owns its simulation snapshot instead of using host state. */
-    LcRound round = c->round_info;
+    LcRound round = lc_pregame_round(c);
     round.pressed = in->pressed;
     round.dt = dt;
     fall_step(state, &round);
@@ -58,7 +63,8 @@ static void practice_fall_draw(const void *state, const LcPregameContext *c, LcS
     const LcCharacter *players = state;
     LcCameraProfile view = lc_camera_profile(LC_CHASE);
     view.pitch = 0;
-    lc_character_view_profile(scene, &players[0], 0, &c->round_info, &view);
+    LcRound frame = lc_pregame_round(c);
+    lc_character_view_profile(scene, &players[0], 0, &frame, &view);
 }
 static void practice_landings(void) {
     LcPractice practice = {.step = practice_fall_step, .draw = practice_fall_draw};
@@ -91,7 +97,7 @@ static void practice_landings(void) {
 }
 
 static void presentation_fall_step(void *state, const LcPregameContext *c, const LcPresentationTime *t) {
-    LcRound r = c->round_info;
+    LcRound r = lc_pregame_round(c);
     r.time = t->elapsed;
     r.pressed = ACTION;
     fall_step(state, &r);
@@ -146,11 +152,19 @@ static void recoveries(void) {
     p.missing = 1u << LC_LEFT_LEG;
     s = (LcScene){0};
     lc_character_draw(&p, 0, &r, &s);
-    assert(s.recovering == 1 && s.actorPitch[0] == 1.35f && s.actor[0].at.y == .20f);
+    assert(s.recovering == 1 && !s.actorPitch[0] && !s.actor[0].at.y);
+    assert(!strcmp(s.actor[0].clip, "crawl") && !s.actor[0].time);
+    p.missing = 1u << LC_RIGHT_LEG;
+    assert(!lc_character_can(&p, LC_JUMP) && !lc_character_can(&p, LC_TACKLE));
+    assert(lc_body_point(&p, LC_HEAD).y < .7f);
     r.time = p.rise;
     s = (LcScene){0};
     lc_character_draw(&p, 0, &r, &s);
-    assert(!s.recovering && !s.falling);
+    assert(!s.recovering && !s.falling && !strcmp(s.actor[0].clip, "crawl"));
+    p.moving = true;
+    r.time += .25f;
+    lc_character_pose(&p, 0, &r, &s, &(LcPose){.clip = "shove"});
+    assert(!strcmp(s.actor[0].clip, "crawl") && fabsf(s.actor[0].time - .25f) < .001f);
     assert(lc_character_trip(&p, r.time) && !p.rise);
     s = (LcScene){0};
     lc_character_draw(&p, 0, &r, &s);
@@ -343,7 +357,107 @@ static void touches(unsigned i) {
         assert(!hit.shove[i] && !hit.tackle[i]);
     }
 }
+static void effects(void) {
+    static LcScene scene;
+    LcVolume mist = {LC_MIST, {0, 1, 0}, {4, 2, 3}, 0x536078, .05f, .01f};
+    assert(!lc_volume(NULL, mist));
+    LcVolume invalid = mist;
+    invalid.at.z = NAN;
+    assert(!lc_volume(&scene, invalid));
+    invalid = mist;
+    invalid.size.y = 0;
+    assert(!lc_volume(&scene, invalid));
+    invalid = mist;
+    invalid.scatter = -1;
+    assert(!lc_volume(&scene, invalid));
+    lc_sunbeam(&scene, (LcVec){0, 3, 0}, 4, 2, .05f);
+    assert(scene.volumes == 1 && scene.volume[0].kind == LC_SHAFT);
+    unsigned capacity = sizeof scene.volume / sizeof *scene.volume;
+    for (unsigned i = 1; i < capacity; i++) {
+        assert(lc_volume(&scene, mist));
+    }
+    assert(!lc_volume(&scene, mist) && scene.volumes == capacity);
+    for (unsigned i = 0; i < 2; i++) {
+        lc_motes(&scene, (LcVec){0}, (LcVec){1, 1, 1}, 52, 0xaadeff, .03f, .25f);
+    }
+    assert(scene.burstCount == 2 && !memcmp(&scene.bursts[0].at, &scene.bursts[1].at, sizeof(LcVec)));
+    assert(lc_mark(&scene.marks, 20, LC_TREAD, (LcVec){0}, .8f, .2f));
+    assert(!lc_mark(&scene.marks, 10, LC_SCORCH, (LcVec){0}, .8f, .2f));
+    assert(!lc_mark(&scene.marks, 20, LC_DART_WALL + 1, (LcVec){0}, .8f, .2f));
+}
+
 int main(void) {
+    effects();
+    LcRound results = {.count = 4};
+    const float progress[LC_PLAYERS] = {9, 7, 9, 7};
+    lc_rank_progress(&results, progress, -1);
+    assert(results.place[0] == 1 && results.place[2] == 1 && results.place[1] == 3 &&
+           results.place[3] == 3);
+    lc_rank_progress(&results, progress, 2);
+    assert(results.place[2] == 1 && results.place[0] == 2 && results.place[1] == 3 &&
+           results.place[3] == 3);
+    LcVec travel = {0, 0, -4}, start = {0, 0, 3}, normal = {0};
+    assert(lc_cast_sphere(start, travel, 1) == .5f);
+    assert(lc_cast_sphere(start, lc_vmul(travel, -1), 1) > 1);
+    assert(lc_cast_cylinder((LcVec){0, 3, 0}, (LcVec){0, -4, 0}, .4f, 0, 1) == .5f);
+    assert(lc_cast_cylinder((LcVec){0, 3, 0}, travel, .4f, 0, 1) > 1);
+    assert(lc_cast_box(start, travel, (LcVec){1, 1, 1}, &normal) == .5f && normal.z == 1);
+    assert(lc_cast_box((LcVec){2, 0, 3}, travel, (LcVec){1, 1, 1}, NULL) > 1);
+    assert(lc_vreflect(travel, normal).z == 4 && lc_aim(0, 0).z == -1);
+    assert(lc_ion_launch(0) == 18 && lc_ion_launch(lc_ion_charge(0, 5)) == 63);
+    assert(lc_ion_battery(1, true, 6) == 0 && lc_ion_battery(0, false, 10) == 1);
+    LcBindings moveKeys = {0};
+    lc_bind_movement(&moveKeys);
+    assert(moveKeys.count == 4 && moveKeys.actions[0].bit == LEFT && moveKeys.actions[0].keys[0] == 'A');
+    assert(moveKeys.actions[2].bit == BOOST && moveKeys.actions[2].keys[1] == LC_KEY_UP);
+    assert(lc_limit((LcXZ){3, 4}, 10).x == 3);
+    assert(lc_limit((LcXZ){3, 4}, 2.5f).z == 2);
+    assert(lc_limit((LcXZ){3, 4}, -1).z == 0);
+    LcRound result = {.count = 3, .winner = -1};
+    lc_points(&result, 0, -2);
+    lc_points(&result, 1, 0);
+    lc_points(&result, 2, 0);
+    assert(lc_leaders(&result, 1) == 1 && lc_leaders(&result, 7) == 6);
+    lc_share_win(&result, lc_leaders(&result, 7));
+    lc_win(&result, 0);
+    assert(lc_winners(&result) == 6 && result.winner == 1);
+    LcLabels labels = {0};
+    assert(lc_reserve_label(&labels, 100, 12, 60, 20));
+    assert(!lc_reserve_label(&labels, 101, 10, 80, 20));
+    assert(lc_reserve_label(&labels, 101, 34, 20, 20));
+    LcScene board = {0};
+    assert(!lc_attach(&board, LC_PLAYERS, "Hand", "cup", (LcVec){0}, 0, 1, 0));
+    assert(!lc_attach(&board, 0, "", "cup", (LcVec){0}, 0, 1, 0));
+    assert(lc_attach(&board, 3, "RightHand", "cup", (LcVec){0, 1, 0}, 0, 1, 0));
+    assert(board.mounted == 8 && board.props == 1 && board.mount[0].seat == 4);
+    assert(!strcmp(board.mount[0].joint, "RightHand") && board.prop[0].at.y == 1);
+    lc_look_at(&board, (LcVec){0}, (LcVec){1, 1, 0}, 1);
+    assert(fabsf(board.yaw - LC_PI / 2) < .001f && fabsf(board.pitch - LC_PI / 4) < .001f);
+    assert(!lc_segment(&board, (LcVec){0}, (LcVec){0}, .2f, 0));
+    LcBox *beam = lc_segment(&board, (LcVec){0}, (LcVec){0, 3, 4}, 1, 0);
+    assert(beam && beam->size.z == 5 && beam->tilt < 0);
+    board = (LcScene){0};
+    LcPointer cursor = {.x = .5f, .y = .5f, .inside = true};
+    assert(lc_over(cursor, 640, 360, 1, 1) && !lc_over(cursor, 0, 0, 640, 360));
+    lc_image(&board.canvas, "card", 0, 0, 100, 200, 255);
+    lc_text(&board.canvas, 0, 0, 90, 16, 0xffffff, "%d", 42);
+    assert(board.canvas.images && board.canvas.ink[1].offset == 5);
+    assert(!strcmp(board.canvas.strings + board.canvas.ink[1].offset, "42"));
+    for (int j = 0; j < 300; ++j) {
+        lc_panel(&board.canvas, 0, 0, 10, 20, 0, 0xffffff, 127);
+    }
+    assert(board.canvas.count == 256 && board.canvas.used == 8);
+    assert(!lc_radial_copies(&board, 0, 6));
+    lc_box(&board, 2, 0, 0, 1, 1, 1, 0xffffff);
+    assert(!lc_radial_copies(&board, 0, 33));
+    assert(lc_radial_copies(&board, 0, 6));
+    assert(!lc_radial_copies(&board, 0, 3));
+    assert(board.radialLength == 1 && board.radialCopies == 6);
+    lc_score_label(&board, 1, 14);
+    assert(board.scoredLabels == 2 && board.labelScore[1] == 14);
+    lc_player_label(&board, 1, (LcVec){3, 4, 5});
+    assert(board.nameplates && board.labelOnly == 2 && board.actor[1].at.z == 5 && !board.actor[1].scale);
+
     LcRound r = {.pressed = ACTION | THROW | RECALL};
     LcInput local = lc_input(&r);
     assert(lc_take_press(&local, THROW | RECALL) && !lc_take_press(&local, THROW));

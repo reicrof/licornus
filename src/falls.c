@@ -72,7 +72,9 @@ static void begin_recovery(App *a, unsigned i, const ActorSample *now) {
     if (x * x + z * z > 4.f) {
         return; // A game teleport supersedes the body left at the old location.
     }
-    if (!now->pitch && scratch(f)) {
+    // Crawlers transition directly from the solved ragdoll to the low
+    // contact pose. An upright recovery clip would lift them off the floor.
+    if (!now->pitch && strcmp(now->actor.clip, "crawl") && scratch(f)) {
         fw_alloc_reset(f->scratch);
         fw_model_instance_t instance;
         fw_pose_t *source =
@@ -256,11 +258,13 @@ void falls_save(const App *a, FallHistory *h) {
     for (unsigned i = 0; i < a->avatars; ++i) {
         h->actor[i].id = f->actor[i].id;
         h->actor[i].missing = f->actor[i].missing;
+        h->actor[i].drag = f->actor[i].drag;
     }
     h->active = d->world != NULL;
     h->count = d->count;
     memcpy(h->limb, d->limb, sizeof h->limb);
     h->stains = d->stains;
+    h->tracks = d->tracks;
     h->imported = d->imported;
 }
 
@@ -280,12 +284,14 @@ void falls_restore(App *a, const FallHistory *h, fw_ragdoll_scene_t *world) {
         Doll *body = f->actor + i;
         body->id = h->actor[i].id;
         body->missing = h->actor[i].missing;
+        body->drag = h->actor[i].drag;
         body->form = body->id.value ? doll_form(d, a->avatar[i].rig, i, body->missing, -1) : NULL;
         restore_recovery(a, i);
     }
     d->count = h->count;
     memcpy(d->limb, h->limb, sizeof d->limb);
     d->stains = h->stains;
+    d->tracks = h->tracks;
     d->imported = h->imported;
     playback_forms(a);
 }
@@ -407,10 +413,15 @@ void falls_tick(App *a) {
         const LcMark *m = s->marks.ring + (d->imported++ % LC_MARKS);
         lc_mark(&d->stains, m->tick, m->kind, m->at, m->radius, m->rotation);
     }
+    uint64_t start = a->scripted && getenv("LC_REVIEW_PROFILE") ? SDL_GetTicksNS() : 0;
     dolls_step(d, s, tick);
+    if (start) {
+        a->probeDolls += SDL_GetTicksNS() - start;
+    }
     for (unsigned i = 0; i < a->avatars; i++) {
         if (f->actor[i].id.value) {
             fw_ragdoll_scene_snapshot(frame->pose + i, d->world, f->actor[i].id, 1);
+            doll_drag(d, f->actor[i].id, &f->actor[i].drag, &s->sand);
         }
         if (s->recovering & (1u << i)) {
             frame->recovery[i] = f->recovery[i];

@@ -55,14 +55,28 @@ fn dependencies(folder: Str) !void {
     var unique: std.StringHashMapUnmanaged(void) = .empty;
     var lines = std.mem.tokenizeAny(u8, output, "\r\n");
     while (lines.next()) |line| try unique.putNoClobber(fs.arena, line, {});
-    try expect(unique.count() == 21);
-    for ([_]Str{ "+animations.run", "?sound.wind" }) |key| try expect(unique.contains(key));
+    try expect(unique.count() == 22);
+    for ([_]Str{ "+animations.run", "+animations.crawl", "?sound.wind" }) |key| try expect(unique.contains(key));
     for ([_]Str{ "stomach", "back", "side_l", "side_r" }) |kind|
         try expect(unique.contains(fmt("?animations.recover_{s}", .{kind})));
-    try t.put(&m, "optionalAssets", [_]Str{});
+    try t.put(&m, "mediaCollection", "fleet");
+    try t.put(&m, "optionalAssets", [_]Str{ "bankImage.p01", "bankSound.hit" });
+    const files = try resolve(folder, m, "--files", false);
+    try t.assertText(files, "?bankImage.p01\tS\tcollections/fleet/images/p01.png");
+    try t.assertText(files, "?bankSound.hit\tS\tcollections/fleet/audio/hit.wav");
+    try t.assertText(files, "?sound.step1\tS\taudio/step1.wav");
+    try expect(!fs.has(files, "?sound.hit"));
+    const optional = field(&m, "optionalAssets");
+    try t.append(optional, "images.p01");
+    try t.assertText(try resolve(folder, m, opt, true), "Duplicate asset");
+    _ = optional.array.pop();
+    try t.put(&m, "mediaCollection", "../fleet");
+    try t.assertText(try resolve(folder, m, opt, true), "Invalid media collection");
+    _ = m.object.swapRemove("mediaCollection");
+    try t.assertText(try resolve(folder, m, opt, true), "Invalid asset ID");
     const assets = field(&m, "optionalAssets");
     assets.array.clearRetainingCapacity();
-    for (0..48) |i| try t.append(assets, fmt("sound.user_{d}", .{i}));
+    for (0..96) |i| try t.append(assets, fmt("sound.user_{d}", .{i}));
     try t.assertText(try resolve(folder, m, opt, false), "?sound.laser");
     try t.append(assets, "sound.extra");
     try t.assertText(try resolve(folder, m, opt, true), "Too many assets");
@@ -142,7 +156,27 @@ fn compatibility(module: Str, binary: Str) !void {
         try fs.write(installed, original);
     }
     try t.put(req, "licornusApi", 6);
-    try fs.write(header, current);
+    var prior: Str = current;
+    for ([_][2]Str{
+        .{ "    // Recovery is presentation,", "} LcScene;" },
+        .{ "// Repeat the most recently", "typedef struct {\n#include \"round_fields.inc\"" },
+        .{ "// Offsets, scale and prop rotations", "// A rigid track stores" },
+        .{ "// Multiply the latest prop", "static inline void lc_burst(" },
+        .{ "// Use the same world transform and blend", "static inline void lc_face(" },
+        .{ "    // Optional SDK 6 tail.", "} LcGame;" },
+    }) |pair| prior = try cut(prior, pair[0], pair[1]);
+    for ([_]Str{ "sand.h", "atmosphere.h" }) |name| prior = try t.replace(prior, fmt("#include \"{s}\"", .{name}), "");
+    try fs.write(header, prior);
+    const ion = join(legacy, "licornus/ion.h");
+    try fs.write(ion, try cut(try fs.read(ion), "// Both Ion arenas", "static inline unsigned lc_ion_glow"));
+    const bindings = join(legacy, "licornus/input.h");
+    const input = try fs.read(bindings);
+    var rows = std.mem.splitScalar(u8, input, '\n');
+    var kept: fs.List = .empty;
+    while (rows.next()) |row| if (!fs.has(row, "startHeld")) {
+        try kept.append(fs.arena, row);
+    };
+    try fs.write(bindings, try std.mem.join(fs.arena, "\n", kept.items));
     for ([_][2]Str{ .{ "character.h", "// Submit the desired standing/crawling actor" }, .{ "runtime.def", "LC_SERVICE(bool, lc_character_recover" } }) |pair| {
         const file = join(join(legacy, "licornus"), pair[0]);
         try fs.write(file, try cut(try fs.read(file), pair[1], null));

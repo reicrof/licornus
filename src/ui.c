@@ -43,7 +43,7 @@ enum {
     PRACTICE,
     GUIDE,
     GUIDE_CHANGE,
-    GUIDE_SCROLL
+    RESULTS_TAB
 };
 const char *themes[] = {"Classic",  "Forest", "Legacy Gold", "Midas' Touch",
                         "Midnight", "Ocean",  "Outrun",      "Rose"};
@@ -153,9 +153,10 @@ static void label(App *a, float x, float y, float width, float size, unsigned c,
     }
     fw_ui_text(&a->ui, x, y, f, size, 0, rgba(c, 255), buf);
 }
-static void sparkle(App *a, float x, float y, float r, unsigned c, int alpha) {
-    line(a, x - r, y, x + r, y, r * .22f, c, alpha);
-    line(a, x, y - r * 1.3f, x, y + r * 1.3f, r * .22f, c, alpha);
+static void sparkle(App *a, float x, float y, float r, float angle, unsigned c, int alpha) {
+    float dx = r * cosf(angle), dy = r * sinf(angle);
+    line(a, x - dx, y - dy, x + dx, y + dy, r * .22f, c, alpha);
+    line(a, x + 1.3f * dy, y - 1.3f * dx, x - 1.3f * dy, y + 1.3f * dx, r * .22f, c, alpha);
 }
 static void frame_panel(App *a, float x, float y, float w, float h) {
     bool gold = a->profile.theme == 3;
@@ -231,7 +232,8 @@ static void glitter(App *a, float x, float y, float w, float h, float strength) 
         rect(a, px - r * 4.5f, py - r * 4.5f, 9 * r, 9 * r, 4.5f * r, 0xffad20, alpha * 17);
         rect(a, px - r, py - r, 2 * r, 2 * r, r, 0xffde67, alpha * 210);
         if (j % 8 == 0) {
-            sparkle(a, px, py, 2.8f * r, 0xfffaca, alpha * 255);
+            float spin = (j & 8 ? -1.f : 1.f) * (2.4f + r);
+            sparkle(a, px, py, 2.8f * r, j * .71f + age * spin, 0xfffaca, alpha * 255);
         }
     }
 }
@@ -285,45 +287,11 @@ static void button(App *a, float x, float y, float w, float h, int code, int arg
     uint64_t id = ((uint64_t)code << 32) | (uint32_t)arg;
     int icon = -1;
     switch (code) {
-    case BACK:
-        icon = hot ? FW_UI_ICON_CHECK : FW_UI_ICON_BACK;
-        break;
     case PREV:
         icon = FW_UI_ICON_BACK;
         break;
     case NEXT:
         icon = FW_UI_ICON_RIGHT;
-        break;
-    case QUICK:
-    case PLAY:
-    case START:
-    case RESUME:
-        icon = FW_UI_ICON_PLAY;
-        break;
-    case PARTY:
-        icon = FW_UI_ICON_LAYERS;
-        break;
-    case PAUSE:
-        icon = FW_UI_ICON_PAUSE;
-        break;
-    case WARDROBE:
-        icon = FW_UI_ICON_PERSON;
-        break;
-    case ACHIEVEMENTS:
-        icon = FW_UI_ICON_CHECK;
-        break;
-    case SETTINGS:
-        icon = FW_UI_ICON_SETTINGS;
-        break;
-    case QUIT:
-    case EXIT_HOME:
-        icon = FW_UI_ICON_EXIT;
-        break;
-    case OPEN_STUDIO:
-        icon = FW_UI_ICON_CUBE;
-        break;
-    case REPLAY:
-        icon = FW_UI_ICON_RELOAD;
         break;
     case SHIFT:
         name = "";
@@ -372,13 +340,10 @@ static void button(App *a, float x, float y, float w, float h, int code, int arg
         float b = h > 40 ? 2.6f : 2;
         rect(a, x + b, y + b, w - 2 * b, h - 2 * b, r - b, fill, 255);
     }
-    if ((home || a->screen == PAUSED) && *name) {
-        icon = -1;
-    }
     if (icon >= 0) {
-        fw_ui_icon(&a->ui, icon, *name ? x + 14 : x + w * .5f - 9, cy - 9, 18, rgba(ink, 255));
+        fw_ui_icon(&a->ui, icon, x + w * .5f - 9, cy - 9, 18, rgba(ink, 255));
     }
-    float left = x + (icon < 0 ? 8 : 38), space = w - (left - x) - 8;
+    float left = x + 8, space = w - 16;
     if (*name) {
         float size = home && h >= 45 ? (midas ? 20 : 22) : h >= 55 ? 22 : h > 38 ? 18 : 16;
         if (!gold || !type_line(a, name, midas ? 0 : 1, left, cy, space, size, ink, true, false)) {
@@ -403,7 +368,7 @@ static void button(App *a, float x, float y, float w, float h, int code, int arg
 static void tag(App *a, int x, int y, const char *name) { label(a, x, y, 520, 16, T.second, "%s", name); }
 static void heading(App *a, const char *title) {
     button(a, 48, 38, 110, 42, BACK, 0, false, "Back");
-    label(a, 189, 23, 920, 42, WHITE, "%s", title);
+    label(a, 189, 23, a->screen == HOW ? 658 : 920, 42, WHITE, "%s", title);
     line(a, 50, 105, 1230, 105, 1, WHITE, 45);
 }
 static void refresh_icon(App *a) {
@@ -586,44 +551,272 @@ static void settings(App *a) {
                a->rebind == j ? "Press a key" : fw_bindings_hint(a->bindings, j));
     }
 }
-static void roster(App *a, int x, int y, bool score) {
+static void ballot_roster(App *a, int x, int y) {
     for (int i = 0; i <= a->bots; i++) {
         int top = y + 36 * i;
         rect(a, x, top + 5, 15, 15, 5, a->colors[i], 255);
         label(a, x + 27, top, 162, 17, WHITE, "%s", player(a, i));
-        if (score) {
-            label(a, x + 207, top, 60, 18, T.accent, "%d", a->wins[i]);
-        }
+        label(a, x + 207, top, 60, 18, T.accent, "%d", a->wins[i]);
     }
 }
-static void thumbnails(App *a) {
-    if (a->artPage == a->page) {
-        return;
+
+static bool higher(const App *a, int i, int j, bool series, unsigned winners) {
+    const LcRound *r = &a->round;
+    if (series) {
+        return a->wins[i] > a->wins[j];
     }
-    a->artPage = a->page;
-    memset(a->thumbs, 0, sizeof a->thumbs);
-    for (int j = 0; j < 6 && a->page * 6 + j < a->total; j++) {
-        Item *i = &a->items[a->page * 6 + j];
-        char path[640];
-        SET(path, "%s/assets/cover.r8", i->dir);
-        size_t bytes;
-        void *pixels = lc_read(path, &bytes);
-        if (bytes == 192 * 108) {
-            a->thumbs[j] =
-                fw_renderer_update_ui_artwork(a->ui.renderer, 0, j * 108, 192, 108, pixels, bytes);
+    bool won = (winners >> i) & 1;
+    if (won != ((winners >> j) & 1)) {
+        return won;
+    }
+    if (r->place[i] != r->place[j]) {
+        return r->place[i] && (!r->place[j] || r->place[i] < r->place[j]);
+    }
+    return !r->place[i] && (r->pointMask & (1u << i)) && (r->pointMask & (1u << j)) &&
+           r->points[i] > r->points[j];
+}
+
+static void results_screen(App *a) {
+    const LcRound *r = &a->round;
+    const Item *game = current(a);
+    bool final = a->screen == CHAMPION;
+    bool series = final || (a->party && a->sessionTab);
+    unsigned winners = final ? 0 : lc_winners(r);
+    int seats[LC_PLAYERS];
+    for (int i = 0; i <= a->bots; ++i) {
+        if (final && a->wins[i] >= a->target) {
+            winners |= 1u << i;
         }
+        int j = i;
+        while (j && higher(a, i, seats[j - 1], series, winners)) {
+            seats[j] = seats[j - 1];
+            j--;
+        }
+        seats[j] = i;
+    }
+    label(a, 56, 38, 810, 19, MUTED, "%s", final ? "Party results" : game->title);
+    int hero = final ? a->champion : r->winner;
+    if (!winners || hero < 0) {
+        label(a, 54, 63, 784, 37, T.accent, "Draw");
+    } else if (winners & (winners - 1)) {
+        label(a, 54, 63, 784, 37, T.accent, "Shared victory");
+    } else {
+        label(a, 54, 63, 784, 37, T.accent, "%s%s", player(a, hero), final ? " wins the party!" : " wins!");
+    }
+    if (a->party) {
+        label(a, 958, 72, 260, 19, WHITE, "First to %d wins", a->target);
+    }
+    line(a, 52, 120, 1228, 120, 1, WHITE, 54);
+    if (a->party && !final) {
+        button(a, 52, 135, 220, 42, RESULTS_TAB, 0, series, "Session standings");
+        button(a, 280, 135, 220, 42, RESULTS_TAB, 1, !series, "Minigame results");
+    } else {
+        label(a, 56, 139, 460, 23, WHITE, final ? "Session standings" : "Minigame results");
+    }
+    if (!series && r->badges && game->badge[0]) {
+        label(a, 530, 131, 682, 18, T.accent, "%s", game->badge);
+        label(a, 530, 156, 682, 15, MUTED, "%s", game->description);
+    }
+    unsigned cols = 0;
+    for (int k = 0; k < 4; k++) {
+        if (r->stats[k].label[0]) {
+            cols = k + 1;
+        }
+    }
+    bool points = !series && r->pointMask;
+    float statWidth = (points ? 408 : 540) / (float)(cols ? cols : 1);
+    float right = points ? 908 : 1040;
+    rect(a, 52, 189, 1176, 32, 4, T.button, 125);
+    label(a, 67, 194, 123, 16, WHITE, "Result");
+    label(a, 212, 194, 273, 16, WHITE, "Player");
+    if (series) {
+        label(a, 500, 194, 230, 16, WHITE, "Wins");
+        label(a, 1050, 194, 160, 16, WHITE, "To win");
+    } else {
+        for (unsigned k = 0; k < cols; k++) {
+            label(a, 500 + k * statWidth, 194, statWidth - 10, 16, WHITE, "%s", r->stats[k].label);
+        }
+        if (points) {
+            label(a, right, 194, 115, 16, WHITE, "Points");
+        }
+        if (r->badges) {
+            label(a, 1050, 194, 160, 16, WHITE, "Badge");
+        }
+    }
+    int rank = 1;
+    for (int j = 0; j <= a->bots; j++) {
+        int i = seats[j], y = 225 + j * 31;
+        bool won = winners & (1u << i);
+        if (j && higher(a, seats[j - 1], i, series, winners)) {
+            rank = j + 1;
+        }
+        rect(a, 52, y, 1176, 30, 3, won ? T.accent : WHITE, won ? 43 : j % 2 ? 10 : 17);
+        if (won) {
+            rect(a, 52, y, 4, 30, 2, T.accent, 255);
+        }
+        unsigned place = series ? (unsigned)rank : r->place[i] ? r->place[i] : points ? (unsigned)rank : 0;
+        if (won) {
+            label(a, 67, y + 4, 134, 16, T.accent, "%s",
+                  final                       ? "Champion"
+                  : (winners & (winners - 1)) ? "Shared winner"
+                                              : "Winner");
+        } else if (place) {
+            label(a, 67, y + 4, 134, 16, WHITE, "#%u", place);
+        } else {
+            label(a, 67, y + 4, 134, 16, MUTED, "%s", winners ? "Unranked" : "Draw");
+        }
+        rect(a, 212, y + 8, 14, 14, 7, a->colors[i], 255);
+        label(a, 238, y + 4, 245, 17, WHITE, "%s", player(a, i));
+        if (series) {
+            label(a, 500, y + 4, 64, 17, WHITE, "%d", a->wins[i]);
+            rect(a, 560, y + 12, 428, 6, 3, WHITE, 35);
+            if (a->wins[i]) {
+                rect(a, 560, y + 12, 428 * lc_clamp((float)a->wins[i] / a->target, 0, 1), 6, 3,
+                     a->colors[i], 255);
+            }
+            label(a, 1050, y + 4, 120, 17, WHITE, "%d", a->target - a->wins[i]);
+        } else {
+            for (unsigned k = 0; k < cols; k++) {
+                label(a, 500 + k * statWidth, y + 4, statWidth - 10, 16, WHITE, "%s", r->stats[k].cell[i]);
+            }
+            if (r->pointMask & (1u << i)) {
+                label(a, right, y + 4, 115, 17, WHITE, "%.6g",
+                      (double)r->points[i] / (r->pointScale ? r->pointScale : 1));
+            }
+            if (r->badges & (1u << i)) {
+                label(a, 1050, y + 4, 162, 16, T.accent, "%s", game->badge);
+            }
+        }
+    }
+    line(a, 52, 611, 1228, 611, 1, WHITE, 54);
+    button(a, 52, 631, 202, 52, EXIT_HOME, 0, false, "Main menu");
+    if (!a->party) {
+        button(a, 268, 631, 202, 52, QUICK, 0, false, "Game list");
+    }
+    if (!final) {
+        button(a, 920, 631, 308, 52, a->party ? CONTINUE : REPLAY, 0, true,
+               a->party ? "Continue" : "Play again");
+    } else if (a->reel[0].frames) {
+        button(a, 920, 631, 308, 52, REEL, 0, true, "Party highlights");
+    }
+}
+
+// One spare row covers both partially visible edges. Only read a cover
+// when its card enters the viewport, independent of catalog size.
+static bool thumbnail(App *a, int index, int slot) {
+    int key = index + 1;
+    if (a->artworkDirty) {
+        return a->covers[slot] == key;
+    }
+    if (abs(a->covers[slot]) != key) {
+        char path[640];
+        SET(path, "%s/assets/cover.r8", a->items[index].dir);
+        size_t bytes = 0;
+        void *pixels = lc_read(path, &bytes);
+        // A transient upload failure retries on the next present.
+        bool valid = pixels && bytes == 192 * 108;
+        a->covers[slot] =
+            !valid                                                                                  ? -key
+            : fw_renderer_update_ui_artwork(a->ui.renderer, 0, slot * 108, 192, 108, pixels, bytes) ? key
+                                                                                                    : 0;
         free(pixels);
     }
+    return a->covers[slot] > 0;
+}
+
+enum { CATALOG_STRIDE = 155, CARD_HEIGHT = 133 };
+static void catalog_grid(App *a) {
+    fw_ui_scroll_t *scroll = &a->catalogScroll;
+    int rows = (a->total + 1) / 2;
+    fw_ui_rect_t view = {44, 119, 1192,
+                         a->party || a->notice_count || a->clock < a->refreshUntil ? 485 : 556};
+    float offset = fw_ui_scroll_update(scroll, view, rows * CATALOG_STRIDE - 14, a->ui.time_ms,
+                                       a->profile.reducedMotion);
+    unsigned first = a->ui.count, item = a->widgets.count;
+    for (int k = 2 * (int)(offset / CATALOG_STRIDE); k < a->total; k++) {
+        float x = 48 + k % 2 * 592, y = view.y + 4 + k / 2 * CATALOG_STRIDE - offset;
+        if (y >= view.y + view.h) {
+            break;
+        }
+        if (y + CARD_HEIGHT <= view.y) {
+            continue;
+        }
+        Item *b = &a->items[k];
+        bool included = a->party && b->pool && !b->error[0];
+        if (a->catalogKeys && k == a->catalogFocus) {
+            rect(a, x - 4, y - 4, 580, CARD_HEIGHT + 8, 17, T.focus, 255);
+        }
+        button(a, x, y, 572, CARD_HEIGHT, SELECT, k, included, "");
+        unsigned fg = included || a->profile.theme == 2 ? T.top : WHITE;
+        int j = k % ARRAY(a->covers);
+        bool art = thumbnail(a, k, j);
+        if (art) {
+            rect(a, x + 13, y + 17, 174, 98, 7, 0x121129, 255);
+            fw_ui_stamp(&a->ui, (fw_ui_rect_t){x + 13, y + 17, 174, 98},
+                        (fw_ui_rect_t){0, j * 108, 192, 108}, rgba(0xffffff, 255));
+        }
+        float left = x + (art ? 204 : 23);
+        label(a, left, y + 13, x + 450 - left, 25, fg, "%s", b->title);
+        label(a, x + 474, y + 20, 84, 15, fg, "%d - %d", b->min, b->max);
+        char detail[256];
+        SET(detail, "%s", b->error[0] ? b->error : b->instructions);
+        // Break once on a word boundary. Fieldwork ellipsizes the last line.
+        float available = x + 549 - left;
+        char *next = NULL;
+        if (fw_ui_text_width(FW_UI_BODY, 16, 0, detail) > available) {
+            char *split = NULL;
+            for (char *p = detail; *p; p++) {
+                if (*p != ' ') {
+                    continue;
+                }
+                *p = 0;
+                float width = fw_ui_text_width(FW_UI_BODY, 16, 0, detail);
+                *p = ' ';
+                if (width > available) {
+                    break;
+                }
+                split = p;
+            }
+            if (split) {
+                *split = 0;
+                next = split + 1;
+            }
+        }
+        fw_ui_label(&a->ui, (fw_ui_rect_t){left, y + 50, available, 22}, FW_UI_BODY, 16, rgba(fg, 255),
+                    detail);
+        if (next) {
+            fw_ui_label(&a->ui, (fw_ui_rect_t){left, y + 70, available, 22}, FW_UI_BODY, 16, rgba(fg, 255),
+                        next);
+        }
+        label(a, left, y + 97, 320, 15, fg, "%s",
+              b->error[0]  ? "Unavailable"
+              : a->party   ? (b->pool ? "Included" : "Add to pool")
+              : b->dynamic ? "Installed"
+                           : "Bundled");
+    }
+    fw_ui_scroll_clip(scroll, &a->ui, first, &a->widgets, item);
+    fw_ui_scrollbar(&a->ui, scroll);
+}
+
+// Resolve scale first, since the key binding can be wider than its dial.
+static void centered_hint(App *a, const char *text, float cx, float cy, float width, unsigned color) {
+    if (a->profile.theme == 3 && type_line(a, text, 2, cx - width / 2, cy, width, 14, color, true, false)) {
+        return;
+    }
+    float natural = fw_ui_text_width(FW_UI_BODY, 14, 0, text);
+    float size = 14 * fminf(1, width / fmaxf(1, natural));
+    float w = fw_ui_text_width(FW_UI_BODY, size, 0, text);
+    fw_ui_text(&a->ui, cx - w / 2, cy - size * .64f, FW_UI_BODY, size, 0, rgba(color, 255), text);
 }
 static void play_labels(App *a, const fw_view_t *v, float factor) {
     const LcScene *s = &a->scene;
     if (s->nameplates) {
-        fw_ui_rect_t drawn[LC_PLAYERS];
-        int count = 0;
+        LcLabels labels = {0};
         for (unsigned p = 0; p < a->round.count && p < LC_PLAYERS; p++) {
             const LcActor *actor = &s->actor[p];
             fw_vec3_t at;
-            if ((s->hiddenActors & (1u << p)) || actor->scale <= 0 || actor->at.y < -.3f ||
+            bool marker = s->labelOnly & (1u << p);
+            if ((s->hiddenActors & (1u << p)) || (!marker && (actor->scale <= 0 || actor->at.y < -.3f)) ||
                 !fw_view_project(v, fw_vec3(actor->at.x, actor->at.y + 1.96f * actor->scale, actor->at.z),
                                  &at)) {
                 continue;
@@ -631,42 +824,51 @@ static void play_labels(App *a, const fw_view_t *v, float factor) {
             float x = (at.x / a->ui.scale - a->xoff) / factor;
             float y = (at.y / a->ui.scale - a->yoff) / factor - 22;
             const char *name = player(a, p);
+            char scored[128];
+            if (s->scoredLabels & (1u << p)) {
+                SET(scored, "%s   %d", name, s->labelScore[p]);
+                name = scored;
+            }
             float w = lc_clamp(24 + fw_ui_text_width(FW_UI_BODY, 15, 0, name), 49, 139);
             x -= w * .5f;
             if (x < 0 || x + w > 1280 || y < 0 || y > 690 || (a->screen == HOW && y > 579)) {
                 continue;
             }
-            bool overlap = false;
-            for (int j = 0; j < count; j++) {
-                fw_ui_rect_t d = drawn[j];
-                if (x < d.x + d.w + 3 && x + w + 3 > d.x && fabsf(y - d.y) < 26) {
-                    overlap = true;
-                }
-            }
-            if (overlap) {
+            if (!lc_reserve_label(&labels, x, y, w, 24)) {
                 continue;
             }
-            drawn[count++] = (fw_ui_rect_t){x, y, w, 24};
-            rect(a, x, y, w, 24, 5, T.top, 217);
+            if (marker) {
+                label(a, x + 11, y + 2, w - 11, 15, a->colors[p], "%s", name);
+                continue;
+            }
+            unsigned first = a->ui.count;
+            rect(a, x, y, w, 24, 5, s->nameplateFadeDistance ? 0 : T.top,
+                 s->nameplateFadeDistance ? 138 : 217);
             rect(a, x + 6, y + 8, 8, 8, 4, a->colors[p], 255);
             label(a, x + 18, y + 2, w - 23, 15, WHITE, "%s", name);
+            if (s->nameplateFadeDistance) {
+                float distance = hypotf(actor->at.x - s->eye.x, actor->at.z - s->eye.z);
+                float fade = 1 - lc_smooth((distance / s->nameplateFadeDistance - .16f) / 1.04f);
+                for (unsigned q = first; q < a->ui.count; q++) {
+                    a->ui.quads[q].color[3] *= fade;
+                }
+            }
         }
     }
     if (*s->abilityLabel) {
         float cx = 741, cy = 393;
         unsigned ink = s->abilityKey == ACTION ? T.accent : 0x5de593;
-        rect(a, cx - 29, cy - 29, 58, 58, 29, T.top, 214);
+        rect(a, cx - 34, cy - 34, 68, 68, 34, T.top, 196);
         for (int j = 0; j < 48; j++) {
             float x = 2 * LC_PI * j / 48, next = 2 * LC_PI * (j + 1) / 48;
-            line(a, cx + 24 * sinf(x), cy - 24 * cosf(x), cx + 24 * sinf(next), cy - 24 * cosf(next), 4,
+            line(a, cx + 30 * sinf(x), cy - 30 * cosf(x), cx + 30 * sinf(next), cy - 30 * cosf(next), 3,
                  j < 48 * s->ability ? ink : WHITE, j < 48 * s->ability ? 255 : 46);
         }
         const char *hint = action_hint(a, s->abilityKey);
-        float w = fminf(39, fw_ui_text_width(FW_UI_BODY, 14, 0, hint));
-        label(a, cx - w / 2, cy - 10, w + 1, 14, WHITE, "%s", hint);
-        w = fw_ui_text_width(FW_UI_BODY, 14, 0, s->abilityLabel);
-        rect(a, cx - w / 2 - 7, cy + 32, w + 14, 23, 4, T.top, 222);
-        label(a, cx - w / 2, cy + 34, w + 1, 14, ink, "%s", s->abilityLabel);
+        centered_hint(a, hint, cx, cy, 50, WHITE);
+        float w = fw_ui_text_width(FW_UI_BODY, 14, 0, s->abilityLabel);
+        rect(a, cx - w / 2 - 7, cy + 37, w + 14, 23, 4, T.top, 222);
+        centered_hint(a, s->abilityLabel, cx, cy + 48.5f, w + 2, ink);
     }
     if (s->capacity && a->screen == LIVE) {
         unsigned n = s->capacity < 12 ? s->capacity : 12;
@@ -753,7 +955,7 @@ static float guide_text(App *a, float x, float y, float width, float size, unsig
     clip_content(&a->ui, first, (LcRect){x, top, width, bottom - top});
     return y;
 }
-static bool guide_image(App *a, const char *id, LcRect box, float opacity) {
+static bool hud_image(App *a, const char *id, LcRect box, float opacity, unsigned color, unsigned tile) {
     Item *i = current(a);
     if (!i || !i->pregameAtlas) {
         return false;
@@ -765,14 +967,143 @@ static bool guide_image(App *a, const char *id, LcRect box, float opacity) {
                 return false;
             }
             float sw = fminf(512, 512 * aspect), sh = sw / aspect;
-            float w = fminf(box.w, box.h * aspect), h = w / aspect;
+            bool fit = !tile;
+            unsigned grid = tile >> 8, frame = tile & 255;
+            float u = (k % 4) * 512, v = (k / 4) * 512;
+            if (grid > 1 && grid <= 16 && frame < grid * grid) {
+                sw = floorf(sw / grid);
+                sh = floorf(sh / grid);
+                u += (frame % grid) * sw;
+                v += (frame / grid) * sh;
+            }
+            float w = fit ? fminf(box.w, box.h * aspect) : box.w, h = fit ? w / aspect : box.h;
             return fw_ui_image(&a->ui,
                                (fw_ui_rect_t){box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h},
-                               (fw_ui_rect_t){(k % 4) * 512, (k / 4) * 512, sw, sh},
-                               rgba(0xffffff, (int)(255 * lc_clamp(opacity, 0, 1))), FW_UI_FLAT_IMAGE);
+                               (fw_ui_rect_t){u, v, sw, sh},
+                               rgba(color, (int)(255 * lc_clamp(opacity, 0, 1))), FW_UI_FLAT_IMAGE);
         }
     }
     return false;
+}
+static bool guide_image(App *a, const char *id, LcRect box, float opacity) {
+    return hud_image(a, id, box, opacity, 0xffffff, 0);
+}
+static void sprite_layer(App *a, LcRect area, float sx, float sy) {
+    const Item *item = current(a);
+    const LcSprites *layer = &a->scene.sprites;
+    if (!item || !item->pregameAtlas || !memchr(layer->image, 0, sizeof layer->image)) {
+        return;
+    }
+    unsigned slot = 0;
+    while (slot < item->imageCount && strcmp(item->images[slot], layer->image)) {
+        slot++;
+    }
+    if (slot == item->imageCount || item->imageAspect[slot] <= 0) {
+        return;
+    }
+    for (unsigned k = 0; k < layer->count && k < LC_SPRITES; k++) {
+        const LcSprite *p = &layer->items[k];
+        if (p->u + p->sw > 512 || p->v + p->sh > 512 || p->w <= 0 || p->h <= 0) {
+            continue;
+        }
+        fw_ui_image(&a->ui,
+                    (fw_ui_rect_t){area.x + p->x * (sx / 4), area.y + p->y * (sy / 4), p->w * (sx / 4),
+                                   p->h * (sy / 4)},
+                    (fw_ui_rect_t){(slot % 4) * 512 + p->u, (slot / 4) * 512 + p->v, p->sw, p->sh},
+                    rgba(p->rgb, p->rgb >> 24), FW_UI_FLAT_IMAGE);
+    }
+}
+static void canvas_label(App *a, const LcInk *p, float x, float y, float w, float size, const char *text) {
+    if (p->kind == LC_INK_CENTER_NAME || p->kind == LC_INK_CENTER) {
+        float width = fw_ui_text_width(size > 21 ? FW_UI_HEADING : FW_UI_BODY, size, 0, text);
+        x += fmaxf(w - width, 0) * .5f;
+    }
+    unsigned first = a->ui.count;
+    label(a, x, y, w, size, p->color, "%s", text);
+    if (p->alpha < 255) {
+        for (unsigned i = first; i < a->ui.count; i++) {
+            uint8_t *alpha = &a->ui.quads[i].color[3];
+            *alpha = (uint8_t)((*alpha * p->alpha + 127) / 255);
+        }
+    }
+}
+static void plot_line(App *a, const LcStroke *p, float x, float y, float u, float v, float width,
+                      int alpha) {
+    unsigned first = a->ui.count;
+    line(a, x, y, u, v, width, p->rgb, alpha);
+    // Fieldwork lines are capsules. Cut their extensions back to the actual
+    // endpoints for joined strokes, including the halo, keeping shader AA.
+    if ((p->rgb & LC_FLUSH_ENDS) && a->ui.count > first) {
+        fw_ui_quad_t *q = a->ui.quads + first;
+        q->rect.x += width * .5f;
+        q->rect.w = fmaxf(.01f, q->rect.w - width);
+        q->radius = .001f;
+    }
+}
+static void game_canvas(App *a, LcRect area) {
+    const LcCanvas *c = &a->scene.canvas;
+    const LcPlot *plot = &a->scene.plot;
+    if (!c->count && !plot->count && !a->scene.spriteLayer) {
+        return;
+    }
+    float sx = area.w / 1280, sy = area.h / 720, scale = fminf(sx, sy);
+    unsigned start = a->ui.count;
+    if (plot->background) {
+        unsigned veil = plot->background >> 24;
+        rect(a, area.x, area.y, area.w, area.h, 0, plot->background, veil ? veil : 255);
+    }
+    if (a->scene.spriteLayer) {
+        sprite_layer(a, area, sx, sy);
+    } else {
+        // Expand repeated line art only in the renderer, as for radial props.
+        unsigned sectors = a->scene.plotSectors;
+        if (sectors < 2 || sectors > 32 || plot->count > LC_RADIAL_LIMIT / sectors) {
+            sectors = 1;
+        }
+        for (unsigned j = 0; j < sectors; j++) {
+            float angle = 2 * LC_PI * j / sectors;
+            for (unsigned k = 0; k < plot->count && k < LC_STROKES; k++) {
+                const LcStroke *p = plot->strokes + k;
+                LcXZ from = lc_rotate((LcXZ){p->x / 8.f - 640, p->y / 8.f - 360}, angle);
+                LcXZ to = lc_rotate((LcXZ){p->u / 8.f - 640, p->v / 8.f - 360}, angle);
+                float x = area.x + (640 + from.x) * sx, y = area.y + (360 + from.z) * sy;
+                float x2 = area.x + (640 + to.x) * sx, y2 = area.y + (360 + to.z) * sy;
+                float width = fmaxf(.7f, p->weight * (scale / 16));
+                if (p->glow) {
+                    plot_line(a, p, x, y, x2, y2, width + 6 * scale, p->glow / 3);
+                    plot_line(a, p, x, y, x2, y2, width + 2.5f * scale, p->glow);
+                }
+                plot_line(a, p, x, y, x2, y2, width, p->alpha);
+            }
+        }
+    }
+    for (unsigned k = 0; k < c->count && k < sizeof c->ink / sizeof *c->ink; k++) {
+        const LcInk *p = &c->ink[k];
+        float x = area.x + p->x * sx, y = area.y + p->y * sy, w = p->w * sx, h = p->h * sy,
+              size = p->size * scale;
+        if (!isfinite(x + y + w + h + size) || size < 0) {
+            continue;
+        }
+        if (p->kind == LC_INK_LINE) {
+            line(a, x, y, area.x + w, area.y + h, size, p->color, p->alpha);
+        } else if (p->kind == LC_INK_RECT) {
+            rect(a, x, y, w, h, size, p->color, p->alpha);
+        } else if (p->kind == LC_INK_NAME || p->kind == LC_INK_CENTER_NAME) {
+            if (p->offset < a->round.count && p->offset < LC_PLAYERS) {
+                canvas_label(a, p, x, y, w, size, player(a, p->offset));
+            }
+        } else if (p->offset < sizeof c->strings &&
+                   memchr(c->strings + p->offset, 0, sizeof c->strings - p->offset)) {
+            const char *str = c->strings + p->offset;
+            if (p->kind == LC_INK_IMAGE) {
+                hud_image(a, str, (LcRect){x, y, w, h}, p->alpha / 255.f, p->color,
+                          (unsigned)lc_clamp(p->size, 0, 4351));
+            } else if (p->kind == LC_INK_TEXT || p->kind == LC_INK_CENTER) {
+                canvas_label(a, p, x, y, w, size, str);
+            }
+        }
+    }
+    clip_content(&a->ui, start, area);
 }
 static void presentation_overlay(App *a, LcRect area) {
     LcPresentationOverlay *o = &a->prep.overlay;
@@ -834,37 +1165,69 @@ static void countdown_overlay(App *a) {
     if (a->screen != COUNTDOWN || f->age < f->countdown_start || f->age >= f->countdown_start + 3) {
         return;
     }
-    rect(a, 559, 257, 164, 164, 82, T.top, 230);
-    label(a, 611, 266, 114, 104, T.accent, "%d", (int)ceil(3 - (f->age - f->countdown_start)));
+    int digit = (int)ceil(3 - (f->age - f->countdown_start));
+    // Outline the digit itself for contrast. Leave the scene visible through the ring.
+    for (int j = 0; j < 96; ++j) {
+        float x = 2 * LC_PI * j / 96, next = 2 * LC_PI * (j + 1) / 96;
+        line(a, 640 + 80 * sinf(x), 339 - 80 * cosf(x), 640 + 80 * sinf(next), 339 - 80 * cosf(next), 3,
+             T.accent, 224);
+    }
+    fw_ui_rect_t src = {192, (digit - 1) * 192, 192, 192};
+    if (a->countdownArt) {
+        for (int k = 0; k < 8; ++k) {
+            float t = k * LC_PI / 4;
+            fw_ui_stamp(&a->ui, (fw_ui_rect_t){576 + 2 * cosf(t), 276 + 2 * sinf(t), 128, 128}, src,
+                        rgba(T.top, 102));
+        }
+    }
+    if (!a->countdownArt ||
+        !fw_ui_stamp(&a->ui, (fw_ui_rect_t){576, 275, 128, 128}, src, rgba(T.accent, 255))) {
+        char text[4];
+        SET(text, "%d", digit);
+        float width = fw_ui_text_width(FW_UI_HEADING, 86, 0, text);
+        label(a, 640 - width / 2, 288, width, 86, T.accent, "%s", text);
+    }
 }
 static void tutorial_screen(App *a) {
     Item *i = current(a);
     PregameHost *p = &a->prep;
     bool practice = i->game->practice.mode != LC_NO_PRACTICE;
-    float contentWidth = practice ? 545 : 1180;
+    float contentWidth = practice ? 541 : 1136;
     if (!practice) {
-        rect(a, 0, 0, 1280, 720, 0, T.top, 255);
+        backdrop(a);
+    } else {
+        // The embedded scene is already under the UI. Leave its full
+        // 16:9 rectangle clear, including when the guide is scrolled.
+        LcRect v = p->viewport;
+        rect(a, 0, 0, v.x, 720, 0, T.panel, 255);
+        rect(a, v.x, 0, 1280 - v.x, v.y, 0, T.panel, 255);
+        rect(a, v.x, v.y + v.h, 1280 - v.x, 720 - v.y - v.h, 0, T.panel, 255);
+        rect(a, v.x + v.w, v.y, 1280 - v.x - v.w, v.h, 0, T.panel, 255);
+        line(a, 621, 132, 621, 599, 1, WHITE, 42);
     }
-    rect(a, 0, 0, 625, 720, 0, T.top, 255);
-    rect(a, 625, 0, 655, 194, 0, T.top, 255);
-    rect(a, 625, 544, 655, 176, 0, T.top, 255);
-    button(a, 34, 34, 96, 42, BACK, 0, false, "Back");
-    label(a, 149, 37, 1040, 30, WHITE, "%s", i->title);
+    heading(a, i->title);
+    label(a, 48, 127, 388, 23, T.accent, "How to play");
     if (!a->party) {
-        label(a, 43, 111, 102, 18, WHITE, "Bot rivals");
-        button(a, 141, 104, 40, 40, BOTS, -1, false, "");
-        label(a, 195, 111, 34, 19, T.accent, "%d", a->bots);
-        button(a, 234, 104, 40, 40, BOTS, 1, false, "");
+        label(a, 883, 45, 130, 18, WHITE, "Bot rivals");
+        button(a, 1022, 38, 42, 42, BOTS, -1, false, "");
+        label(a, 1080, 46, 34, 19, T.accent, "%d", a->bots);
+        button(a, 1120, 38, 42, 42, BOTS, 1, false, "");
     }
     if (p->loading.state != LC_LOAD_READY || p->context.resources != LC_LOAD_READY) {
         const char *status = p->context.resources == LC_LOAD_FAILED
                                  ? "Audio loading failed. Start to retry."
                              : *p->loading.reason ? p->loading.reason
                                                   : "Loading preparation resources...";
-        label(a, 40, 151, contentWidth, 15, T.accent, "%s", status);
+        label(a, 48, 153, contentWidth, 14, T.accent, "%s", status);
     }
-    float top = 178, bottom = 590, y = top - p->scroll;
-    y = guide_text(a, 40, y, contentWidth, 24, WHITE, p->guide.objective, top, bottom) + 18;
+    fw_ui_scroll_t *scroll = &p->guideScroll;
+    float top = 172, bottom = 596;
+    fw_ui_rect_t view = {40, top, contentWidth + 26, bottom - top};
+    float offset =
+        fw_ui_scroll_update(scroll, view, scroll->limit + view.h, a->ui.time_ms, a->profile.reducedMotion);
+    unsigned firstQuad = a->ui.count, firstItem = a->widgets.count;
+    float y =
+        guide_text(a, 48, top - offset, contentWidth, 21, WHITE, p->guide.objective, top, bottom) + 18;
     for (unsigned k = 0; k < p->guide.count; ++k) {
         LcGuideBlock *b = &p->guide.blocks[k];
         if (b->kind == LC_GUIDE_IMAGE || (b->kind == LC_GUIDE_CARD && *b->image)) {
@@ -881,12 +1244,18 @@ static void tutorial_screen(App *a) {
             static const char *gestures[] = {"Press", "Hold", "Release", "Together", "Either"};
             char prompt[512];
             SET(prompt, "%s  %s", gestures[b->gesture <= LC_GESTURE_ALTERNATIVES ? b->gesture : 0], keys);
-            y = guide_text(a, 40, y, contentWidth, 18, T.accent, prompt, top, bottom);
+            if (y + 33 > top && y < bottom) {
+                rect(a, 48, y, 129, 32, 6, T.accent, 32);
+                label(a, 58, y + 5, 109, 17, T.accent, "%s", prompt);
+            }
+            y = fmaxf(y + 34,
+                      guide_text(a, 192, y + 3, contentWidth - 144, 18, WHITE, b->text, top, bottom));
+        } else {
+            y = guide_text(a, 48, y, contentWidth, b->kind == LC_GUIDE_HEADING ? 22 : 18,
+                           b->kind == LC_GUIDE_HEADING ? T.accent : WHITE, b->text, top, bottom);
         }
-        y = guide_text(a, 40, y, contentWidth, b->kind == LC_GUIDE_HEADING ? 22 : 18,
-                       b->kind == LC_GUIDE_HEADING ? T.accent : WHITE, b->text, top, bottom);
         if (b->kind == LC_GUIDE_CARD || b->kind == LC_GUIDE_CHOICE || b->kind == LC_GUIDE_NUMBER) {
-            if (y >= top && y + 40 <= bottom) {
+            if (y + 40 > top && y < bottom) {
                 if (b->kind == LC_GUIDE_NUMBER) {
                     label(a, 108, y + 3, 150, 20, b->disabled ? T.second : WHITE, "%g", b->value);
                     if (!b->disabled) {
@@ -912,28 +1281,28 @@ static void tutorial_screen(App *a) {
         }
         y += 16;
     }
-    p->scrollMax = fmaxf(0, y + p->scroll - bottom);
-    p->scroll = lc_clamp(p->scroll, 0, p->scrollMax);
-    if (p->scrollMax > 0) {
-        button(a, 40, 610, 56, 42, GUIDE_SCROLL, -1, false, "Up");
-        button(a, 106, 610, 76, 42, GUIDE_SCROLL, 1, false, "Down");
-    }
-    if (i->game->practice.mode != LC_NO_PRACTICE) {
-        label(a, 646, 158, 594, 23, T.accent, "Practice");
+    fw_ui_scroll_update(scroll, view, y + offset - top, a->ui.time_ms, a->profile.reducedMotion);
+    fw_ui_scroll_clip(scroll, &a->ui, firstQuad, &a->widgets, firstItem);
+    fw_ui_scrollbar(&a->ui, scroll);
+    line(a, 48, 616, 1232, 616, 1, WHITE, 45);
+    if (practice) {
+        label(a, 646, 127, 260, 23, T.accent, "Practice");
+        label(a, 646, 164, 575, 16, MUTED, "%s",
+              p->focused ? "Press Esc to return to the instructions"
+                         : "Click the preview to try the controls");
+        game_canvas(a, p->viewport);
         presentation_overlay(a, p->viewport);
         scene_reticle(a, p->viewport, true);
-        label(a, 646, 550, 594, 18, WHITE, "%s", a->scene.hud);
-        button(a, 646, 582, 594, 36, PRACTICE, 0, p->focused,
-               p->focused ? "Controls active - Esc returns to the tutorial" : "Try controls");
+        label(a, 646, 552, 594, 18, WHITE, "%s", a->scene.hud);
+        button(a, 646, 632, 240, 52, PRACTICE, 0, p->focused, p->focused ? "End practice" : "Try controls");
     }
-    button(a, 915, 628, 317, 60, START, 0, true, "Start round");
+    button(a, 912, 632, 320, 52, START, 0, true, "Start round");
     if (a->notice_count) {
         label(a, 646, 698, 594, 14, T.accent, "%s", a->notice);
     }
 }
 
 static void screens(App *a) {
-    Item *i = current(a);
     int n = a->profile.unlocked;
     switch (a->screen) {
     case STUDIO:
@@ -950,40 +1319,7 @@ static void screens(App *a) {
     case BROWSE:
         heading(a, a->party ? "Choose the party pool" : "Quick Play");
         refresh_icon(a);
-        pages(a, a->total, 6, 631);
-        thumbnails(a);
-        for (int j = 0; j < 6 && a->page * 6 + j < a->total; j++) {
-            int k = a->page * 6 + j, x = 50 + j % 2 * 602, y = 130 + j / 2 * 155;
-            Item *b = &a->items[k];
-            button(a, x, y, 572, 133, SELECT, k, a->party && b->pool && !b->error[0], "");
-            unsigned fg = a->party && b->pool && !b->error[0] ? T.top : WHITE;
-            if (a->thumbs[j]) {
-                rect(a, x + 13, y + 17, 174, 98, 7, 0x121129, 255);
-                fw_ui_stamp(&a->ui, (fw_ui_rect_t){x + 13, y + 17, 174, 98},
-                            (fw_ui_rect_t){0, j * 108, 192, 108}, rgba(0xffffff, 255));
-            }
-            int dx = a->thumbs[j] ? 180 : 0;
-            label(a, x + 23 + dx, y + 14, 422 - dx, 27, fg, "%s", b->title);
-            label(a, x + 466, y + 24, 90, 16, fg, "%d - %d", b->min, b->max);
-            char detail[256];
-            SET(detail, "%s", b->error[0] ? b->error : b->instructions);
-            char *line2 = NULL;
-            if (strlen(detail) > 44) {
-                line2 = strchr(detail + 34, ' ');
-                if (line2) {
-                    *line2++ = 0;
-                }
-            }
-            label(a, x + 24 + dx, y + 51, 523 - dx, 16, fg, "%s", detail);
-            if (line2) {
-                label(a, x + 24 + dx, y + 70, 523 - dx, 16, fg, "%s", line2);
-            }
-            label(a, x + 24 + dx, y + 96, 505 - dx, 15, fg, "%s",
-                  b->error[0]  ? "Unavailable"
-                  : a->party   ? (b->pool ? "Included" : "Add to pool")
-                  : b->dynamic ? "Installed"
-                               : "Bundled");
-        }
+        catalog_grid(a);
         if (a->party) {
             button(a, 945, 621, 276, 54, PLAY, 0, true, "Party setup");
         }
@@ -1032,12 +1368,13 @@ static void screens(App *a) {
             break;
         }
         if (!a->scene.minimalHud || a->showStatus) {
-            rect(a, 25, 23, 444, 78, 8, T.top, 226);
-            label(a, 43, 28, 408, 23, WHITE, "%s", a->scene.hud);
-            label(a, 44, 59, 402, 16, T.second, "%s", a->scene.detail);
-            rect(a, 44, 88, 405, 4, 2, T.panel, 255);
+            float w = a->scene.boardView ? 219 : 405;
+            rect(a, 25, 23, w + 39, 78, 8, T.top, 226);
+            label(a, 43, 28, w + 3, 23, WHITE, "%s", a->scene.hud);
+            label(a, 44, 59, w - 3, 16, T.second, "%s", a->scene.detail);
+            rect(a, 44, 88, w, 4, 2, T.panel, 255);
             if (a->scene.meter > 0) {
-                rect(a, 44, 88, a->scene.meter * 405, 4, 2, T.accent, 255);
+                rect(a, 44, 88, a->scene.meter * w, 4, 2, T.accent, 255);
             }
         }
         if (*a->scene.vitalityLabel) {
@@ -1067,9 +1404,18 @@ static void screens(App *a) {
             presentation_overlay(a, presentation_area(a));
         }
         countdown_overlay(a);
-        button(a, 1125, 35, 112, 43, PAUSE, 0, false, "Pause");
+        if (a->screen == LIVE && current(a)->input.look == LOOK_CAPTURED && !a->scene.freeCursor) {
+            rect(a, 1110, 35, 136, 40, 6, T.top, 223);
+            label(a, 1123, 43, 116, 17, WHITE, "Esc    Pause");
+        } else {
+            button(a, 1125, 35, 112, 43, PAUSE, 0, false, "Pause");
+        }
         break;
     case PAUSED: {
+        // Board games also draw in the UI pass. Dim them after that pass.
+        LcRect area = presentation_area(a);
+        rect(a, area.x, area.y, area.w, area.h, 0, 0x05050a, 142);
+        frame_panel(a, 406, 125, 468, 432);
         const float width = 368, x = 640 - width * .5f;
         if (a->profile.theme != 3 || !type_line(a, "Paused", 0, x, 195, width, 48, 0xffda85, true, true)) {
             float w = fw_ui_text_width(FW_UI_HEADING, 48, 0, "Paused");
@@ -1093,40 +1439,9 @@ static void screens(App *a) {
         break;
     }
     case RESULT:
-    case CHAMPION: {
-        bool final = a->screen == CHAMPION;
-        int w = final ? a->champion : a->round.winner;
-        tag(a, 78, 97, final ? "PARTY CHAMPION" : "ROUND RESULTS");
-        label(a, 75, 152, 671, 66, T.accent, "%s%s", player(a, w), w < 0 ? "" : " wins!");
-        if (!final) {
-            label(a, 78, 269, 605, 27, WHITE, "%s", i->title);
-            int row = 0;
-            for (int j = 0; j <= a->bots; j++) {
-                if (a->round.badges & (1u << j)) {
-                    label(a, 78 + (row / 6) * 300, 340 + 32 * (row % 6), 282, 18, T.second, "%s  /  %s",
-                          player(a, j), i->badge);
-                    row++;
-                }
-            }
-            if (row) {
-                label(a, 78, 535, 650, 18, MUTED, "%s", i->description);
-            }
-        }
-        tag(a, 829, 94, "STANDINGS   /   WINS");
-        roster(a, 829, 148, true);
-        if (!final) {
-            button(a, 78, 601, 310, 62, a->party ? CONTINUE : REPLAY, 0, true,
-                   a->party ? "Continue" : "Play again");
-        }
-        if (final && a->reel[0].frames) {
-            button(a, 78, 601, 310, 62, REEL, 0, true, "Party highlights");
-        }
-        button(a, 413, 601, 253, 62, EXIT_HOME, 0, false, "Main menu");
-        if (!a->party) {
-            button(a, 705, 601, 249, 62, QUICK, 0, false, "Game list");
-        }
+    case CHAMPION:
+        results_screen(a);
         break;
-    }
     case BALLOT:
         label(a, 167, 64, 857, 49, T.accent, a->choices == 1 ? "Up next" : "Cast your vote");
         tag(a, 171, 145, "ONE TICKET PER PLAYER");
@@ -1135,7 +1450,7 @@ static void screens(App *a) {
             button(a, 170, 212 + j * 79, 575, 62, VOTE, j, j == 0,
                    index < 0 ? "Random game" : a->items[index].title);
         }
-        roster(a, 853, 152, true);
+        ballot_roster(a, 853, 152);
         break;
     case AWARDS:
         heading(a, "Achievements");
@@ -1157,8 +1472,15 @@ static void menu_pointer(fw_game_t *g) {
     App *a = g->state;
     bool show = a->menuArt && a->profile.theme == 3 && a->pointerActive && a->screen != STUDIO &&
                 !in_playground(a) && a->screen != LIVE && a->screen != PLAYBACK;
-    // Never touch the system cursor for captures, or while gameplay owns the mouse.
+    // Only opt-in games own the pointer. Never change device state in scripted tests.
     if (!a->testing) {
+        bool requested = (a->screen == LIVE || (a->screen == HOW && a->prep.focused)) && current(a) &&
+                         current(a)->input.look == LOOK_CAPTURED && !a->scene.freeCursor && !a->inputLost &&
+                         fw_window_focused(g->window);
+        if ((requested || a->gameplayCapture) && requested != fw_window_captured(g->window)) {
+            fw_window_capture(g->window, requested);
+        }
+        a->gameplayCapture = requested && fw_window_captured(g->window);
         show =
             show && fw_window_focused(g->window) && SDL_GetMouseFocus() && !fw_window_captured(g->window);
         if (show != a->handCursor) {
@@ -1178,7 +1500,7 @@ static void menu_pointer(fw_game_t *g) {
         }
         fw_ui_image(&a->ui, (fw_ui_rect_t){x - 3.764f, y - 21.065f, 48, 72},
                     (fw_ui_rect_t){1712, 914, 192, 288}, 0xffffffff, FW_UI_FLAT_IMAGE);
-        sparkle(a, x, y, 4, 0xfffac0, 255);
+        sparkle(a, x, y, 4, a->profile.reducedMotion ? 0 : a->clock * (1.6f / RATE), 0xfffac0, 255);
     }
 }
 
@@ -1186,6 +1508,11 @@ void overlay(fw_game_t *g, const fw_view_t *v, const fw_scene_draw_t *s, fw_fram
     (void)v;
     (void)s;
     App *a = g->state;
+    if (a->artworkDirty && (a->scripted || fw_window_focused(g->window))) {
+        memset(a->covers, 0, sizeof a->covers);
+        load_digits(g);
+        a->artworkDirty = false;
+    }
     preparation_atlas(g);
     fw_ui_canvas_t *u = &a->ui;
     fw_game_ui_begin_workspace(g, u);
@@ -1201,7 +1528,7 @@ void overlay(fw_game_t *g, const fw_view_t *v, const fw_scene_draw_t *s, fw_fram
     a->xoff = (u->width - 1280 * factor) * .5f;
     a->yoff = (u->height - 720 * factor) * .5f;
     if (a->screen != HOW && a->screen != CLOSET && a->screen != COUNTDOWN && a->screen != LIVE &&
-        a->screen != PLAYBACK && a->screen != STUDIO) {
+        a->screen != PLAYBACK && a->screen != STUDIO && a->screen != PAUSED) {
         backdrop(a);
     }
     if (a->scripted && getenv("LC_COVER") && a->screen == LIVE) {
@@ -1211,6 +1538,9 @@ void overlay(fw_game_t *g, const fw_view_t *v, const fw_scene_draw_t *s, fw_fram
     } else if (a->screen == STUDIO) {
         studio_overlay(a, v, factor);
     } else {
+        if (a->screen == LIVE || a->screen == PLAYBACK || a->screen == COUNTDOWN || a->screen == PAUSED) {
+            game_canvas(a, presentation_area(a));
+        }
         if (a->screen == LIVE) {
             play_labels(a, v, factor);
         }
@@ -1225,6 +1555,12 @@ void overlay(fw_game_t *g, const fw_view_t *v, const fw_scene_draw_t *s, fw_fram
         q->rect.w *= factor;
         q->rect.h *= factor;
         q->radius *= factor;
+        if (q->clip_top) {
+            q->clip_top = (uint16_t)roundf(q->clip_top * factor + a->yoff);
+        }
+        if (q->clip_bottom) {
+            q->clip_bottom = q->clip_bottom * factor + a->yoff;
+        }
     }
     a->xoff *= u->scale;
     a->yoff *= u->scale;
@@ -1270,11 +1606,9 @@ static void act(fw_game_t *g, int code, int arg) {
             save(a);
             leave(g);
         } else if (a->screen == HOW && !a->party) {
-            int page = a->page;
             PrepSession session = a->prep.session;
             leave(g);
             a->prep.session = session;
-            a->page = page;
             a->screen = BROWSE;
         } else if (a->screen == SETUP) {
             a->screen = BROWSE;
@@ -1327,6 +1661,7 @@ static void act(fw_game_t *g, int code, int arg) {
         if (arg < 0 || arg >= a->total) {
             break;
         }
+        a->catalogFocus = arg;
         if (a->items[arg].error[0]) {
             SET(a->notice, "%s", a->items[arg].error);
             a->notice_count++;
@@ -1373,10 +1708,6 @@ static void act(fw_game_t *g, int code, int arg) {
     case PRACTICE:
         preparation_focus(a, !a->prep.focused);
         break;
-    case GUIDE_SCROLL:
-        a->prep.scroll = lc_clamp(a->prep.scroll + arg * 160, 0, a->prep.scrollMax);
-        preparation_focus(a, false);
-        break;
     case GUIDE:
     case GUIDE_CHANGE:
         if (a->screen == HOW) {
@@ -1415,6 +1746,9 @@ static void act(fw_game_t *g, int code, int arg) {
         } else {
             start(g, a->current);
         }
+        break;
+    case RESULTS_TAB:
+        a->sessionTab = !arg;
         break;
     case CONTINUE:
         after(a);
@@ -1549,9 +1883,89 @@ static void shortcut(fw_game_t *g, const fw_game_event_t *e, int code, int arg) 
     menu_sound(g->state, e, 1);
     act(g, code, arg);
 }
+static bool scroll_input(fw_game_t *g, fw_game_event_t e) {
+    App *a = g->state;
+    bool catalog = a->screen == BROWSE;
+    if (!catalog && (a->screen != HOW || in_playground(a) || a->gameplayCapture)) {
+        return false;
+    }
+    fw_ui_scroll_t *s = catalog ? &a->catalogScroll : &a->prep.guideScroll;
+    e.x /= fmaxf(.01f, a->scale);
+    e.y /= fmaxf(.01f, a->scale);
+    if (catalog && e.type == FW_GAME_KEY_DOWN && a->total) {
+        int k = a->catalogFocus;
+        int page = 2 * (int)(s->view.h / CATALOG_STRIDE);
+        switch (e.key) {
+        case FW_KEY_LEFT:
+            k--;
+            break;
+        case FW_KEY_RIGHT:
+            k++;
+            break;
+        case FW_KEY_UP:
+            k -= 2;
+            break;
+        case FW_KEY_DOWN:
+            k += 2;
+            break;
+        case FW_KEY_HOME:
+            k = 0;
+            break;
+        case FW_KEY_END:
+            k = a->total - 1;
+            break;
+        case FW_KEY_PAGE_UP:
+            k -= page;
+            break;
+        case FW_KEY_PAGE_DOWN:
+            k += page;
+            break;
+        case FW_KEY_RETURN:
+            if (!e.repeat) {
+                fw_ui_scroll_reveal(s, k / 2 * CATALOG_STRIDE, CARD_HEIGHT + 8);
+                shortcut(g, &e, SELECT, k);
+            }
+            return true;
+        default:
+            return false;
+        }
+        a->catalogKeys = true;
+        a->catalogFocus = lc_clamp(k, 0, a->total - 1);
+        fw_ui_scroll_reveal(s, a->catalogFocus / 2 * CATALOG_STRIDE, CARD_HEIGHT + 8);
+        return true;
+    }
+    if (catalog && (e.type == FW_GAME_POINTER_MOVE || e.type == FW_GAME_POINTER_DOWN ||
+                    e.type == FW_GAME_POINTER_WHEEL)) {
+        a->catalogKeys = false;
+    }
+    if (fw_ui_scroll_event(s, &e, catalog ? 88 : 56, !catalog && !a->prep.focused)) {
+        if (catalog && (e.type == FW_GAME_POINTER_WHEEL || e.type == FW_GAME_POINTER_MOVE ||
+                        e.type == FW_GAME_POINTER_DOWN)) {
+            // Subsequent key navigation starts from the visible rows.
+            int row = (int)ceilf(s->target / CATALOG_STRIDE);
+            int last = (int)((s->target + s->view.h - CARD_HEIGHT - 8) / CATALOG_STRIDE);
+            a->catalogFocus = 2 * (int)lc_clamp(a->catalogFocus / 2, row, last) + a->catalogFocus % 2;
+            if (a->catalogFocus >= a->total) {
+                a->catalogFocus = a->total - 1;
+            }
+        }
+        if (e.type == FW_GAME_POINTER_DOWN && !catalog) {
+            preparation_focus(a, false);
+        }
+        a->widgets.pressed = 0;
+        return true;
+    }
+    return false;
+}
+
 void input(fw_game_t *g, const fw_game_event_t *e) {
     App *a = g->state;
     controls_observe(a, e);
+    if (e->type == FW_GAME_FOCUS_LOST) {
+        // These keys describe GPU contents. A restored atlas can be empty.
+        memset(a->covers, 0, sizeof a->covers);
+        a->artworkDirty = true;
+    }
     if (e->type == FW_GAME_CLOSE) {
         fprintf(stderr, "Licornus: received a window close request%s.\n",
                 a->screen == STUDIO ? " in Model Studio" : "");
@@ -1566,11 +1980,17 @@ void input(fw_game_t *g, const fw_game_event_t *e) {
     fw_game_event_t local = *e;
     local.x -= a->xoff;
     local.y -= a->yoff;
+    if (scroll_input(g, local)) {
+        return;
+    }
     bool captured = a->widgets.pressed != 0;
     bool practiceKeyboard =
         ((a->screen == HOW && !in_playground(a) && a->prep.focused) || a->screen == LIVE) &&
         (e->type == FW_GAME_KEY_DOWN || e->type == FW_GAME_KEY_UP);
-    uint64_t click = practiceKeyboard ? 0 : fw_ui_widgets_event(&a->widgets, &local);
+    bool capturedPointer =
+        a->gameplayCapture && (e->type == FW_GAME_POINTER_DOWN || e->type == FW_GAME_POINTER_MOVE ||
+                               e->type == FW_GAME_POINTER_UP || e->type == FW_GAME_POINTER_WHEEL);
+    uint64_t click = practiceKeyboard || capturedPointer ? 0 : fw_ui_widgets_event(&a->widgets, &local);
     menu_sound(a, e, click);
     if (e->type == FW_GAME_FOCUS_LOST) {
         a->pointerActive = false;
@@ -1592,14 +2012,8 @@ void input(fw_game_t *g, const fw_game_event_t *e) {
         LcRect r = a->prep.viewport;
         bool inside =
             a->mouseX >= r.x && a->mouseX < r.x + r.w && a->mouseY >= r.y && a->mouseY < r.y + r.h;
-        if (!a->headless && e->type == FW_GAME_POINTER_DOWN && !click) {
+        if (!a->headless && !capturedPointer && e->type == FW_GAME_POINTER_DOWN && !click) {
             preparation_focus(a, inside && current(a)->game->practice.mode != LC_NO_PRACTICE);
-        }
-        if (e->type == FW_GAME_POINTER_WHEEL) {
-            if (!inside || !a->prep.focused) {
-                a->prep.scroll = lc_clamp(a->prep.scroll - e->dy * 48, 0, a->prep.scrollMax);
-                return;
-            }
         }
         if (e->type == FW_GAME_FOCUS_LOST) {
             preparation_focus(a, false);
@@ -1708,6 +2122,9 @@ void input(fw_game_t *g, const fw_game_event_t *e) {
             }
             return;
         }
+    }
+    if (a->screen == COUNTDOWN) {
+        controls_countdown(a, e);
     }
     if (a->screen != HOW && a->screen != LIVE) {
         return;

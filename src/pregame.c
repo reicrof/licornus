@@ -214,7 +214,7 @@ bool prep_bindings_valid(const LcBindings *b) {
             }
         }
     }
-    return true;
+    return !(b->startHeld & ~bits);
 }
 LcSurface prep_surface(float width, float height, bool embedded, LcRect *viewport) {
     if (!(width > 0 && height > 0)) {

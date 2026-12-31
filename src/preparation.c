@@ -106,7 +106,7 @@ void preparation_context(App *a) {
     c->audio_assets = a->audioAssets;
     c->audio_asset_count = current(a)->effectCount;
     c->reduced_motion = a->profile.reducedMotion;
-    c->round_info = (LcRound){.count = c->count,
+    c->round_info = (LcRoundInfo){.count = c->count,
                               .seed = c->seed,
                               .dt = FW_TICK_DT,
                               .winner = -1,
@@ -114,9 +114,7 @@ void preparation_context(App *a) {
                               .logo = a->profile.value[LOGO]};
     c->round_info.audio = a->audioFrame;
     memcpy(c->round_info.color, a->colors, sizeof c->round_info.color);
-    for (unsigned k = 0; k < 2; ++k) {
-        c->round_info.metal[k] = palette[a->profile.value[METAL1 + k]];
-    }
+    round_metals(a, c->round_info.metal);
     for (unsigned k = 0; k < c->count; ++k) {
         c->players[k] = (LcParticipant){
             .id = k + 1, .color = a->colors[k], .human = k == 0, .connected = true, .participant = true};
@@ -255,7 +253,7 @@ void preparation_open(fw_game_t *g) {
     a->prep.practiceSeed = a->prep.context.seed ^ 0x85ebca6bu;
     a->prep.flow = (PrepFlow){
         .session = a->prep.session.id, .round = a->prep.context.round, .phase = LC_PREP_TUTORIAL};
-    a->prep.scroll = 0;
+    a->prep.guideScroll = (fw_ui_scroll_t){0};
     a->prep.guideDetail = -1;
     a->prep.overlay.count = 0;
     preparation_context(a);
@@ -323,6 +321,7 @@ void preparation_practice(fw_game_t *g) {
     controls_refresh(a);
     if (p->mode == LC_GAME_PRACTICE) {
         if (!a->round.inputActive) {
+            release_loops(a);
             draw_round(a);
             return;
         }
@@ -514,7 +513,7 @@ void preparation_tick(fw_game_t *g) {
         a->prep.overlay.count = 0;
         a->screen = LIVE;
         preparation_focus(a, false);
-        controls_refresh(a);
+        controls_begin_live(a);
     }
 }
 
@@ -577,7 +576,9 @@ void preparation_atlas(fw_game_t *g) {
     Item *i = current(a);
     bool presentation = (a->screen == HOW || a->screen == COUNTDOWN) && !in_playground(a);
     const fw_sprite_atlas_t *atlas = a->menuAtlas;
-    if (presentation && i && i->imageCount) {
+    bool board = (a->screen == LIVE || a->screen == PLAYBACK || a->screen == PAUSED) &&
+                 a->scene.canvas.images;
+    if ((presentation || board) && i && i->imageCount) {
         if (!i->pregameAtlas) {
             char path[768];
             SET(path, "%s/assets/tutorial.png", i->dir);

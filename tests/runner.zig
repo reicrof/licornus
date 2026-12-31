@@ -23,6 +23,7 @@ pub fn main(process: std.process.Init) !void {
         return;
     }
     if (fs.eq(step, "test-conformance")) return @import("conformance.zig").run();
+    if (fs.eq(step, "profile")) return @import("measure.zig").profile(args[8..]);
     if (fs.eq(step, "measure")) return @import("measure.zig").run(args[8..]);
     if (fs.eq(step, "test-pregame")) return @import("pregame.zig").run(args[8]);
     if (fs.eq(step, "test-render")) {

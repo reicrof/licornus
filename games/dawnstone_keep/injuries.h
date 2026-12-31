@@ -94,14 +94,14 @@ static void blast_hit(Race *c, LcRound *r, unsigned i) {
         LcVec v = points[j] = lc_body_point(&p->body, j);
         float dist = hypotf(hypotf(v.x - from.x, v.z - from.z), v.y - from.y);
         float radius = j == TORSO ? .33f : j == LC_HEAD ? .24f : .14f;
-        if (dist > 8 + radius || blocked(c, from, v)) {
+        if (dist > blastRadius + radius || blocked(c, from, v)) {
             continue;
         }
         touched = true;
         at = v;
         if (j < LC_HEAD) {
             cut |= 1u << j;
-        } else if (dist + radius <= 8) {
+        } else if (dist + radius <= blastRadius) {
             fatal = true;
         } else if (j == LC_HEAD) {
             p->headHits++;

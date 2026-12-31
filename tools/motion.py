@@ -207,6 +207,16 @@ class Motion:
         bottom = min(rotate(rotation(pitch),(0,-sole,z))[1] for z in (-toe*.35,toe))
         self.leg(pose,side,forward,clearance-bottom-sole,pitch,spread)
 
+    def seated(self, height):
+        """Start a seated take with both feet below the knees."""
+        p = self.idle(0)
+        self.hips(p, y=height-self.rest['Hips'][1])
+        for side, _ in SIDES:
+            p[side+'UpperLeg'] = rotation(-87)
+            p[side+'LowerLeg'] = rotation(91)
+            p[side+'Foot'] = rotation(-4)
+        return p
+
     def idle(self, t):
         p = dict(self.hands['relaxed'])
         a = math.tau*t

@@ -1,0 +1,1 @@
+The three loops and five toy blaster, hit and grenade recordings come from the supplied GameJam2026 MiniGames/NerfWar/Audio folder. For local game jam builds. The exporter overlaps loop endpoints by the durations in the Unity prefab.

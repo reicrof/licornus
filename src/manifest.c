@@ -14,6 +14,16 @@ bool valid_audio(const char *path) {
     return ok;
 }
 
+bool valid_effect_sheet(const char *path, const char *name) {
+    int width = !strcmp(name, "warning")                               ? 1024
+                : (!strcmp(name, "blood") || !strcmp(name, "impacts")) ? 512
+                                                                       : 0;
+    SDL_Surface *png = SDL_LoadPNG(LC_FILE(path));
+    bool valid = png && png->w == width && png->h == 512;
+    SDL_DestroySurface(png);
+    return valid;
+}
+
 // The host and exported checker resolve the same implicit dependencies.
 // Every character has a body and idle pose, even a stationary one.
 static const struct {
@@ -31,7 +41,10 @@ static const struct {
     {"character.shove", LC_SHOVE, "animations.shove", {"sound.hit"}},
     {"character.tackle", LC_TACKLE, "animations.tackle", {"sound.hit", "sound.wind"}},
     {"character.ragdoll", LC_RAGDOLL, "animations.stumble", {"faces.hurt", "sound.fall"}},
-    {"character.dismember", LC_DISMEMBER, NULL, {"effects.blood", "sound.laser", "faces.hurt"}},
+    {"character.dismember",
+     LC_DISMEMBER,
+     "animations.crawl",
+     {"effects.blood", "sound.laser", "faces.hurt"}},
     {"character.throw", LC_THROW, NULL, {NULL}},
 };
 _Static_assert(MAX_MIXED_EFFECTS - MAX_EFFECTS >=
@@ -49,7 +62,21 @@ static int number(fw_json_view_t *v, int obj, const char *k) {
 }
 static bool feature(const char *name) {
     return !strcmp(name, "skin.hits") || !strcmp(name, "sprint") || !strcmp(name, "humanoid.hands") ||
-           !strcmp(name, "race_movement") || !strcmp(name, "trails");
+           !strcmp(name, "race_movement") || !strcmp(name, "trails") || !strcmp(name, "canvas.sprites") ||
+           !strcmp(name, "canvas.center") || !strcmp(name, "canvas.plot") || !strcmp(name, "round.stats") ||
+           !strcmp(name, "input.cursor") || !strcmp(name, "scene.fog") || !strcmp(name, "scene.sky") ||
+           !strcmp(name, "scene.extras") || !strcmp(name, "props.copies") || !strcmp(name, "audio.loops") ||
+           !strcmp(name, "audio.spatial") || !strcmp(name, "scene.bloom") ||
+           !strcmp(name, "scene.lights") || !strcmp(name, "scene.emission") ||
+           !strcmp(name, "animation.upperBody") || !strcmp(name, "scene.sand") ||
+           !strcmp(name, "scene.sandTracks") || !strcmp(name, "scene.sandHistory") ||
+           !strcmp(name, "scene.volumes") || !strcmp(name, "props.scenery") ||
+           !strcmp(name, "props.gain") || !strcmp(name, "canvas.neon") || !strcmp(name, "canvas.tile") ||
+           !strcmp(name, "canvas.marker") || !strcmp(name, "scene.groundWarning") ||
+           !strcmp(name, "scene.particles") || !strcmp(name, "scene.sun") ||
+           !strcmp(name, "canvas.sectors") || !strcmp(name, "animation.blend") ||
+           !strcmp(name, "input.startHeld") || !strcmp(name, "scene.labelFade") ||
+           !strcmp(name, "media.collections");
 }
 bool manifest_id(const char *id) {
     return id && id[0] >= 'a' && id[0] <= 'z' && strlen(id) <= 43 &&
@@ -62,7 +89,7 @@ static AssetKind kind(const char *id) {
         return KINDS;
     }
     const char *name = dot + 1;
-    if (!strcmp(id, "effects.blood")) {
+    if (!strcmp(id, "effects.blood") || !strcmp(id, "effects.warning") || !strcmp(id, "effects.impacts")) {
         return EFFECT_SHEET;
     }
     if (!strncmp(id, "faces.", 6)) {
@@ -74,6 +101,9 @@ static AssetKind kind(const char *id) {
     if (strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789") != strlen(name)) {
         return KINDS;
     }
+    if (!strncmp(id, "wardrobe.", 9)) {
+        return GARMENT;
+    }
     if (!strncmp(id, "characters.", 11)) {
         return CHARACTER;
     }
@@ -83,13 +113,21 @@ static AssetKind kind(const char *id) {
     if (!strncmp(id, "props.", 6) || !strncmp(id, "sharedProps.", 12)) {
         return PROP;
     }
-    if (!strncmp(id, "images.", 7)) {
+    if (!strncmp(id, "images.", 7) || !strncmp(id, "bankImage.", 10)) {
         return IMAGE;
     }
-    if (!strncmp(id, "sound.", 6)) {
+    if (!strncmp(id, "sound.", 6) || !strncmp(id, "bankSound.", 10)) {
         return SOUND;
     }
     return KINDS;
+}
+
+static bool collection_asset(const char *id) {
+    return !strncmp(id, "bankSound.", 10) || !strncmp(id, "bankImage.", 10);
+}
+static bool alias(AssetKind type, const char *id, const char *other) {
+    return (type == CLIP || type == IMAGE || type == SOUND) && kind(other) == type &&
+           !strcmp(strchr(other, '.'), strchr(id, '.'));
 }
 
 void asset_path(char *path, size_t capacity, const Asset *a, const char *folder) {
@@ -97,18 +135,23 @@ void asset_path(char *path, size_t capacity, const Asset *a, const char *folder)
 }
 
 // Resolve locality once at discovery. A removed override must not silently turn into another sound.
-Asset resolve_asset(const char *id, const char *folder, bool required) {
+Asset resolve_asset(const char *id, const char *folder, const char *collection, bool required) {
     Asset a = {.kind = kind(id), .required = required};
-    if (a.kind == KINDS) {
+    if (a.kind == KINDS || (collection_asset(id) && (!collection || !*collection))) {
+        a.kind = KINDS;
         return a;
     }
     strcpy(a.name, strchr(id, '.') + 1);
     static const char *const formats[KINDS] = {
-        "characters/%s.glb",       "animations/%s.clip", "%s.glb",       "audio/%s.wav",
-        "characters/faces/%s.png", "effects/%s.png",     "images/%s.png"};
+        "characters/%s.glb",       "animations/%s.clip", "%s.glb",        "audio/%s.wav",
+        "characters/faces/%s.png", "effects/%s.png",     "images/%s.png", "characters/%s.part"};
     snprintf(a.file, sizeof a.file, formats[a.kind], a.name);
     a.local = a.kind == IMAGE || (a.kind == CLIP && id[0] == 'l') || (a.kind == PROP && id[0] == 'p');
-    if (a.kind == SOUND) {
+    if (collection_asset(id)) {
+        a.local = false;
+        snprintf(a.file, sizeof a.file, "collections/%s/%s/%s.%s", collection,
+                 a.kind == IMAGE ? "images" : "audio", a.name, a.kind == IMAGE ? "png" : "wav");
+    } else if (a.kind == SOUND) {
         a.local = true;
         char path[4096];
         asset_path(path, sizeof path, &a, folder);
@@ -157,6 +200,10 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
         INVALID("Invalid distribution");
     }
     m->studio = !strcmp(distribution, "studio");
+    if (fw_json_field(v, 0, "mediaCollection") >= 0 &&
+        (!GET("mediaCollection", m->collection) || !manifest_id(m->collection))) {
+        INVALID("Invalid media collection");
+    }
     if (fw_json_field(v, 0, "role") >= 0) {
         char role[16];
         if (!GET("role", role) || (strcmp(role, "studio") && strcmp(role, "game")) ||
@@ -265,6 +312,8 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
             if (!strcmp(field, "look")) {
                 if (!strcmp(value, "free")) {
                     m->input.look = LOOK_FREE;
+                } else if (!strcmp(value, "captured")) {
+                    m->input.look = LOOK_CAPTURED;
                 } else if (!strcmp(value, "delta")) {
                     m->input.look = LOOK_DELTA;
                 } else if (!strcmp(value, "drag")) {
@@ -345,7 +394,8 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
         }
         m->preview = v->text[t->begin] == 't';
     }
-    const unsigned limits[KINDS] = {512, MAX_CLIPS, MAX_LIBRARIES, MAX_EFFECTS, MAX_FACES, 1, 16};
+    const unsigned limits[KINDS] = {512,       MAX_CLIPS, MAX_LIBRARIES, MAX_EFFECTS,
+                                    MAX_FACES, 3,         MAX_IMAGES,    16};
     unsigned counts[KINDS] = {0};
     const char *fields[] = {"features", "assets", "optionalAssets"};
     for (int k = 0; k < 3; k++) {
@@ -372,6 +422,12 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
                     m->skinHits = true;
                 }
                 bool known = feature(id);
+                if (!strcmp(id, "scene.sandEvents")) {
+                    m->sandEvents = known = true;
+                }
+                if (!strcmp(id, "uniform.ion")) {
+                    m->ion = known = true;
+                }
                 for (unsigned t = 0; t < sizeof profiles / sizeof profiles[0]; t++) {
                     if (!strcmp(id, profiles[t].feature)) {
                         capabilities |= profiles[t].ability;
@@ -387,7 +443,7 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
                 continue;
             }
             AssetKind type = kind(id);
-            if (type == KINDS) {
+            if (type == KINDS || (collection_asset(id) && !*m->collection)) {
                 INVALID("Invalid asset ID %s", id);
             }
             if (m->assets >= sizeof m->ids / sizeof m->ids[0] || ++counts[type] > limits[type]) {
@@ -395,9 +451,8 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
             }
             for (unsigned n = 0; n < m->assets; n++) {
                 const char *other = m->ids[n];
-                if (!strcmp(other, id) ||
-                    (type == CLIP && kind(other) == CLIP && !strcmp(strchr(other, '.'), strchr(id, '.')))) {
-                    INVALID("Duplicate asset or ambiguous clip %s", id);
+                if (!strcmp(other, id) || alias(type, id, other)) {
+                    INVALID("Duplicate asset or ambiguous clip, image or sound %s", id);
                 }
             }
             strcpy(m->ids[m->assets++], id);
@@ -410,8 +465,8 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
     for (unsigned k = 0; k < m->assets; ++k) {
         image_count += kind(m->ids[k]) == IMAGE;
     }
-    if (image_count > 16) {
-        INVALID("At most 16 pregame images per game");
+    if (image_count > MAX_IMAGES) {
+        INVALID("At most 24 pregame images per game");
     }
     for (unsigned k = 0; k < m->tutorial.count; ++k) {
         const char *image = m->tutorial.blocks[k].image;
@@ -469,12 +524,17 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
                          (m->skinHits && (capabilities & LC_DISMEMBER) ? TOOL_LASER : 0);
     }
     m->capabilities = capabilities;
-    if (capabilities) {
+    if (capabilities || m->ion) {
         // The explicit game budget was already checked. Reserve independent space for controller cues.
         m->sprint |= (capabilities & LC_TACKLE) != 0;
-        const char *implied[6 + 6 * (sizeof profiles / sizeof profiles[0])] = {"characters.humanoid",
+        const char *implied[9 + 6 * (sizeof profiles / sizeof profiles[0])] = {"characters.humanoid",
                                                                                "animations.idle"};
         unsigned total = 2;
+        if (m->ion) {
+            implied[total++] = "wardrobe.body7_0";
+            implied[total++] = "wardrobe.body7_1";
+            implied[total++] = "wardrobe.ion_guard";
+        }
         for (unsigned t = 0; t < sizeof profiles / sizeof profiles[0]; t++) {
             if ((capabilities & profiles[t].ability) && profiles[t].clip) {
                 implied[total++] = profiles[t].clip;
@@ -499,8 +559,10 @@ static bool parse(Manifest *m, fw_json_view_t *v, const char *folder, const char
             AssetKind type = kind(id);
             unsigned j = 0;
             while (j < m->assets && strcmp(m->ids[j], id)) {
-                if (type == CLIP && kind(m->ids[j]) == CLIP &&
-                    !strcmp(strchr(m->ids[j], '.'), strchr(id, '.'))) {
+                if (alias(type, id, m->ids[j])) {
+                    if (type == SOUND) {
+                        break; // An explicitly declared cue overrides the implicit one.
+                    }
                     INVALID("Ambiguous controller clip %s", id);
                 }
                 j++;

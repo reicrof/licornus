@@ -1,0 +1,11 @@
+{
+  "screenshot": "MinigameMedia/Screenshots/Roulette.png",
+  "tracks": [
+    "MiniGames/Roulette/Resources/cold_tense.mp3",
+    "MiniGames/Roulette/Resources/tense.mp3"
+  ],
+  "loop_ms": [
+    500,
+    500
+  ]
+}

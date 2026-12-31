@@ -1,0 +1,138 @@
+{
+  "manifestVersion": 1,
+  "id": "roulette",
+  "version": "1.0.0",
+  "title": "рулетка",
+  "instructions": "Be the last survivor. At five minutes, survivors bank their pots and the highest score among them wins.",
+  "controls": "Choose a card, then drag cards into the center. Space pulls. P banks and passes after a safe click. A timeout pulls automatically.",
+  "min": 2,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "humanoid.hands",
+      "scene.sun",
+      "round.stats",
+      "canvas.center",
+      "canvas.tile",
+      "scene.lights",
+      "scene.volumes",
+      "scene.particles",
+      "scene.bloom"
+    ],
+    "assets": [
+      "props.cabin",
+      "characters.humanoid",
+      "animations.idle",
+      "local.rest",
+      "local.aim",
+      "local.place",
+      "local.slump",
+      "local.celebrate",
+      "images.peek",
+      "images.skip",
+      "images.live",
+      "images.dummy",
+      "images.shuffle",
+      "images.super",
+      "images.taunt",
+      "images.ammo",
+      "images.back",
+      "images.trigger",
+      "images.cyl6",
+      "images.slotempty",
+      "images.slotlive",
+      "images.slotbrass",
+      "images.spin6",
+      "images.spin8",
+      "images.spin10",
+      "images.cyl8",
+      "images.cyl10",
+      "images.used",
+      "images.unknown",
+      "images.tutorial",
+      "local.reach"
+    ],
+    "parts": [
+      "lodge",
+      "wall",
+      "forest",
+      "chair",
+      "tree",
+      "gun",
+      "bottle",
+      "glass",
+      "stain"
+    ]
+  },
+  "optionalAssets": [
+    "sound.add",
+    "sound.dry_2",
+    "sound.gun_slide",
+    "sound.hs",
+    "sound.pre_pull",
+    "sound.reload",
+    "sound.revolvercock",
+    "sound.shot",
+    "sound.spin",
+    "sound.spin_2",
+    "sound.tkov_1",
+    "sound.tkov_2",
+    "sound.tkov_3",
+    "sound.tkov_4",
+    "sound.tkov_5",
+    "sound.tkov_6",
+    "sound.tkov_7",
+    "sound.tkov_8",
+    "sound.tkov_9",
+    "sound.tkov_10",
+    "sound.tkov_11",
+    "sound.tkov_12",
+    "sound.tkov_13",
+    "sound.tkov_14",
+    "sound.tkov_15",
+    "sound.tkov_16",
+    "sound.dry_1",
+    "faces.smug",
+    "faces.unimpressed",
+    "faces.dead",
+    "faces.crying",
+    "faces.smile"
+  ],
+  "cinematic": {
+    "policy": "first_per_session"
+  },
+  "tutorial": {
+    "objective": "Be the last survivor. At five minutes, survivors bank their pots and the highest score among them wins.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{pull}",
+        "text": "Pull. Safe clicks earn 10, 20, 30… and extra cards after the first.",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{pass}",
+        "text": "Bank after a safe click. Skip and Reverse lose your pot.",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{play}",
+        "text": "Hover for a description. Drag into the frame. Force Pull works out of turn.",
+        "gesture": "hold"
+      },
+      {
+        "type": "text",
+        "text": "Choose from two cards. You also get Skip. A timeout automatically pulls. Loaded chambers may contain fakes."
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "Roulette"
+      }
+    ]
+  }
+}

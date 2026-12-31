@@ -11,11 +11,18 @@
   "requires": {
     "licornusApi": 6,
     "features": [
-      "humanoid.hands"
+      "humanoid.hands",
+      "round.stats",
+      "scene.sun",
+      "scene.lights",
+      "scene.volumes",
+      "scene.particles",
+      "scene.bloom"
     ],
     "parts": [
       "base",
-      "cap"
+      "cap",
+      "crown"
     ],
     "assets": [
       "characters.humanoid",
@@ -27,6 +34,7 @@
   },
   "optionalAssets": [
     "faces.focused",
+    "faces.scared",
     "sound.press",
     "sound.cheer",
     "sound.door",

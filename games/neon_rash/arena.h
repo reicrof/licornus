@@ -13,8 +13,11 @@ typedef struct {
 typedef struct {
     bool active;
     V pos, v;
-    float height, vy, life;
+    float height, vy, age;
     int ignore;
+    float budget;
+    unsigned credit;
+    bool blocked, pulling;
 } Disc;
 typedef struct {
     V pos, lastPos;
@@ -25,6 +28,10 @@ typedef struct {
     bool guard, empty, recall;
     Disc disc;
     int head, tail;
+    V drift;
+    unsigned contacts, scrapes, kills, blocks, engine, motorTick;
+    float lean, slope, spark;
+    bool boost, lifting, flying;
     Wall wall[SEGMENTS];
 } Rider;
 typedef struct {
@@ -32,18 +39,24 @@ typedef struct {
     unsigned watch;
     float blast;
     V center;
+    float blastY, orbit, pitch, transition;
+    LcVec oldEye, oldForward;
 } Arena;
 typedef LcInput Input;
 static void hit(Rider *p, LcRound *r, unsigned id, int points) {
-    if (p->hp >= 3 || (points == 1 && r->time - p->lastHit < .1f)) {
+    if (p->hp >= 3 || (points == 1 && p->hp > 0 && r->time - p->lastHit < .1f)) {
         return;
     }
     p->lastHit = r->time;
     p->hitFlash = .24f;
     p->hp += points;
-    lc_sound(r, "impact");
+    if (!id || p->hp >= 3) {
+        lc_sound(r, p->hp >= 3 ? "crash" : "impact");
+    }
     if (p->hp >= 3) {
         p->hp = 3;
+        p->disc.active = false;
+        p->guard = false;
         p->rideEnd = r->time;
         lc_highlight(r, id, "Bike wreck", 55);
     }
@@ -91,16 +104,18 @@ static Input bot(Arena *a, LcRound *r, unsigned id) {
         }
     }
     float want = lc_bearing(lc_sub(target, p->pos)) - angle;
-    float delta = atan2f(sinf(want), cosf(want));
+    float delta = lc_wrap_angle(want);
     unsigned buttons = 0, pressed = 0;
     bool danger = lc_length(pred) > 88 || wallhit(a, r, id, p->pos, pred, p->height);
-    if (danger) {
-        buttons |= lc_cross(f, p->pos) > 0 ? RIGHT : LEFT;
+    if (gap > 20 && gap < 72 && fabsf(delta) < .25f && r->time < 3) {
+        buttons |= (id % 3 == 1 ? LEFT : RIGHT);
+    } else if (danger) {
+        buttons |= lc_cross(f, p->pos) > 0 ? LEFT : RIGHT;
         if (p->energy > .3f && p->height < .15f) {
             pressed = ACTION;
         }
     } else if (fabsf(delta) > .23f) {
-        buttons |= delta > 0 ? RIGHT : LEFT;
+        buttons |= delta > 0 ? LEFT : RIGHT;
     }
     if (gap > 50 && p->energy > .6f) {
         buttons |= BOOST;
@@ -108,7 +123,7 @@ static Input bot(Arena *a, LcRound *r, unsigned id) {
     if (!p->disc.active && gap < 64 && fabsf(delta) < 1.2f && p->charge < .3f) {
         buttons |= THROW;
     }
-    if (p->disc.active && p->disc.life < 2.2f) {
+    if (p->disc.active && p->disc.age > 1.1f) {
         buttons |= RECALL;
     }
     for (unsigned j = 0; j < r->count; j++) {
@@ -116,268 +131,254 @@ static Input bot(Arena *a, LcRound *r, unsigned id) {
             buttons |= GUARD;
         }
     }
-    return (Input){.held = buttons, .pressed = pressed, .yaw = lc_clamp(delta - p->aim, -.04f, .04f)};
+    return (Input){.held = buttons, .pressed = pressed, .yaw = lc_clamp(p->aim - delta, -.04f, .04f)};
 }
-static void move(Arena *a, Rider *p, unsigned id, LcRound *r, Input input) {
+// Steering is measured about +Z. An increasing angle turns the bike left
+// in Licornus, where the camera's zero heading looks down -Z.
+static V flank(V v) { return (V){-v.z, v.x}; }
+static V axle(const Rider *p) { return lc_mul(lc_forward(p->heading), .825f * cosf(p->slope)); }
+static float ground(V at) {
+    for (int i = 0; i < RAMPS; i++) {
+        V u = lc_forward(ramp_angle(i)), d = lc_sub(at, ramp(i));
+        float z = lc_dot(d, u);
+        if (z >= 0 && z <= 7 && fabsf(lc_cross(d, u)) <= 2.4f) {
+            return .48f * z;
+        }
+    }
+    return 0;
+}
+static void drive(Rider *p, unsigned id, LcRound *r, Input in) {
     float dt = r->dt;
-    unsigned held = input.held;
     p->hitFlash -= dt;
     p->thrown -= dt;
     p->boostDelay -= dt;
-    p->heading += ((!!(held & RIGHT)) - (!!(held & LEFT))) * 2.5f * dt;
-    bool boost = (held & BOOST) && p->energy > dt * .2f;
-    if (boost) {
+    p->spark -= dt;
+    float cruise = 24 + fmaxf(0, r->time - 90) * .8f;
+    bool boosting = (in.held & (BOOST | SPRINT)) && p->energy >= dt * .2f;
+    if (boosting) {
         p->energy -= dt * .2f;
-        p->boostDelay = .45f;
+        p->boostDelay = dt;
     }
-    if ((input.pressed & ACTION) && p->energy >= .25f) {
-        p->vertical = fminf(20.52f, fmaxf(0, p->vertical) + 9);
-        p->energy -= .25f;
-        p->boostDelay = .5f;
-    } else if ((held & ACTION) && p->energy > dt * .65f) {
-        p->energy -= dt * .65f;
-        p->vertical = fminf(20.52f, p->vertical + 40 * dt);
-        p->boostDelay = .5f;
+    p->speed = cruise * (boosting ? 1.3f : 1);
+    p->boost = boosting;
+    bool fire = in.pressed & ACTION;
+    if (!(in.held & ACTION)) {
+        p->lifting = false;
+    }
+    if (fire && p->energy > 0) {
+        p->lifting = true;
+    }
+    if (p->lifting && p->energy > 0) {
+        float limit = cruise * .48f + 9;
+        limit = sqrtf(fmaxf(0, limit * limit + 38 * (3.36f - p->height)));
+        bool tap = fire && p->energy >= .25f;
+        float cost = tap ? .25f : fminf(p->energy, dt);
+        p->vertical += lc_clamp(limit - p->vertical, 0, tap ? 9 : 40 * cost);
+        p->energy -= cost;
+        p->boostDelay = 2 * dt;
+        p->flying = true;
+        p->lifting = p->energy > .00001f;
+        if (!id && fire) {
+            lc_sound(r, "lift");
+            p->motorTick = r->tick + 24;
+        }
+        if (!id && r->tick >= p->motorTick) {
+            lc_sound(r, "throttle");
+            p->motorTick = r->tick + 56;
+        }
     }
     if (p->boostDelay <= 0) {
-        p->energy = fminf(1, p->energy + dt * .26f);
+        p->energy = fminf(1, p->energy + dt * .2f);
     }
-    p->speed = fminf(24, 18 * r->time) + fmaxf(0, r->time - 90) * .8f;
-    if (boost) {
-        p->speed *= 1.3f;
+    if (!id && !p->engine) {
+        lc_sound(r, "start");
+        p->engine = r->tick + 60;
     }
-    V f = lc_forward(p->heading), old = p->pos, to = lc_add(old, lc_mul(f, dt * p->speed));
-    p->vertical -= 19 * dt;
-    p->height = fmaxf(0, p->height + p->vertical * dt);
-    if (p->height <= 0) {
-        p->vertical = 0;
+    if (!id && r->tick >= p->engine) {
+        lc_sound(r, "motor");
+        p->engine = r->tick + 137;
     }
-    if (lc_length(to) > 95.58f) {
-        V normal = lc_direction(to);
-        to = lc_mul(normal, 95.52f);
-        // Carry speed along the rim, preserving the steering side during contact.
-        V tangent = {normal.z, -normal.x};
-        if (p->slide == 0) {
-            p->slide = (held & RIGHT) ? 1 : (held & LEFT) ? -1 : lc_dot(f, tangent) > 0 ? 1 : -1;
-            if (lc_dot(f, normal) > .7071f) {
-                hit(p, r, id, 1);
-            }
-        }
-        tangent = lc_mul(tangent, p->slide);
-        to = lc_mul(lc_direction(lc_add(old, lc_mul(tangent, p->speed * dt))), 95.57f);
-        float turn = lc_bearing(tangent) - p->heading;
-        p->heading += lc_clamp(atan2f(sinf(turn), cosf(turn)), -dt * 8, dt * 8);
-    } else {
+}
+static void slide(Rider *p, V normal, float dt, V *to, float reach) {
+    V tangent = lc_mul(flank(normal), p->slide);
+    V radial = lc_direction(lc_add(p->pos, lc_mul(tangent, dt * p->speed)));
+    tangent = lc_mul(flank(radial), p->slide);
+    float turn = lc_wrap_angle(lc_bearing(tangent) - p->heading);
+    p->heading += lc_clamp(turn, -9.0757f * dt, 9.0757f * dt);
+    V wheel = axle(p);
+    float proj = fabsf(lc_dot(radial, wheel));
+    *to = lc_mul(radial, sqrtf(reach * reach - lc_dot(wheel, wheel) + proj * proj) - proj - .001f);
+    if (fabsf(turn) < 9.0757f * dt) {
         p->slide = 0;
     }
-    int on = -1;
-    for (int j = 0; j < RAMPS; j++) {
-        V u = lc_forward(ramp_angle(j)), d = lc_sub(to, ramp(j));
-        float along = lc_dot(d, u);
-        if (along < 0 || along > 7 || fabsf(lc_cross(d, u)) > 2.4f) {
-            continue;
-        }
-        float surface = .48f * along;
-        if (surface > p->height + .21f && j != p->ram) {
-            hit(p, r, id, 1);
-            if (surface - p->height <= .45f) {
-                p->vertical = 5;
-                p->height = surface + .04f;
-                break;
+}
+static void ride(Rider *p, unsigned id, LcRound *r, Input in, float dt) {
+    float steer = !!(in.held & LEFT) - !!(in.held & RIGHT);
+    p->lean = lc_approach(p->lean, steer, dt * 5);
+    if (!p->slide) {
+        p->heading += p->lean * dt * (110 * LC_PI / 180);
+    }
+    V f = lc_forward(p->heading), old = p->pos,
+      to = lc_add(old, lc_mul(lc_add(lc_mul(f, p->speed), p->drift), dt));
+    p->drift = lc_limit(p->drift, fmaxf(0, lc_length(p->drift) - 12 * dt));
+    V wheel = axle(p);
+    if (p->slide || lc_length(lc_add(to, wheel)) >= 95.58f || lc_length(lc_sub(to, wheel)) >= 95.58f) {
+        V n = lc_direction(to);
+        if (!p->slide) {
+            float side = lc_dot(f, flank(n));
+            p->slide = fabsf(side) < .001f ? (p->lean > 0 ? 1 : -1) : side > 0 ? 1 : -1;
+            if (lc_dot(n, f) > .5f) {
+                hit(p, r, id, 1);
+            } else {
+                p->heading = lc_bearing(lc_mul(flank(n), p->slide));
             }
-            V tangent = lc_dot(lc_sub(old, ramp(j)), u) > 7 ? (V){u.z, -u.x} : u;
-            if (lc_dot(tangent, f) < 0) {
+            p->drift = (V){0};
+        }
+        slide(p, n, dt, &to, 95.58f);
+    }
+    float h = ground(to), before = p->height;
+    if (h > before + .14f) {
+        for (int j = 0; j < RAMPS; j++) {
+            V u = lc_forward(ramp_angle(j)), d = lc_sub(to, ramp(j));
+            float z = lc_dot(d, u);
+            if (z < 0 || z > 7 || fabsf(lc_cross(d, u)) > 2.4f) {
+                continue;
+            }
+            bool back = lc_dot(lc_sub(old, ramp(j)), u) > 7;
+            V tangent = back ? flank(u) : u;
+            if (lc_dot(f, tangent) < 0) {
                 tangent = lc_mul(tangent, -1);
             }
-            p->heading = lc_bearing(tangent);
-            to = lc_add(old, lc_mul(tangent, p->speed * dt));
+            if (lc_dot(f, tangent) < .707106f) {
+                hit(p, r, id, 1);
+            }
+            if (h - before > .45f) {
+                p->heading = lc_bearing(tangent);
+                to = lc_add(old, lc_mul(tangent, p->speed * dt));
+                h = ground(to);
+            }
             break;
         }
-        if (surface >= p->height - .04f) {
-            p->height = surface;
-            p->vertical = 0;
-            on = j;
+    }
+    if (!p->flying && before - h > .14f) {
+        p->flying = true;
+        p->vertical = fmaxf(0, p->vertical);
+    }
+    if (p->flying) {
+        p->height += p->vertical * dt;
+        p->vertical -= 19 * dt;
+        if (!id && p->vertical < 0 && p->vertical + 19 * dt >= 0) {
+            lc_sound(r, "descent");
+        }
+        if (p->height <= h) {
+            p->flying = false;
+            p->height = h;
+            p->vertical = lc_clamp((h - ground(old)) / dt, 0, p->speed * .48f);
+        }
+    } else {
+        p->height = h;
+        p->vertical = (h - before) / dt;
+    }
+    float pitch = atan2f(p->vertical, p->speed);
+    if (p->flying && pitch < 0) {
+        pitch *= lc_clamp(p->height / 1.5f, 0, 1);
+    }
+    p->slope = lc_approach(p->slope, pitch, dt * 280 * LC_PI / 180);
+    p->ram = h > 0 && !p->flying ? 0 : -1;
+    p->pos = to;
+}
+static void trail_contact(Arena *a, Rider *p, unsigned id, LcRound *r) {
+    V wheel = axle(p), front = lc_add(p->pos, wheel), back = lc_sub(p->pos, wheel);
+    unsigned touching = 0;
+    for (unsigned k = 0; k < r->count; k++) {
+        const Rider *q = a->riders + k;
+        for (int j = q->head - 1; j >= q->tail; j--) {
+            const Wall *w = q->wall + j % SEGMENTS;
+            if (k == id && r->time - w->birth < .39f) {
+                continue;
+            }
+            if (fabsf(w->a.x - p->pos.x) > 5 || fabsf(w->a.z - p->pos.z) > 5) {
+                continue;
+            }
+            if (fabsf(p->height - w->y) > 1.35f || lc_segment_gap(front, back, w->a, w->b) > .42f) {
+                continue;
+            }
+            touching |= 1u << k;
+            if (!(p->contacts & (1u << k))) {
+                hit(p, r, id, 1);
+                if (p->hp >= 3 && k != id) {
+                    a->riders[k].kills++;
+                    lc_highlight(r, k, "Light wall", 85);
+                }
+            }
+            break;
         }
     }
-    if (on < 0 && p->ram >= 0 && p->height > 2.9f) {
-        p->vertical = fmaxf(p->vertical, .48f * p->speed);
+    p->contacts = touching;
+}
+static void move(Arena *a, Rider *p, unsigned id, LcRound *r, Input input) {
+    float old = p->heading;
+    drive(p, id, r, input);
+    int steps = (int)ceilf(p->speed * r->dt / .25f);
+    for (int k = 0; k < steps && p->hp < 3; k++) {
+        ride(p, id, r, input, r->dt / steps);
+        trail_contact(a, p, id, r);
     }
-    p->ram = on;
-    if (wallhit(a, r, id, old, to, p->height)) {
-        hit(p, r, id, 1);
+    if (!id) {
+        p->aim = lc_wrap_angle(p->aim + old - p->heading);
     }
-    p->pos = to;
-    if (lc_dist(to, p->lastPos) > 2.8f || ((r->tick % 6) == 0 && lc_dist(to, p->lastPos) > .05f)) {
-        p->wall[p->head++ % SEGMENTS] = (Wall){p->lastPos, to, p->lastY, r->time};
-        p->lastPos = to;
+    if (lc_dist(p->pos, p->lastPos) > 2.8f || (!(r->tick % 6) && lc_dist(p->pos, p->lastPos) > .05f)) {
+        p->wall[p->head++ % SEGMENTS] = (Wall){p->lastPos, p->pos, (p->lastY + p->height) * .5f, r->time};
+        p->lastPos = p->pos;
         p->lastY = p->height;
         if (p->head - p->tail > SEGMENTS) {
             p->tail++;
         }
     }
 }
-static void equipment(Rider *p, Input in, LcRound *r) {
-    unsigned held = in.held;
-    p->aim = lc_clamp(p->aim + in.yaw + ((!!(held & AIM_RIGHT)) - (!!(held & AIM_LEFT))) * r->dt * 2,
-                      -.524f, 1.658f);
-    p->pitch = lc_clamp(p->pitch + in.pitch + ((!!(held & AIM_UP)) - (!!(held & AIM_DOWN))) * r->dt, -.785f,
-                        .785f);
-    bool raising = (held & GUARD) && !p->empty && p->thrown <= 0;
-    p->raise = lc_clamp(p->raise + (raising ? 5 : -5) * r->dt, 0, 1);
-    p->guard = raising && p->raise >= .999f;
-    p->battery = lc_clamp(p->battery + (p->guard ? -1.f / 6 : .1f) * r->dt, 0, 1);
-    if (p->battery <= 0) {
-        p->empty = true;
-        p->guard = false;
-    }
-    if (p->battery >= .99f) {
-        p->empty = false;
-    }
-    if (!(held & RECALL)) {
-        p->wasRecall = false;
-    }
-    p->recall = (held & RECALL) && !p->wasRecall;
-    if (!(held & THROW)) {
-        p->release = false;
-    }
-    p->respawn = fmaxf(0, p->respawn - r->dt);
-    if (p->disc.active || p->release || p->respawn > 0) {
-        return;
-    }
-    if (held & THROW) {
-        p->charge = fminf(1, p->charge + r->dt / 5);
-        return;
-    }
-    if (p->charge > 0) {
-        V axis = lc_forward(p->heading + p->aim);
-        float speed = 18 + 45 * p->charge;
-        p->disc =
-            (Disc){true,
-                   lc_add(p->pos, lc_mul(axis, 1.7f)),
-                   lc_add(lc_mul(axis, speed * cosf(p->pitch)), lc_mul(lc_forward(p->heading), p->speed)),
-                   p->height + 1.1f,
-                   speed * sinf(p->pitch),
-                   4,
-                   -1};
-        p->wasRecall = (held & RECALL) != 0;
-        p->guard = false;
-        p->raise = 0;
-        p->thrown = .36f;
-        p->charge = 0;
-        lc_sound(r, "launch");
-    }
-}
-static void projectile(Arena *a, LcRound *r, unsigned owner) {
-    Rider *p = a->riders + owner;
-    float clock = fminf(r->time, 90) + (p->hp >= 3 ? fmaxf(0, r->time - fmaxf(p->rideEnd, 90)) : 0);
-    while (p->tail < p->head && clock - p->wall[p->tail % SEGMENTS].birth > 8) {
-        p->tail++;
-    }
-    if (!owner) {
-        a->blast -= r->dt;
-    }
-    Disc *d = &p->disc;
-    if (!d->active) {
-        return;
-    }
-    d->life -= r->dt;
-    bool recall = (p->recall && d->life < 3.78f && lc_dist(d->pos, p->pos) < 96) || d->life <= 0;
-    if (recall) {
-        V dir = lc_sub(p->pos, d->pos);
-        if (lc_length(dir) < 1.65f || d->life < -5) {
-            d->active = false;
-            p->thrown = .19f;
-            lc_sound(r, "catch");
-            return;
-        }
-        d->v = lc_mul(lc_direction(dir), p->speed + 52);
-        d->vy = (p->height + 1 - d->height) * 6;
-    }
-    if (!recall) {
-        d->v = lc_mul(d->v, 1 - .08f * r->dt);
-    }
-    V to = lc_add(d->pos, lc_mul(d->v, r->dt));
-    d->height += d->vy * r->dt;
-    if (d->height < .1f) {
-        d->height = .11f;
-        d->vy = fabsf(d->vy);
-    }
-    if (lc_length(to) > 96) {
-        d->v = lc_reflect(d->v, lc_direction(to));
-        to = lc_mul(lc_direction(to), 95.95f);
-    }
-    Wall *w = recall ? NULL : wallhit(a, r, -1, d->pos, to, d->height);
-    if (w) {
-        V tangent = lc_direction(lc_sub(w->b, w->a));
-        d->v = lc_reflect(d->v, (V){-tangent.z, tangent.x});
-        to = d->pos;
-    }
-    for (int i = 0; i < RAMPS; i++) {
-        V axis = lc_forward(ramp_angle(i)), offset = lc_sub(to, ramp(i));
-        float u = lc_dot(axis, offset);
-        if (u > 0 && u < 7 && fabsf(lc_cross(axis, offset)) < 2.4f && d->height < .48f * u) {
-            d->height = .48f * u + .11f;
-            d->vy = fabsf(d->vy) + 6;
-        }
-    }
-    for (unsigned j = owner + 1; j < r->count; j++) {
-        Disc *other = &a->riders[j].disc;
-        if (!other->active) {
+static void contacts(Arena *a, LcRound *r) {
+    for (unsigned i = 0; i < r->count; i++) {
+        Rider *p = a->riders + i;
+        if (p->hp >= 3) {
             continue;
         }
-        // Relative swept motion avoids tunneling at opposing launch speeds.
-        V start = lc_sub(d->pos, other->pos), travel = lc_sub(lc_sub(to, d->pos), lc_mul(other->v, r->dt));
-        float t;
-        if (lc_sweep(start, travel, &t) > .65f || fabsf(other->height - d->height) > .7f) {
-            continue;
-        }
-        to = lc_add(d->pos, lc_mul(lc_sub(to, d->pos), t));
-        p->respawn = a->riders[j].respawn = 5;
-        p->release = a->riders[j].release = true;
-        d->active = other->active = false;
-        a->center = to;
-        a->blast = .23f;
-        lc_highlight(r, owner, "Disc clash", 99);
-        for (unsigned k = 0; k < r->count; k++) {
-            Rider *q = a->riders + k;
-            V rel = lc_sub(to, q->pos), axis = lc_forward(q->heading);
-            float y = d->height - q->height;
-            if (hypotf(lc_length(lc_sub(rel, lc_mul(axis, lc_clamp(lc_dot(rel, axis), -.825f, .825f)))),
-                       y - lc_clamp(y, .42f, 1.47f)) < 3.42f) {
-                hit(q, r, k, 2);
+        for (unsigned j = i + 1; j < r->count; j++) {
+            Rider *q = a->riders + j;
+            V A = axle(p), B = axle(q);
+            if (q->hp >= 3 || fabsf(p->height - q->height) > 1.35f || lc_dist(p->pos, q->pos) > 2.55f ||
+                lc_segment_gap(lc_sub(p->pos, A), lc_add(p->pos, A), lc_sub(q->pos, B), lc_add(q->pos, B)) >
+                    .84f) {
+                p->scrapes &= ~(1u << j);
+                continue;
+            }
+            if (p->scrapes & (1u << j)) {
+                continue;
+            }
+            V f = lc_forward(p->heading), g = lc_forward(q->heading), d = lc_sub(q->pos, p->pos);
+            float dot = lc_dot(f, g);
+            V forward = lc_direction(lc_add(f, lc_mul(g, dot < 0 ? -1 : 1))), side = flank(forward);
+            if (lc_dot(side, d) < 0) {
+                side = lc_mul(side, -1);
+            }
+            float lateral = lc_dot(side, d);
+            if (fabsf(dot) < .707106f ||
+                (dot < 0 && lateral < .6f && fabsf(lc_dot(d, forward)) > lateral)) {
+                hit(p, r, i, 3);
+                hit(q, r, j, 3);
+                lc_highlight(r, i, "Head-on crash", 72);
+                break;
+            }
+            p->scrapes |= 1u << j;
+            V velocity = lc_sub(lc_mul(f, p->speed), lc_mul(g, q->speed));
+            V shove = lc_mul(
+                side, 2.4f + .5f * fmaxf(0, lc_dot(lc_add(velocity, lc_sub(p->drift, q->drift)), side)));
+            p->drift = lc_sub(p->drift, shove);
+            q->drift = lc_add(q->drift, shove);
+            p->spark = q->spark = .14f;
+            if (!i) {
+                lc_sound(r, "bank");
             }
         }
-        return;
     }
-    for (unsigned j = 0; j < r->count; j++) {
-        Rider *q = a->riders + j;
-        if (q->hp >= 3 || (j == owner && (d->life > 3.78f || recall))) {
-            continue;
-        }
-        V m = lc_sub(to, q->pos);
-        float distance = lc_length(m);
-        if (distance > 2) {
-            if (d->ignore == (int)j) {
-                d->ignore = -1;
-            }
-            continue;
-        }
-        if (d->ignore == (int)j || fabsf(d->height - q->height - 1) > .98f) {
-            continue;
-        }
-        V shield = lc_direction(m);
-        if (q->guard && d->height - q->height >= .42f && lc_dot(d->v, shield) < 0) {
-            d->v = lc_reflect(d->v, shield);
-            d->ignore = j;
-            lc_highlight(r, j, "Deflected", 80);
-            break;
-        }
-        if (distance < 1.14f && lc_length(d->v) >= 8) {
-            hit(q, r, j, 2);
-            d->active = false;
-            lc_highlight(r, owner, "Disc strike", 86);
-            return;
-        }
-    }
-    d->pos = to;
 }
+#include "flight.h"

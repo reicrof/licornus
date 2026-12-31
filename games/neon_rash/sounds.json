@@ -1,0 +1,25 @@
+{
+  "source": "Ultimatron",
+  "effects": {
+    "start": "NeonRash/Audio/Neon Rash - Punchier Spin-Up 1s.wav",
+    "motor": "NeonRash/Audio/Sci Fi Drone Engine - Clean Loop.wav",
+    "lift": "NeonRash/Audio/Thruster 02 Plasma Lift.wav",
+    "throttle": "NeonRash/Audio/Plasma Lift - Sustain.wav",
+    "descent": "NeonRash/Audio/Soft Synth Descent.wav",
+    "bank": "Audio/01-Puck-Snap.wav",
+    "crash": "Audio/spinfusor_impact.wav",
+    "charge": "Audio/Metroid-Prime-Power-Beam-Charge-Up.wav",
+    "launch": "Audio/spinfusor_fire.wav"
+  },
+  "gain_db": {
+    "start": -12,
+    "motor": -21,
+    "lift": -10,
+    "throttle": -14,
+    "descent": -12,
+    "bank": -9,
+    "crash": -10,
+    "charge": -14,
+    "launch": -9
+  }
+}

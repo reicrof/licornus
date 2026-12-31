@@ -1,0 +1,38 @@
+{
+  "source": "TankRumble",
+  "effects": {
+    "light": "Audio/machine-gun.wav",
+    "medium": "../Chute/Modes/ChuteHitsTheFan/Audio/Cannon.mp3",
+    "heavy": "../../Defensive_props/artillery_shot/Artillery_shot.mp3",
+    "blast": "../HighNoon/Shootout/Audio/Dynamite/Explosion_Near.mp3",
+    "far": "../HighNoon/Shootout/Audio/Dynamite/Explosion_Far.mp3",
+    "car": "../eXtreme/Shared/Audio/CarEngine.flac",
+    "truck": "../eXtreme/Shared/Audio/TruckEngine.flac",
+    "armorhit": "Audio/armor-hit.wav",
+    "bulletimpact": "Audio/bullet-impact.wav",
+    "mineplace": "Audio/mine-place.wav",
+    "missilelaunch": "Audio/missile-launch.wav",
+    "pickup": "Audio/pickup.wav",
+    "respawn": "Audio/respawn.wav",
+    "shieldhit": "Audio/shield-hit.wav",
+    "shieldon": "Audio/shield-on.wav",
+    "turbo": "Audio/turbo.wav",
+    "wallbreak": "Audio/wall-break.wav"
+  },
+  "gain_db": {
+    "light": -11,
+    "medium": -6,
+    "heavy": -6,
+    "car": -8,
+    "truck": -8,
+    "blast": -7,
+    "far": -7,
+    "bulletimpact": -11
+  },
+  "duration": {
+    "medium": 2.1,
+    "heavy": 2.7,
+    "blast": 2,
+    "far": 1.7
+  }
+}

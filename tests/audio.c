@@ -129,6 +129,25 @@ fw_audio_playback_t fw_audio_play(fw_audio_t *a, unsigned bus, const fw_audio_cl
                                   bool loop) {
     return fw_audio_play_scheduled(a, bus, clip, (fw_audio_schedule_t){.gain = gain, .loop = loop, .start = mixer.clock[bus]});
 }
+bool fw_audio_configure_spatial(fw_audio_t *a, const fw_audio_spatial_config_t *config) {
+    return a && config->mode == FW_AUDIO_STEREO;
+}
+bool fw_audio_listener(fw_audio_t *a, fw_vec3_t at, fw_vec3_t forward, fw_vec3_t up) {
+    return a && isfinite(at.x + forward.y + up.z);
+}
+fw_audio_playback_t fw_audio_play_at(fw_audio_t *a, unsigned bus, const fw_audio_clip_t *clip,
+                                     fw_audio_source_t source) {
+    assert(clip && clip->state == FW_AUDIO_READY);
+    return fw_audio_play(a, bus, clip, source.gain, source.loop);
+}
+bool fw_audio_position(fw_audio_t *a, fw_audio_playback_t id, fw_vec3_t at) {
+    return isfinite(at.x) && fw_audio_playing(a, id);
+}
+bool fw_audio_fade_stop(fw_audio_t *a, fw_audio_playback_t id, unsigned ms) {
+    assert(ms > 0);
+    fw_audio_stop(a, id);
+    return true;
+}
 double fw_audio_clip_duration(const fw_audio_clip_t *clip) {
     return clip && clip->state == FW_AUDIO_READY ? clip->duration : 0;
 }
@@ -164,7 +183,10 @@ bool fw_audio_seek(fw_audio_t *a, fw_audio_playback_t id, double pos) {
 }
 const fw_audio_clip_t *fw_audio_load_async(fw_audio_t *a, const char *path) {
     (void)a;
-    (void)path;
+    if (strstr(path, "music1.ogg")) {
+        return &clips[1];
+    }
+    assert(app->audioLoadIndex < 2);
     return &clips[app->audioLoadIndex];
 }
 fw_audio_load_state_t fw_audio_clip_status(const fw_audio_clip_t *clip) {
@@ -176,9 +198,8 @@ const char *fw_asset_file(const char *source, char *path, size_t capacity) {
     return source;
 }
 bool SDL_GetPathInfo(const char *path, SDL_PathInfo *info) {
-    (void)path;
     (void)info;
-    return false;
+    return strstr(path, "music1.ogg") != NULL;
 }
 void asset_path(char *path, size_t cap, const Asset *asset, const char *dir) {
     (void)asset;
@@ -415,7 +436,34 @@ static void loading(void) {
     assert(app->prep.context.resources == LC_LOAD_READY && !app->localAudio);
     puts("PASS required/optional loading, stable readiness, device failure, retry and virtual output");
 }
+static void spatial_and_music(void) {
+    reset();
+    app->round.winner = -1;
+    app->round.music = 1;
+    assert(lc_sound_at(&app->round, "pending", (LcVec){0}, 1, 10));
+    assert(lc_loop_at(&app->round, 0, "ready", (LcVec){0}, 1, 10, 1, 1));
+    round_sounds(app);
+    fw_audio_playback_t loop = app->loop[0].voice;
+    assert(loop && plays == 1 && !app->loadingTrack);
+    app->audioLoadIndex = 4;
+    app->round.sources = 0;
+    round_sounds(app);
+    assert(app->loadingTrack == 1 && !app->musicSlot && app->loop[0].voice == loop);
+    app->round.loops = 0;
+    app->round.music = LC_MUSIC_SILENT;
+    round_sounds(app);
+    assert(!voice(loop) && app->musicSlot == LC_MUSIC_SILENT);
+    clips[1].state = FW_AUDIO_READY;
+    round_sounds(app);
+    assert(!app->loadingTrack && plays == 1);
+    app->round.music = 1;
+    round_sounds(app);
+    round_sounds(app);
+    assert(app->musicSlot == 1 && plays == 2);
+    puts("PASS pending spatial effects, loop updates and music changes during asynchronous decode");
+}
 int main(void) {
+    spatial_and_music();
     cues();
     failed_queue();
     scheduling();

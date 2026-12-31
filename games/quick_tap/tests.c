@@ -19,7 +19,7 @@ int main(void) {
     r.time = p->next;
     r.tick++;
     step(&counter, &r);
-    assert(counter.hits == 6 && p->charges == 0);
+    assert(counter.hits == 6 && p->charges == 0 && p->best == 6);
     r.sound[0] = 0;
     counter.hits = counter.target - 1;
     p->charges = 1;
@@ -28,7 +28,7 @@ int main(void) {
     r.tick++;
     step(&counter, &r);
     assert(counter.locked && r.winner == -1 && r.badges == 1 && r.rank == 100);
-    assert(!strcmp(r.sound, "press,door"));
+    assert(!strcmp(r.sound, "door"));
     unsigned variants = 0;
     for (int j = 0; j < 12; j++) {
         assert(counter.screams[j] < 12);
@@ -36,13 +36,18 @@ int main(void) {
     }
     assert(variants == 4095);
     LcRound effects = r;
-    const float offsets[] = {.126f, .8f, 5.0f};
+    assert(counter.reveal >= 1.10f && counter.reveal < 2);
+    effects.time = counter.endTime + .04f;
+    effects.sound[0] = 0;
+    step(&counter, &effects);
+    assert(!strcmp(effects.sound, "press"));
+    const float offsets[] = {.26f, 1.101f, counter.reveal + .002f};
     const char *sounds[] = {"cry", "flame", "cheer"};
     for (int j = 0; j < 3; j++) {
         effects.time = counter.endTime + offsets[j];
         effects.sound[0] = 0;
         step(&counter, &effects);
-        assert(!strncmp(effects.sound, sounds[j], strlen(sounds[j])));
+        assert(strstr(effects.sound, sounds[j]));
         effects.time += effects.dt;
         effects.sound[0] = 0;
         step(&counter, &effects);
@@ -53,17 +58,17 @@ int main(void) {
     assert(scene.props == 2 && scene.orthoHeight > 0 && scene.clickRadius > 0);
     assert(scene.prop[0].at.y + .93f < scene.prop[1].at.y + .12f);
     assert(!strcmp(scene.face[0], "focused") && !*scene.face[1]);
-    // A press must still show its body recovery after the old 75 ms cutoff.
+    // Contact and release both fit before the next legal press.
     for (int k = 0; k < 2; k++) {
         LcRound pose = r;
-        pose.time = p->press + (k ? .3f : .12f);
+        pose.time = p->press + (k ? .065f : .035f);
         LcScene motion = {0};
         draw(&counter, &pose, &motion);
         assert(!strcmp(motion.actor[0].clip, "button_press"));
-        assert(fabsf(motion.actor[0].time - (pose.time - p->press)) < .00001f);
+        assert(fabsf(motion.actor[0].time - (k ? .33f : .12f)) < .00001f);
     }
     LcRound recovered = r;
-    recovered.time = p->press + .41f;
+    recovered.time = p->press + .076f;
     LcScene neutral = {0};
     draw(&counter, &recovered, &neutral);
     assert(!strcmp(neutral.actor[0].clip, "idle"));
@@ -76,7 +81,7 @@ int main(void) {
                            .sceneSize = sizeof(LcScene),
                            .roundSize = sizeof(LcRound),
                            .runtime = &lc_runtime_v1}));
-    r.time += 6;
+    r.time += counter.reveal + 1;
     step(&counter, &r);
     assert(counter.hits == counter.target && r.winner == -1);
     scene = (LcScene){0};
@@ -85,6 +90,28 @@ int main(void) {
     r.time += 5;
     step(&counter, &r);
     assert(r.winner == 0);
+    Counter tied = {0};
+    LcRound together = {.winner = -1, .count = 2, .dt = 1.f / 60, .pressed = ACTION};
+    initialize(&tied, &together, &(LcPregameContext){0});
+    tied.player[1].think = 0;
+    step(&tied, &together);
+    assert(tied.hits == 2 && !tied.capOwner);
+    LcRound report = together;
+    results(&tied, &report);
+    assert(report.winner == tied.last && !strcmp(report.stats[1].cell[0], "50.0%"));
+    assert(!strcmp(report.stats[3].cell[1], "1") && !report.place[1 - tied.last]);
+    together.time = .04f;
+    step(&tied, &together);
+    assert(tied.contacts == 2 && tied.capOwner == tied.last + 1);
+    Counter crowded = {0};
+    LcRound maximum = {.count = 12, .seed = 10, .winner = -1, .dt = 1.f / 60};
+    initialize(&crowded, &maximum, &(LcPregameContext){0});
+    lock(&crowded, &maximum);
+    assert(crowded.reveal >= 4.10f && crowded.reveal < 5);
+    maximum.time = 3.5f;
+    scene = (LcScene){0};
+    draw(&crowded, &maximum, &scene);
+    assert(scene.actor[0].scale && !scene.actor[1].scale && scene.actor[11].at.y < 0);
     Counter timer = {.hits = 1, .last = 1};
     LcRound late = {.winner = -1, .tick = 3600, .time = 60, .count = 2, .pressed = ACTION};
     step(&timer, &late);

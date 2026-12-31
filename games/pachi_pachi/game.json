@@ -1,0 +1,116 @@
+{
+  "manifestVersion": 1,
+  "id": "pachi_pachi",
+  "version": "1.0.0",
+  "title": "PachiPachi",
+  "instructions": "Send the pachi-pachi. Its two neighbors move their hands away, then toward the receiver. Stay seated to win.",
+  "controls": "A/D or arrows choose. Space or Enter sends. React with A and D.",
+  "min": 3,
+  "max": 12,
+  "distribution": "bundled",
+  "requires": {
+    "licornusApi": 6,
+    "features": [
+      "humanoid.hands",
+      "scene.sun",
+      "scene.lights",
+      "scene.volumes",
+      "scene.particles",
+      "scene.bloom"
+    ],
+    "assets": [
+      "characters.humanoid",
+      "animations.idle",
+      "local.seated",
+      "local.point_left",
+      "local.point_right",
+      "local.fall_seated",
+      "props.table",
+      "images.tutorial"
+    ],
+    "parts": [
+      "table",
+      "pointer"
+    ]
+  },
+  "optionalAssets": [
+    "sound.pachi1_1",
+    "sound.pachi1_2",
+    "sound.pachi1_3",
+    "sound.pachi2_1",
+    "sound.pachi2_2",
+    "sound.pachi2_3",
+    "sound.pachi3_1",
+    "sound.pachi3_2",
+    "sound.pachi3_3",
+    "sound.pachi4_1",
+    "sound.pachi4_2",
+    "sound.pachi4_3",
+    "sound.pachi5_1",
+    "sound.pachi5_2",
+    "sound.pachi5_3",
+    "sound.pachi6_1",
+    "sound.pachi6_2",
+    "sound.pachi6_3",
+    "sound.pachi7_1",
+    "sound.pachi7_2",
+    "sound.pachi7_3",
+    "sound.pachi8_1",
+    "sound.pachi8_2",
+    "sound.pachi8_3",
+    "sound.door",
+    "sound.flame",
+    "sound.cry0",
+    "sound.cry1",
+    "sound.cry2",
+    "sound.cry3",
+    "sound.cry4",
+    "sound.cry5",
+    "sound.cry6",
+    "sound.cry7",
+    "sound.cry8",
+    "sound.cry9",
+    "sound.cry10",
+    "sound.cry11",
+    "faces.scared",
+    "faces.focused",
+    "faces.smile"
+  ],
+  "cinematic": {
+    "policy": "first_per_session"
+  },
+  "tutorial": {
+    "objective": "Send the pachi-pachi. Its two neighbors move their hands away, then toward the receiver. Stay seated to win.",
+    "blocks": [
+      {
+        "type": "control",
+        "binding": "{left} {right}",
+        "text": "Choose any surviving receiver, including yourself. Arrows also cycle seats.",
+        "gesture": "press"
+      },
+      {
+        "type": "control",
+        "binding": "{send}",
+        "text": "Send to the highlighted seat. The receiver chooses next.",
+        "gesture": "press"
+      },
+      {
+        "type": "text",
+        "text": "Neighbor on the left? Press A then D. Neighbor on the right? Press D then A. Both moves share one timer. A wrong first move or a missed deadline drops your chair."
+      },
+      {
+        "type": "text",
+        "text": "With two survivors, the other player presses A then D. At 120 seconds the highest surviving score wins. Ties draw."
+      },
+      {
+        "type": "text",
+        "text": "Practice uses four seats. Press Space after falling to try again."
+      },
+      {
+        "type": "image",
+        "image": "tutorial",
+        "text": "PachiPachi"
+      }
+    ]
+  }
+}

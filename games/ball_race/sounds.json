@@ -1,0 +1,11 @@
+{
+  "source": "BallRace",
+  "effects": {
+    "knock": "Audio/MarbleKnock.flac",
+    "zap": "Audio/MarbleZap.flac",
+    "shatter": "Audio/BallExplosion.flac",
+    "regen": "Resources/Audio/BallRegenLoop.flac",
+    "ting": "Resources/Audio/BallRegenTing.flac"
+  },
+  "gain_db": {"zap": -11, "regen": -15}
+}

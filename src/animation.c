@@ -163,8 +163,7 @@ bool clip_bind(Binding *b, Clip *c, const fw_rig_t *rig, const fw_motion_t *moti
     b->motion = motion;
     return true;
 }
-fw_pose_t *clip_pose(const Binding *b, float time, bool loop, fw_model_instance_t instance,
-                     fw_alloc_t *scratch) {
+static fw_layers_t *local_layers(const Binding *b, float time, bool loop, fw_alloc_t *scratch) {
     if (!b || !b->clip || !b->clip->count || !b->clip->frames || !b->clip->tracks || !b->rig ||
         !b->motion || !b->tracks || !isfinite(time) || !scratch) {
         return NULL;
@@ -201,7 +200,44 @@ fw_pose_t *clip_pose(const Binding *b, float time, bool loop, fw_model_instance_
             return NULL;
         }
     }
-    return fw_layers_evaluate(l, instance, scratch);
+    return l;
+}
+fw_pose_t *clip_pose(const Binding *b, float time, bool loop, fw_model_instance_t instance,
+                     fw_alloc_t *scratch) {
+    fw_layers_t *l = local_layers(b, time, loop, scratch);
+    return l ? fw_layers_evaluate(l, instance, scratch) : NULL;
+}
+
+fw_pose_t *upper_pose(const Binding *base, float time, const Binding *action, float offset, float weight,
+                      fw_model_instance_t instance, fw_alloc_t *scratch) {
+    if (!base || !action || !base->rig || base->rig != action->rig) {
+        return NULL;
+    }
+    const fw_rig_t *rig = base->rig;
+    int root = fw_rig_joint(rig, "Spine");
+    if (root < 0) {
+        return NULL;
+    }
+    fw_layers_t *lower = local_layers(base, time, true, scratch);
+    fw_layers_t *upper = local_layers(action, offset, false, scratch);
+    if (!lower || !upper) {
+        return NULL;
+    }
+    for (unsigned i = 0; i < action->rotations; i++) {
+        int joint = action->tracks[i].joint;
+        int ancestor = joint;
+        while (ancestor >= 0 && ancestor != root) {
+            ancestor = fw_rig_parent(rig, ancestor);
+        }
+        if (ancestor != root) {
+            continue;
+        }
+        fw_joint_pose_t pose;
+        if (!fw_layers_joint(upper, joint, &pose) || !fw_layers_edit(lower, joint, pose, weight)) {
+            return NULL;
+        }
+    }
+    return fw_layers_evaluate(lower, instance, scratch);
 }
 const fw_skin_pose_t *clip_sample(const Binding *b, float time, fw_model_instance_t instance,
                                   fw_alloc_t *scratch) {

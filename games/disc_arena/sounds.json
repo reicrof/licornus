@@ -1,0 +1,33 @@
+{
+  "source": "Ultimatron/Audio",
+  "effects": {
+    "spin": "spinfusor_projectile.wav",
+    "launch": "spinfusor_fire.wav",
+    "blast": "spinfusor_impact.wav",
+    "charge": "Metroid-Prime-Power-Beam-Charge-Up.wav",
+    "charged": "Metroid-Prime-Power-Beam-Full-Charge-Loop.wav",
+    "plus": "LowDrivePlus1.flac",
+    "minus": "LowDriveMinus1.flac",
+    "bank1": "01-Puck-Snap.wav",
+    "bank2": "02-Heavy-Ricochet.wav",
+    "bank3": "03-Arc-Zing.wav",
+    "lightning": "../../DanceDanceRickolution/Audio/ElectricityLoop.flac"
+  },
+  "gain_db": {
+    "spin": -17,
+    "launch": -9,
+    "blast": -10,
+    "charge": -13,
+    "charged": -13,
+    "plus": -6,
+    "minus": -6,
+    "lightning": -16,
+    "bank1": -9,
+    "bank2": -9,
+    "bank3": -10
+  },
+  "duration": {
+    "lightning": 0.8,
+    "spin": 0.36
+  }
+}

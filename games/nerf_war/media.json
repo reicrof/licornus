@@ -1,0 +1,13 @@
+{
+  "screenshot": "MinigameMedia/Screenshots/NerfWar.png",
+  "tracks": [
+    "MiniGames/NerfWar/Audio/EdmLoop.mp3",
+    "MiniGames/NerfWar/Audio/DrumLoopWithChords.mp3",
+    "MiniGames/NerfWar/Audio/TechnoLoop.mp3"
+  ],
+  "loop_ms": [
+    42,
+    22,
+    0
+  ]
+}

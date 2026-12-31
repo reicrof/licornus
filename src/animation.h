@@ -27,5 +27,7 @@ void *lc_read(const char *, size_t *);
 bool clip_load(Clip *, const char *, const char *, const char *);
 bool clip_validate(const Clip *, const fw_rig_t *, char *, size_t);
 bool clip_bind(Binding *, Clip *, const fw_rig_t *, const fw_motion_t *);
+fw_pose_t *upper_pose(const Binding *, float, const Binding *, float, float, fw_model_instance_t,
+                      fw_alloc_t *);
 fw_pose_t *clip_pose(const Binding *, float, bool, fw_model_instance_t, fw_alloc_t *);
 const fw_skin_pose_t *clip_sample(const Binding *, float, fw_model_instance_t, fw_alloc_t *);

@@ -2,20 +2,6 @@
   "source": "QuickTap/Audio",
   "effects": {
     "press": "MechanicalTap.flac",
-    "cheer": "FinalExplosion.flac",
-    "door": "Elimination/Trapdoor.flac",
-    "flame": "Elimination/Fire.flac",
-    "cry0": "Elimination/aargh0.ogg",
-    "cry1": "Elimination/aargh1.ogg",
-    "cry2": "Elimination/aargh2.ogg",
-    "cry3": "Elimination/aargh3.ogg",
-    "cry4": "Elimination/aargh4.ogg",
-    "cry5": "Elimination/aargh5.ogg",
-    "cry6": "Elimination/aargh6.ogg",
-    "cry7": "Elimination/aargh7.ogg",
-    "cry8": "Elimination/Scream9.flac",
-    "cry9": "Elimination/Scream10.flac",
-    "cry10": "Elimination/Scream11.flac",
-    "cry11": "Elimination/Scream12.flac"
+    "cheer": "FinalExplosion.flac"
   }
 }

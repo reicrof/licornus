@@ -1,0 +1,23 @@
+{
+  "source": "../living birds/sounds",
+  "effects": {
+    "peck": "chickadee2.flac",
+    "hit": "crow2.flac",
+    "flight": "flyAway1.flac",
+    "death": "flyAway2.flac",
+    "seed": "finch2.flac",
+    "robin": "robin.flac",
+    "jay": "blueJay.flac",
+    "cardinal": "cardinal.flac",
+    "chickadee": "chickadee.flac",
+    "crow": "crow1.flac",
+    "finch": "finch.flac",
+    "sparrow": "sparrow.flac"
+  },
+  "gain_db": {
+    "hit": -9,
+    "flight": -8,
+    "peck": -11,
+    "death": -7
+  }
+}

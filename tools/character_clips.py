@@ -29,6 +29,28 @@ def path(t, keys):
 
 
 def export(motion, write):
+    def crawl(t):
+        # Low alternating pull. The supporting palm stays on the floor as
+        # the other hand reaches ahead. Counter-rotate the head to look up.
+        p = dict(motion.hands['open'])
+        a = math.tau*t
+        motion.hips(p, .025*math.sin(a), .212-motion.rest['Hips'][1], 0,
+                    82, 4*math.cos(a), 2*math.sin(a))
+        p['Spine'] = rotation(-13, -4*math.cos(a))
+        p['Chest'] = rotation(-11+2*math.cos(2*a), -5*math.sin(a))
+        p['Neck'] = rotation(-33)
+        p['Head'] = rotation(-24, 4*math.sin(a))
+        for side, sign in SIDES:
+            lift = max(0, sign*math.sin(a))**2
+            reach = sign*math.cos(a)
+            motion.reach(p, side+'Hand', (sign*(.28+.055*lift), .062+.108*lift, .4-.17*reach),
+                         (sign*.55,.17,.07), rotation(0,-sign*78,0))
+            p[side+'UpperLeg'] = rotation(-9+4*reach, 0, sign*(9+6*lift))
+            p[side+'LowerLeg'] = rotation(21+6*lift)
+            p[side+'Foot'] = rotation(-74)
+        return p
+
+    write('crawl', 1, samples(crawl))
     # Silhouette landmarks from naruto.mp4's side/front views, 0.00-0.50 s.
     # World thigh pitch, knee flexion and world foot pitch (degrees).
     # High knee -> forward reach -> compression -> push-off -> heel recovery.

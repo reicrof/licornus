@@ -146,3 +146,124 @@ pub fn run(args: []const Str) !void {
     while (keys.next()) |key| t.log("instances/batches {s}\n", .{key.*});
     t.log("median prop submission {d:.3} us\nmedian practice frame {d:.3} ms\n", .{ median(props.items), median(frames.items) });
 }
+
+pub fn profile(args: []const Str) !void {
+    if (args.len == 0 or !fs.contains(&.{ "tank_rumble", "frontline_arcade" }, args[0])) return error.ExpectedTankRumbleOrFrontline;
+    const game = args[0];
+    const tank = eq(game, "tank_rumble");
+    var runs: usize = if (tank) 3 else 1;
+    var logs: Str = "build/playtest-profiles";
+    var long = false;
+    var no_highlights = false;
+    var it: usize = 1;
+    while (it < args.len) : (it += 1) {
+        const arg = args[it];
+        if (eq(arg, "--long-drive")) {
+            long = true;
+            continue;
+        }
+        if (eq(arg, "--no-highlights")) {
+            no_highlights = true;
+            continue;
+        }
+        it += 1;
+        if (it >= args.len) return error.MissingArgument;
+        if (eq(arg, "--logs")) {
+            logs = args[it];
+        } else if (eq(arg, "--runs")) {
+            runs = try integer(args[it]);
+        } else if (eq(arg, "--app")) {
+            t.exe = try fs.absolute(args[it]);
+        } else return error.InvalidArgument;
+    }
+    if ((long and !tank) or runs == 0) return error.InvalidArgument;
+    if (long) logs = join(logs, "long-drive");
+    if (no_highlights) {
+        logs = join(logs, "no-highlights");
+        try t.env.put("LC_NO_TRACK", "1");
+    }
+    try fs.mkdir(logs);
+    const ticks: usize = if (long) 6000 else if (tank) 720 else 1500;
+    const controls: Str = if (long) "0:128,1:9,932:1,1062:5,1190:9,1672:5,1830:9" else if (tank) "0:128,1:9" else "0:41,1:9,154:1,300:33,301:1,664:33,665:1,940:33,941:1";
+    const baseline = try fs.arena.alloc(usize, ticks * runs);
+    t.log("sand dolls load_ms frame_ms p95_ms max_ms max_tick solve_ms doll_ms doll_max_ms rss_MiB marks bodies\n", .{});
+    for (0..@as(usize, if (tank) 1 else 4)) |flags| {
+        const sand = flags & 1;
+        const dolls = flags >> 1;
+        if (!tank) try t.env.put("LC_REVIEW_OPTIONS", fmt("1:{d},2:{d}", .{ sand, dolls }));
+        const loads = try fs.arena.alloc(f64, runs);
+        const times = try fs.arena.alloc(f64, runs * ticks);
+        var rss: usize = 0;
+        var max_tick: usize = 0;
+        var peak: f64 = 0;
+        var solve: f64 = 0;
+        var total: f64 = 0;
+        var physics: f64 = 0;
+        var phys_peak: f64 = 0;
+        var marks: usize = 0;
+        var bodies: usize = 0;
+        for (0..runs) |i| {
+            const prefix = fmt("{s}-{d}{d}-{d}", .{ game, sand, dolls, i });
+            const result = try measure("--smoke", join(logs, fmt("{s}.txt", .{prefix})), .{
+                .LC_REVIEW_PROFILE = "1",
+                .LC_REVIEW_GAME = game,
+                .LC_BOTS = "7",
+                .LC_REVIEW_TICK = fmt("{d}", .{ticks}),
+                .LC_REVIEW_STEPS = controls,
+                .LICORNUS_PROFILE = join(t.root, fmt("{s}.sav", .{prefix})),
+            });
+            rss = @max(rss, result.rss);
+            var rows = std.mem.tokenizeAny(u8, result.output, "\r\n");
+            var frame: usize = 0;
+            var activated = false;
+            while (rows.next()) |row| {
+                var cols = std.mem.tokenizeScalar(u8, row, ' ');
+                const tag = cols.next() orelse continue;
+                if (eq(tag, "activation")) {
+                    loads[i] = try number(cols.next());
+                    activated = fs.ends(row, "workers 1");
+                }
+                if (!eq(tag, "frame")) continue;
+                const tick = try integer(cols.next());
+                if (tick == 0) continue;
+                frame += 1;
+                try expect(frame == tick and frame <= ticks);
+                const k = i * ticks + frame - 1;
+                times[k] = try number(cols.next());
+                total += times[k];
+                if (times[k] > peak) {
+                    peak = times[k];
+                    max_tick = tick;
+                }
+                solve = @max(solve, try number(cols.next()));
+                for (0..4) |_| _ = cols.next();
+                const cost = try number(cols.next());
+                physics += cost;
+                phys_peak = @max(phys_peak, cost);
+                marks = @max(marks, try integer(cols.next()));
+                bodies = @max(bodies, @popCount(try integer(cols.next())));
+                const rng = try integer(cols.next());
+                if (flags == 0) baseline[k] = rng else try expect(baseline[k] == rng);
+            }
+            try expect(activated and frame == ticks);
+        }
+        if (!tank) try expect((marks != 0) == (sand != 0) and (bodies != 0) == (dolls != 0));
+        std.mem.sort(f64, times, {}, std.sort.asc(f64));
+        const n: f64 = @floatFromInt(times.len);
+        t.log("{d} {d} {d:.3} {d:.3} {d:.3} {d:.3} {d} {d:.3} {d:.3} {d:.3} {d:.3} {d} {d}\n", .{
+            sand,
+            dolls,
+            median(loads),
+            total / n,
+            times[95 * times.len / 100],
+            peak,
+            max_tick,
+            solve,
+            physics / n,
+            phys_peak,
+            @as(f64, @floatFromInt(rss)) / 1048576,
+            marks,
+            bodies,
+        });
+    }
+}

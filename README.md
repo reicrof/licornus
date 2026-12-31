@@ -14,19 +14,39 @@ Under **Customize → Materials**, **Metal I** and **Metal II** control the two 
 
 ## Play
 
-**F11** cycles through the compact frame/network panel in the top-right corner, wireframe and normal view. Offline diagnostics encode the complete game state plus the round, scene, scores, cosmetics, audio plans, physical falls and effects. Every bundled and newly packaged game gets a field serializer at build time. The total is an uncompressed baseline per peer including fragmentation and Fieldwork framing, before transport overhead or future deltas. Repackage older installed games with the current SDK to add their encoder. Estimated outgoing KB/s per peer uses snapshot bytes × 20 updates/s ÷ 1000; the panel marks this offline send rate as assumed.
+**F11** cycles through the compact frame/network panel in the top-right corner, wireframe and normal view. Offline diagnostics encode game state plus the round, scene, scores, cosmetics, audio plans, physical falls and effects. The scene includes the active canvas layer. Client-side sand trails stay local. Every bundled and newly packaged game gets a field serializer at build time. The total is an uncompressed baseline per peer including fragmentation and Fieldwork framing, before transport overhead or future deltas. Repackage older installed games with the current SDK to add their encoder. Estimated outgoing KB/s per peer uses snapshot bytes × 20 updates/s ÷ 1000; the panel marks this offline send rate as assumed.
 
 In a release directory, start `app/licornus` on macOS or Linux, or `app/licornus.exe` on Windows. Keep the adjacent `assets.zip`, engine resources, shaders, bundled games and licenses together. With the ZIP downloads, extract the application archive first. macOS uses Metal. Windows and Linux require a Vulkan driver.
 
+* Scroll the game selector and long instructions with the wheel or drag the scrollbar. Use arrow keys, Page Up/Down, Home and End to navigate the game list. Reduced motion makes wheel scrolling immediate.
 * **Quick Play** opens a shared tutorial with rules, controls and optional illustrated content when you pick a game. Click **Try controls** or its practice viewport to experiment; Esc returns focus to the tutorial; Tab also does so unless the game binds it. Change **Bot rivals** there to restart practice with the new roster. Press Enter while navigating the tutorial or **Start round** to play. Games can bind Enter inside focused practice and live gameplay. Games can opt into an opening cinematic on their first play per session. Repeat rounds skip it; Home or a new Party series resets that history. Esc pauses the match. Enter or **Skip** votes to skip an opening; a strict majority of connected human participants is required. Bots do not vote, so the current one-human host needs one vote. Required briefings still run. Replays can be skipped immediately.
 * **Party Mode** starts with the selected pool and a random first game. Set a target from 1 to 25 wins and choose random without repeats, voting without repeats, or voting with repeats. Rematches are optional. The host draws one vote uniformly from the player and bot votes. It counts only played rounds when refilling the pool. Each winner gets one point. Draws leave the scores alone.
 * Hold **Backspace** to rewind a live round, interactive practice or Playground. Release it to play from the selected moment. Pausing preserves the buffer. A restart, roster change or new round clears it.
 * **Settings** contains eight GameJam themes, a reduced motion preference, two volume controls and eleven key bindings. **Achievements** retains the local player's first unlock per game. The score screen can show the same badge again for any player.
 * A session records a Play of the Game when a game nominates a moment. Party champions can replay the top three in-memory clips from that series. Returning Home clears the reel.
 
+[GameJam port notes](docs/gamejam-ports.md) cover each game's source, tuning, differences from Unity, validation and asset import commands. Choose a game in Quick Play to see its controls and change the number of bots. *A Date With Her* retains the original mature illustrations. Keep this build private until the source media are cleared for distribution.
+
 | Game | Controls and objective |
 | --- | --- |
 | Quick Tap | Press Space or click the button. Your five charges refill one at a time. The last press at the target or the 60-second deadline wins. |
+| Ball Race | Roll with WASD or arrows. Brake by letting go. Reach the green center before your ball breaks. |
+| A Date With Her | Click or press 1–4 to answer. At 100 points, swim with WASD and boost with Space. |
+| Beer Miles | Hold E to brake and drink. Keep holding until empty. W moves and Shift walks. Finish the beer and run 500 m. |
+| PachiPachi | Pick with A/D and send with Space or Enter. Neighbors react away from the receiver, then toward them. |
+| DoubleDBounce | A/D steers, Space jumps. Collect hearts and stay on the springs. Steer rescue bubbles with WASD. |
+| Lord of the Forest | WASD moves, mouse turns and Space flies. Click to peck or eat. Charge a slam in the air. |
+| Ultimatron – Disc Arena | WASD moves, Shift sprints, Space double jumps and Q/E flips. Hold left to charge, release to throw, right to recall, middle or Ctrl to shield. |
+| VoidWars | WASD thrusts. Left fires, Space deflects, T teleports and E buys upgrades. Right fires the laser and Q drops a gravity bomb. |
+| VoidWars Teams | Set the number of teams and friendly fire before the round. Protect a shared base and spend team gold with the same controls as VoidWars. |
+| Outrace the Sun | Steer with A/D, brake with S. Aim and release left to use a weapon. Right uses the hook. |
+| Nerf War | Move with WASD, aim with the mouse and click to fire. Recover darts and collect special weapons at gold beacons. |
+| Mushroom Siege | Race to the flag with A/D, Space and Shift. Defenders deploy enemies, steer with WASD, click to use abilities and leave with Q. |
+| Roulette | Pick a card and drag it to the center. Space pulls the trigger. P banks points after a safe click. |
+| Frontline Arcade | Move with WASD, aim with the mouse and hold left to fire. F stabs, R reloads, Space rolls and G throws a grenade. |
+| Tank Rumble | Choose a tank with 1–3. Drive with WASD, aim with the mouse, fire with left and use a power-up with right. |
+| Midas Touch | WASD moves. Hold E as Midas to turn objects gold. As a worker, press E to grab or drop treasure. |
+| This is not a rip off (HotRope) | Tap Space or click to jump the rope. Release between jumps. R restarts practice. |
 | Dawnstone Keep | Use WASD or arrows to run and the mouse to turn. Space jumps or gets you back up. Click to push or use a held item. Right click or R also uses items. Pick up gold cubes to restock. P toggles the race status panel unless rebound. Left Shift starts a 1.5-second tackle with a 15-second cooldown. Freeze when watched or stay hidden behind tall cover. Jump golden waves and leave bomb circles. Reach the checkered line in 90 seconds. |
 | Ultimatron – Neon Rash | Automatic acceleration. A/D steer, W or left Shift boosts and Space lifts. Aim with the mouse or arrows, charge and release with LMB or F, recall with RMB or R, guard with S, C or middle mouse. After a wreck, Space cycles surviving riders. |
 
@@ -40,14 +60,14 @@ Dawnstone Keep uses the original GameJam guard recordings. Listen for three take
 
 ### Install Neon Rash
 
-The app ships with Quick Tap, Dawnstone Keep, Tag and the [Studio Playground](#try-playground). Extract the matching `neon_rash-<platform>.zip` into `app/installed`. The manifest must be at `app/installed/neon_rash/game.json`. A source build also leaves the ready-to-copy folder in `packages/neon_rash`.
+The app includes the bundled games and [Studio Playground](#try-playground). Neon Rash installs separately. Extract the matching `neon_rash-<platform>.zip` into `app/installed`. The manifest must be at `app/installed/neon_rash/game.json`. A source build also leaves the ready-to-copy folder in `packages/neon_rash`.
 
 ```sh
 cd build/linux-x64-release
 cp -a packages/neon_rash app/installed/
 ```
 
-Open **Quick Play** or **Party Mode** and click the two circular arrows in the upper right of the [game selector](docs/game-selector.png). Refresh keeps your current page and Party exclusions when those games are still available. The arena appears in Quick Play and Party Mode, and you can press **P** in Customize to see your rider on the bike. Return Home before removing or replacing the folder, then refresh again. Use only trusted packages. They execute native code inside the host process.
+Open **Quick Play** or **Party Mode** and click the two circular arrows in the upper right of the [game selector](docs/game-selector.png). Refresh keeps your scroll position and Party exclusions when those games are still available. The arena appears in Quick Play and Party Mode, and you can press **P** in Customize to see your rider on the bike. Return Home before removing or replacing the folder, then refresh again. Use only trusted packages. They execute native code inside the host process.
 
 ![The optional bike preview](docs/bike.png)
 
@@ -166,7 +186,7 @@ The build discovers `games/*/game.json`. Use `zig build -Dexternal=quick_tap` to
 
 ### Fieldwork SDK
 
-Use a matching Fieldwork SDK with `fw_asset_pack_start`, `tools/fieldwork-assets` and `tools/zig/asset_pack.zig` (Licornus SDK 6). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
+Use the [matching Fieldwork SDK](docs/fieldwork-integration.md#reproducing-this-build) with UI scrolling, surface overlays, `fw_asset_pack_start`, `tools/fieldwork-assets` and `tools/zig/asset_pack.zig` (Licornus SDK 6). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
 
 | Input | Override | Default |
 | --- | --- | --- |

@@ -17,6 +17,29 @@ fn verify(vars: anytype, needle: Str) !void {
 fn profile(name: Str) Str {
     return join(t.root, fmt("{s}.sav", .{name}));
 }
+fn fieldNumber(row: Str, key: Str) !usize {
+    const start = (std.mem.find(u8, row, key) orelse return error.MissingStat) + key.len;
+    return std.fmt.parseInt(usize, row[start .. std.mem.findAnyPos(u8, row, start, " \r\n") orelse row.len], 10);
+}
+fn focus() !void {
+    var initial: ?Str = null;
+    for (0..2) |i| {
+        const dest = join(t.root, fmt("focus-{d}", .{i}));
+        try fs.mkdir(dest);
+        if (i == 1) try t.env.put("LC_REVIEW_REFOCUS", "1");
+        defer _ = t.env.swapRemove("LC_REVIEW_REFOCUS");
+        _ = try smoke(.{
+            .LC_REVIEW_GAME = "quick_tap",
+            .LC_REVIEW_CATALOG = "310",
+            .LC_CAPTURE_DIR = dest,
+            .LICORNUS_PROFILE = join(dest, "focus.sav"),
+        });
+        const bytes = try fs.read(join(dest, (try fs.list(dest, ".rgba"))[0]));
+        try expect(bytes.len > 0);
+        if (initial) |previous| try expect(eq(previous, bytes));
+        initial = bytes;
+    }
+}
 fn studio(rig: Str, base: Str) !void {
     try fs.mkdir(join(t.root, "reload"));
     try verify(.{
@@ -38,6 +61,15 @@ fn studio(rig: Str, base: Str) !void {
     try verify(.{ .LC_LASER = "1", .LICORNUS_EXPORT_DIR = join(t.root, "laser") }, "Laser smoke passed");
     _ = try smoke(.{ .LC_CAP = "1" });
     _ = try smoke(.{ .LC_THEMES = "1" });
+    if (fs.exists(join(t.app, "bundled/dating_sim"))) _ = try smoke(.{
+        .LC_REVIEW_GAME = "dating_sim",
+        .LC_REVIEW_TICK = "55",
+        .LC_REVIEW_FAST = "1",
+        .LC_REVIEW_PAUSE = "1",
+        .LC_REVIEW_HOVER = "18",
+        .LC_REVIEW_THEME = "3",
+        .LICORNUS_PROFILE = profile("pause"),
+    });
     _ = try smoke(.{ .LC_LOOKS = "1" });
     t.log("PASS  Studio reload and saves, Playground, laser, themes and wardrobe\n", .{});
 }
@@ -49,6 +81,12 @@ fn flow() !void {
     const blood = join(t.app, "assets/effects/blood.png");
     const sheet = try fs.read(blood);
     try fs.remove(blood);
+    _ = try smoke(.{
+        .LC_REVIEW_GAME = "dawnstone_keep",
+        .LC_REVIEW_TICK = "451",
+        .LC_REVIEW_INTRO = "1",
+        .LICORNUS_PROFILE = profile("hazard"),
+    });
     try verify(.{ .LC_FLOW = "1", .LC_NO_BLOOD = "1", .LICORNUS_PROFILE = profile("bare") }, success);
     _ = try smoke(.{ .LC_LASER = "1", .LICORNUS_EXPORT_DIR = join(t.root, "bare-laser") });
     try fs.write(blood, sheet);
@@ -84,6 +122,23 @@ fn decals() !void {
     t.log("PASS  Expression previews and decal save, reload and corrupt-file fallback\n", .{});
 }
 pub fn run() !void {
+    if (fs.exists(join(t.app, "bundled/tank_rumble"))) {
+        const dir = join(t.root, "effects");
+        try fs.mkdir(dir);
+        const output = try smoke(.{
+            .LC_REVIEW_GAME = "tank_rumble",
+            .LC_BOTS = "5",
+            .LC_REVIEW_STEPS = "0:8,300:9",
+            .LC_REVIEW_TICK = "815",
+            .LC_REVIEW_FAST = "1",
+            .LC_REVIEW_EFFECTS = "1",
+            .LC_CAPTURE_DIR = dir,
+            .LICORNUS_PROFILE = profile("tank"),
+        });
+        const stats = output[std.mem.find(u8, output, "effects volumes=") orelse return error.MissingStats ..];
+        try expect(try fieldNumber(stats, "volumes=") > 0 and try fieldNumber(stats, "decals=") > 0 and try fieldNumber(stats, "dropped=") == 0);
+    }
+    try focus();
     try verify(.{ .LC_STANDUP = "1", .LICORNUS_EXPORT_DIR = join(t.root, "standup") }, "Stand up toolbar smoke passed");
     for ([_]Str{ "quick_tap", "dawnstone_keep" }) |id| try verify(.{
         .LC_TUTORIAL_VIEW = id,
@@ -93,7 +148,15 @@ pub fn run() !void {
         .LC_REWIND_TEST = id,
         .LICORNUS_PROFILE = profile("rewind"),
     }, fmt("Live rewind passed for {s}", .{id}));
-    t.log("PASS  Tutorial scroll and live rewind\n", .{});
+    try verify(.{
+        .LC_REVIEW_GAME = "dawnstone_keep",
+        .LC_REVIEW_TICK = "900",
+        .LC_REVIEW_STEPS = "0:8,90:0",
+        .LC_BOTS = "5",
+        .LC_REVIEW_SAND_REWIND = "1",
+        .LICORNUS_PROFILE = profile("sand"),
+    }, "Sand rewind passed");
+    t.log("PASS  Effects, focus recovery, tutorial scroll, live rewind and sand replay\n", .{});
     const rig = join(t.app, "assets/characters/humanoid.glb");
     const base = try fs.read(rig);
     try studio(rig, base);

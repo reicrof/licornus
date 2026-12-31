@@ -4,8 +4,7 @@ void preview(fw_game_t *g) {
     App *a = g->state;
     a->colors[0] = palette[a->profile.value[PLAYER_COLOR]];
     a->round.color[0] = a->colors[0];
-    a->round.metal[0] = palette[a->profile.value[METAL1]];
-    a->round.metal[1] = palette[a->profile.value[METAL2]];
+    round_metals(a, a->round.metal);
     a->round.logo = a->profile.value[LOGO];
     prepare(g, 1);
 }
@@ -77,12 +76,11 @@ void reset_round(fw_game_t *g, bool practice, unsigned seed) {
                          .dt = FW_TICK_DT,
                          .audio = a->audioFrame};
     memcpy(a->round.color, a->colors, sizeof a->colors);
-    for (int j = 0; j < 2; j++) {
-        a->round.metal[j] = palette[a->profile.value[METAL1 + j]];
-    }
+    round_metals(a, a->round.metal);
     a->round.logo = a->profile.value[LOGO];
     a->orbitDrag = false;
     a->roundTicks = 0;
+    a->clientSand = (ClientSand){0};
     controls_clear(a);
     if (practice && i->game->practice.mode != LC_GAME_PRACTICE) {
         a->scene = (LcScene){0};
@@ -212,9 +210,12 @@ void countdown(fw_game_t *g) { preparation_start(g); }
 static void reward(App *a) {
     LcRound *r = &a->round;
     Item *i = current(a);
-    if (r->winner >= 0 && r->winner < (int)r->count) {
-        if (++a->wins[r->winner] >= a->target && a->party) {
-            a->champion = r->winner;
+    unsigned winners = lc_winners(r);
+    for (unsigned j = 0; j < r->count && j < LC_PLAYERS; ++j) {
+        if (winners & (1u << j)) {
+            if (++a->wins[j] >= a->target && a->party && a->champion < 0) {
+                a->champion = (int)j;
+            }
         }
     }
     if (r->badges & 1) {
@@ -344,6 +345,9 @@ void after(App *a) {
 void draw_round(App *a) {
     memset(&a->scene, 0, sizeof a->scene);
     draw_with_falls(current(a)->game, a->state, &a->round, &a->scene, fall_motion(a));
+    if (current(a)->sandEvents) {
+        sand_present(&a->clientSand, &a->scene);
+    }
     if (a->scene.boxes > LC_BOXES) {
         a->scene.boxes = LC_BOXES;
     }
@@ -355,14 +359,15 @@ void sample_round(App *a) {
     bool stepped = r->winner == -1;
     if (stepped) {
         r->sound[0] = 0;
+        r->sources = r->loops = 0;
         step_with_falls(i->game, a->state, r, fall_motion(a));
-        round_sounds(a);
         r->tick++;
         r->time = r->tick * r->dt;
     }
     controls_consume(a);
     draw_round(a);
     if (stepped) {
+        round_sounds(a);
         submit_cues(a);
     }
     if (a->scene.boxes > LC_BOXES) {
@@ -431,11 +436,12 @@ void update(fw_game_t *g, bool paused) {
         if (a->round.winner != -1) {
             audio_stop_tracks(a);
             reward(a);
+            a->sessionTab = a->party;
             current(a)->played = true;
             a->play = -1;
             a->frame = 0;
             a->screen = a->best.frames ? PLAYBACK : RESULT;
-            if (a->round.winner == 0) {
+            if (lc_winners(&a->round) & 1) {
                 play_feedback(a, a->win);
             }
         } else {
@@ -451,7 +457,7 @@ void update(fw_game_t *g, bool paused) {
             } else {
                 memset(&a->fallFrame, 0, sizeof a->fallFrame);
             }
-            a->scene = h->frames[a->frame++];
+            replay_scene(&a->scene, h->frames, h->sand, a->frame++);
             break;
         }
         if (a->play >= 0 && a->play < 2 && a->reel[a->play + 1].frames) {

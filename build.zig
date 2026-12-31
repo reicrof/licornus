@@ -41,6 +41,8 @@ fn files(b: *Build, root: Str, kind: std.Io.File.Kind, suffix: Str) ![]const Str
 fn requireSdk(b: *Build, step: *Build.Step, sdk: Str) void {
     for ([_][2]Str{
         .{ "overlays.h", "fw_overlays_t" },
+        .{ "ui.h", "fw_ui_scroll_clip" },
+        .{ "surface_layer.h", "fw_overlays_t overlays" },
         .{ "snapshot.h", "fw_snapshot_begin" },
         .{ "recovery.h", "fw_recovery_align" },
         .{ "ragdoll.h", "fw_ragdoll_pose_shapes" },
@@ -297,7 +299,7 @@ fn ruleTest(b: *Build, group: *Build.Step, name: Str, sources: []const Str, sdk:
 
 fn rules(b: *Build, sdk: Str) !*Build.Step {
     const group = b.step("test-rules", "Check host components and discovered game rules");
-    for ([_]Str{ "pregame", "audio", "controller" }) |name| {
+    for ([_]Str{ "pregame", "audio", "replay_scene", "controller" }) |name| {
         const source = if (eq(name, "controller")) "src/runtime.c" else b.fmt("src/{s}.c", .{name});
         ruleTest(b, group, name, &.{ source, b.fmt("tests/{s}.c", .{name}) }, if (eq(name, "audio")) sdk else null);
     }
@@ -425,6 +427,7 @@ pub fn build(b: *Build) !void {
         .{ "test-discovery", "Rebuild disposable source trees with different games" },
         .{ "test-animations", "Check authored motion and contacts" },
         .{ "test-export", "Verify wardrobe parts and cumulative GLB exports" },
+        .{ "profile", "Profile a scripted playtest with -- tank_rumble or -- frontline_arcade" },
         .{ "measure", "Measure the offscreen runtime and catalog" },
     }) |desc| {
         const name = desc[0];
@@ -462,7 +465,9 @@ pub fn build(b: *Build) !void {
         } else if (!contains(&.{ "test-discovery", "test-animations" }, name)) {
             test_run.step.dependOn(&product.step);
         }
-        if (eq(name, "measure")) test_run.addArgs(&.{ b.fmt("{d}", .{art}), if (populate) "populate" else "normal" }) else test_run.addArg(capture);
+        if (eq(name, "profile")) {
+            if (b.args) |args| test_run.addArgs(args);
+        } else if (eq(name, "measure")) test_run.addArgs(&.{ b.fmt("{d}", .{art}), if (populate) "populate" else "normal" }) else test_run.addArg(capture);
         offscreen(test_run);
         const group = b.step(name, desc[1]);
         group.dependOn(&test_run.step);

@@ -2,11 +2,19 @@
 
 ## Reproducing this build
 
-Use the [matching Fieldwork SDK](../README.md#fieldwork-sdk) with offline F11 snapshots, the synchronized audio APIs and pose capture support. The engine plugin ABI is 87 and the Licornus ABI is 6.
+Use [Fieldwork `560464e`](https://github.com/reicrof/fieldwork/commit/560464e9995bfb6df7b95494a451d481cb529040) from `main`. This revision includes packed assets, scroll clipping, overlays for displaced surfaces, F11 snapshots, synchronized audio and pose capture. It uses engine plugin ABI 87 and Licornus ABI 6.
 
-The initial integration snapshot lives in `build/fieldwork-baseline/integration.patch`. Its accompanying `baseline.json` records the SDK hashes before keyboard list support. Both this snapshot and the subsequent `list-navigation.patch` predate the UI atlas. Use the current integration worktree for the matching renderer, headers and shaders. These generated files stay outside Git and the release archives. The UI and binding tests passed in normal and sanitizer runs.
+To create a separate worktree, run these commands in a Fieldwork clone with `origin` pointing to the Fieldwork repository.
 
-Build with Zig 0.16.0 using the [source build instructions](../README.md#build-from-source). Both integrated SDKs disable the sample project and networking. Include the optional CJK font pack with `-Dcjk=true` on both platforms to retain player name coverage. Use the libraries and shaders for the target platform together.
+```sh
+git fetch origin main
+git worktree add --detach ../fieldwork-licornus 560464e9995bfb6df7b95494a451d481cb529040
+export FIELDWORK_TREE="$(cd ../fieldwork-licornus && pwd)"
+```
+
+Return to the Licornus checkout in the same shell and follow the [SDK build commands](../README.md#fieldwork-sdk) for Zig 0.16.0. Build the libraries, headers and shaders for each target from this same tree with the CJK font pack enabled, the sample disabled and networking disabled.
+
+The selector and tutorial each keep a Fieldwork scroll state. The host draws only the visible catalog rows, clips their artwork and hit regions together, and reserves a separate strip for the countdown digits. The tutorial scrolls independently of the interactive practice viewport and fixed controls. See the Fieldwork interface guide for `fw_ui_scroll_update`, `fw_ui_scroll_event` and `fw_ui_scroll_clip`.
 
 Fieldwork main supplies independent rotation tracks, skinned overlays, Unicode names, keyboard list navigation, metallic UI controls, the color UI atlas, accelerated skinned picking, pose isolation and transformation for detached limbs, and round-scoped rewind.
 
@@ -15,8 +23,6 @@ Fieldwork main supplies independent rotation tracks, skinned overlays, Unicode n
 Fieldwork provides `fw_audio_load_async`, clip status/duration, per-bus mixer clocks, scheduled stereo playback, playhead queries and seeking. Worker decode publishes only on the main thread and is joined before mixer close. Scheduled starts and seek/query are protected by the existing mixer lock; pause freezes the bus clock as well as its voices. `fw_audio_pause` sets all buses under one lock, preserving their relative clocks. Scheduled playback takes one `fw_audio_schedule_t` value with named start/offset/gain/pitch/loop fields. Omitted pitch defaults to 1; zero gain means mute. Initial pitch (0.25–4) applies to late catch-up before publication; rebuild the SDK and host together. Fieldwork has no preparation, minigame, tutorial or voting policy.
 
 Licornus adapts those primitives in `src/audio.c`: required-resource readiness, optional background loading, four value-only transport slots sharing one mixer anchor per reconciliation, active sample-version duration, drift correction, user volume and phase/rewind policy. `src/preparation.c` owns the independent preflight instance and publishes only validated settings/guide changes. See [authoring](authoring.md#synchronized-audio) and the [acceptance matrix](acceptance.md).
-
-The full consolidated handoff patch and source fingerprints are kept at `build/fieldwork-baseline/consolidated.patch` and `consolidated.json`. The earlier audio-only `synchronized-audio.patch` is historical and excludes the integration work. Keep the engine source changes with the engine when committing. Build the native SDK with `-Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast`; the existing Windows SDK must be rebuilt from the same sources before a Windows app build.
 
 Engine regression commands, run from that worktree:
 
@@ -58,9 +64,13 @@ Hold **Backspace** to move backward through a live round, interactive practice o
 
 `src/history.c` owns the Fieldwork world root. The game receives its usual zeroed state block from the level arena. The host saves the round, clocks, random state, scene, pending cue slots and the poses needed to release a moving actor. Fieldwork restores its particle and decal pools and the live ragdoll solver, including the contacts and velocities of detached parts. On a jump Licornus resolves level addresses, reconnects avatar bindings, stops obsolete effects and speech, and rebuilds held controls from current input. Loaded packages, profile changes, party results, music and renderer handles stay outside the world.
 
-The separate highlight tracks hold up to 180 ticks of scenes and solved poses per clip. Fieldwork trims later samples when play branches. Licornus discards future nominations and keeps two previous best clips for undo. A jump beyond that clip cache can lose an older highlight. The host then waits for a higher-ranked nomination instead of attaching an unrelated scene to the old score. Clips from completed party rounds survive a rewind within the current round.
+The client assembles sand from each fixed tick’s footprint, sliding-object and blast commands. Solver contacts join the surface after physics. The materialized scene is part of the ordinary local checkpoint. Restoring it also restores the client’s working journals, including in-place extensions of earlier strokes. Keep these effects out of multiplayer state. There is no network transport in this build.
 
-`zig build test -Doptimize=ReleaseFast -Drender` runs the offscreen regression cases. They compare game state, round data, scene and poses after resimulation, check a held rewind and release, cut a falling character, move the world to a fresh allocation and verify package unload clears history. The game ABI is 6.
+`src/replay_scene.c` omits all sand journals from the fixed Fieldwork sample. A bounded local log uses the same completed sample numbers. It retains the state just before its oldest edit and only changed four-byte words after that. Each nominated clip owns its sparse first surface and subsequent edits, so sampling a frame in any order cannot change another clip. The first new sample on a branch replaces the discarded future. Games without sand allocate no change log. Older modules that supply their own complete journals use the same recording path.
+
+The separate highlight tracks hold up to 180 ticks of scenes and solved poses per clip. The host copies three samples per live tick for each pending candidate, oldest first, ahead of eviction from Fieldwork’s 181-slot ring. It copies pose samples only when the scene needs them and finishes a winning clip before playback. See the [load and frame measurements](playtest-plans.md#a-separate-hitch-during-gameplay). Fieldwork trims later samples when play branches. Licornus discards future nominations and keeps two previous best clips for undo. A jump beyond that clip cache can lose an older highlight. The host then waits for a higher-ranked nomination instead of attaching an unrelated scene to the old score. Clips from completed party rounds survive a rewind within the current round.
+
+`zig build test -Doptimize=ReleaseFast -Drender` runs the offscreen regression cases. They compare game state, round data, scene and poses after resimulation, check a held rewind and release, cut a falling character, move the world to a fresh allocation and verify package unload clears history. The sand probe also rewinds across a live detonation and checks the particle count and both sides of the cut in the resulting highlight.
 
 ## Linux measurements
 

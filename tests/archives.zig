@@ -99,7 +99,7 @@ pub fn run() !void {
         try expect(!fs.exists(join(t.app, name)));
         try expect(try fs.size(join(data, name)) > 0);
     }
-    for ([_]Str{ "part", "pbr_part", "probe_part", "practice" }) |name| {
+    for ([_]Str{ "part", "pbr_part", "probe_part", "practice", "halo" }) |name| {
         const path = fmt("shaders/{s}.frag{s}", .{ name, target.shaderExt() });
         try expect(target.validShader(try fs.read(join(t.app, path))));
     }
@@ -117,6 +117,7 @@ pub fn run() !void {
     const cold = try t.play("--catalog", .{ .FW_ASSET_TRACE = "1" });
     try t.assertText(cold, "assets: extracted");
     try t.assertText(cold, fmt("Catalog: {d} games", .{count}));
+    try expect(t.count(cold, " available") == count);
     try t.probe("--catalog", .{ .FW_ASSET_TRACE = "1" }, "assets: cached");
     try t.probe("--test", .{ .LC_ONLY = "quick_tap" }, "Finished quick_tap");
     try fs.move(join(t.root, "neon_rash"), join(t.installed, "neon_rash"));

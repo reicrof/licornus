@@ -2,6 +2,15 @@
 #include <fieldwork/paths.h>
 _Static_assert(sizeof(Profile) == 123080,
                "LIC01 requires an explicit migration if its saved layout changes");
+enum { METAL_BASE = 11, METAL_TRIM = 1 };
+void round_metals(App *a, unsigned out[2]) {
+    const Item *item = current(a);
+    for (unsigned i = 0; i < 2; ++i) {
+        int index = a->profile.value[METAL1 + i];
+        bool standard = index == (i ? METAL_TRIM : METAL_BASE);
+        out[i] = item && item->ion && standard ? 0x2e3540 : palette[index];
+    }
+}
 void load(App *a) {
     Profile *p = &a->profile;
     *p = (Profile){.signature = "LIC01",
@@ -12,8 +21,8 @@ void load(App *a) {
                              [SKIN] = 1,
                              [EYES] = 14,
                              [HAIR_COLOR] = 13,
-                             [METAL1] = 11,
-                             [METAL2] = 1,
+                             [METAL1] = METAL_BASE,
+                             [METAL2] = METAL_TRIM,
                              [FABRIC1] = 10,
                              [FABRIC2] = 2,
                              [LEATHER1] = 13,

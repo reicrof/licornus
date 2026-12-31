@@ -267,6 +267,35 @@ float doll_pose_floor(const fw_ragdoll_rig_t *rig, const fw_pose_t *pose) {
     return y;
 }
 
+void doll_drag(Ragdolls *d, fw_ragdoll_id_t id, SandDrag *drag, const LcSand *sand) {
+    if (!(sand->width > 0)) {
+        return;
+    }
+    fw_debris_shape_t shapes[FW_RAGDOLL_PARTS];
+    unsigned count = fw_ragdoll_shapes(d->world, id, shapes, ARRAY(shapes));
+    for (unsigned i = 0; i < count && i < ARRAY(shapes); ++i) {
+        unsigned *cursor = &drag->cursor[i];
+        fw_vec3_t point = bottom(&shapes[i].shape);
+        if (fabsf(point.y - sand->center.y) > .035f) {
+            *cursor = 0;
+            continue;
+        }
+        LcXZ at = {point.x, point.z}, from = at;
+        if (*cursor && d->tracks.sequence - *cursor < LC_SAND_TRACKS) {
+            const LcSandTrack *last = &d->tracks.ring[(*cursor - 1) % LC_SAND_TRACKS];
+            LcXZ p = {sand->center.x + .01f * last->bx, sand->center.z + .01f * last->bz};
+            float gap = lc_dist(p, at);
+            if (gap < .065f) {
+                continue; // A sleeping body should not refresh the sand every tick.
+            }
+            if (gap < .85f) {
+                from = p;
+            }
+        }
+        lc_sand_track(sand, &d->tracks, cursor, sand->tick, LC_TRACK_DRAG, from, at);
+    }
+}
+
 static void bleed(Ragdolls *d, Limb *p, LcScene *scene, unsigned tick) {
     fw_vec3_t at;
     if (!fw_ragdoll_center(d->world, p->id, &at)) {
@@ -307,6 +336,7 @@ void dolls_step(Ragdolls *d, LcScene *s, unsigned tick) {
             retire(d, j);
             continue;
         }
+        doll_drag(d, p->id, &p->drag, &s->sand);
         if (s->bloodyCuts && !p->landed) {
             bleed(d, p, s, tick);
         }
@@ -320,6 +350,9 @@ void dolls_publish(const Ragdolls *d, LcScene *s, FallFrame *frame, unsigned tic
     memset(frame->limb, 0, sizeof frame->limb);
     s->markTick = tick;
     s->marks = d->stains;
+    if (s->sand.width) {
+        s->bodyTracks = d->tracks;
+    }
     for (unsigned j = d->count; j && s->fragments < LC_FRAGMENTS; --j) {
         const Limb *limb = d->limb + j - 1;
         fw_ragdoll_snapshot_t *pose = frame->limb + s->fragments;

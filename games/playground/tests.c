@@ -52,6 +52,19 @@ int main(void) {
     assert(frame.falling == 1 && frame.hidden[0] == (1u << LC_RIGHT_LEG));
     assert(frame.separation[0].regions == frame.hidden[0]);
 
+    for (int t = 0; t < 60; t++) {
+        advance(&game, &r);
+    }
+    r.pressed = ACTION;
+    advance(&game, &r);
+    float recoverAt = p->distance;
+    for (int t = 0; t < (int)ceilf(LC_RECOVERY_SECONDS / r.dt) + 16; ++t) {
+        advance(&game, &r);
+    }
+    frame = (LcScene){0};
+    draw(&game, &r, &frame);
+    assert(!frame.actorPitch[0] && !strcmp(frame.actor[0].clip, "crawl") && !frame.falling);
+    assert(p->distance > recoverAt && frame.hidden[0] == (1u << LC_RIGHT_LEG));
     // Tackle the first walking bot from the starting position.
     r = (LcRound){.capabilities = LC_CHARACTER_ALL,
                   .count = 2,
