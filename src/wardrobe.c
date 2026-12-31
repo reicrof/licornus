@@ -359,6 +359,13 @@ bool prepare(fw_game_t *g, unsigned count) {
         Avatar *v = &a->avatar[j];
         a->avatars++;
         Appearance bot = a->profile.look;
+        if (a->online) {
+            /* Until appearance invitations are added, every peer builds the
+             * same small deterministic wardrobe from its installed assets. */
+            bot = (Appearance){0};
+            bot.value[BODY] = j % 2;
+            bot.value[PLAYER_COLOR] = j % 16;
+        }
         if (j) {
             bot.value[OUTFIT] = 0;
             bot.value[HAIR] = j * 7 % 32 + 1;

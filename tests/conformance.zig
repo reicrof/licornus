@@ -146,8 +146,8 @@ fn compatibility(module: Str, binary: Str) !void {
     try fs.tree(join(t.kit, "include"), legacy, &.{});
     const header = join(legacy, "licornus/game.h");
     const current = try fs.read(header);
-    for (1..6) |version| {
-        try fs.write(header, try t.replace(current, "#define LC_API 6", fmt("#define LC_API {d}", .{version})));
+    for (1..7) |version| {
+        try fs.write(header, try t.replace(current, "#define LC_API 7", fmt("#define LC_API {d}", .{version})));
         try library(legacy, "tests/walker.c", binary, false);
         try t.assertText(try t.command(&.{ t.exe, "--conformance" }, .{}, true, null), "Incompatible game interface");
         try t.put(req, "licornusApi", version);
@@ -155,7 +155,7 @@ fn compatibility(module: Str, binary: Str) !void {
         try t.probe("--catalog", .{}, fmt("needs SDK {d}", .{version}));
         try fs.write(installed, original);
     }
-    try t.put(req, "licornusApi", 6);
+    try t.put(req, "licornusApi", 7);
     var prior: Str = current;
     for ([_][2]Str{
         .{ "    // Recovery is presentation,", "} LcScene;" },
@@ -189,7 +189,7 @@ fn compatibility(module: Str, binary: Str) !void {
     try t.probe("--test", .{ .LC_ONLY = "walker" }, "Finished walker");
     try fs.write(binary, bytes);
     try fs.write(installed, original);
-    t.log("PASS  Runtime sizes, ABI 1–5 rejection and shorter Runtime 1 prefix\n", .{});
+    t.log("PASS  Runtime sizes, ABI 1–6 rejection and shorter Runtime 1 prefix\n", .{});
 }
 
 pub fn run() !void {

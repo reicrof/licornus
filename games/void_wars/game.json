@@ -10,7 +10,7 @@
   "distribution": "bundled",
   "mediaCollection": "void_wars",
   "requires": {
-    "licornusApi": 6,
+    "licornusApi": 7,
     "features": ["canvas.plot", "canvas.neon", "scene.bloom", "scene.emission", "media.collections", "scene.volumes", "scene.particles"],
     "assets": [
       "bankImage.p00",

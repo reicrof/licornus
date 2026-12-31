@@ -11,6 +11,8 @@ pub fn main(process: std.process.Init) !void {
     if (fs.eq(step, "test-discovery")) return @import("discovery.zig").run();
     if (fs.eq(step, "test-export")) return @import("export.zig").run(args[8], args[9]);
     if (fs.eq(step, "test-animations")) return @import("animations.zig").run();
+    if (fs.eq(step, "test-network") or fs.eq(step, "test-packets") or fs.eq(step, "test-online"))
+        return @import("network.zig").run(step, args[8..]);
     try t.disposable();
     if (fs.eq(step, "test-snapshots")) {
         const packages = t.join(t.out, "packages");

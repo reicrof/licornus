@@ -221,7 +221,7 @@ int main(void) {
     }
     assert(objects > 1300 && objects <= 4096);
     setup(8);
-    assert(!lc_loop_at(&r, 12, "car", (LcVec){0}, 1, 10, 1, 1));
+    assert(!lc_loop_at(&r, LC_PLAYERS, "car", (LcVec){0}, 1, 10, 1, 1));
     assert(!lc_loop_at(&r, 0, "car", (LcVec){0}, 1, 10, 1, NAN));
     for (int i = 1; i < 8; i++) {
         g.p[i].pos = offset(g.p->pos, 0, 50 - i * 5);

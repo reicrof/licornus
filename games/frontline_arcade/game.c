@@ -245,7 +245,7 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     battlefield(g, r, s, -1);
     display(g, r, s);
 }
-LC_GAME(.id = "frontline_arcade", .actor_capacity = LC_PLAYERS, .configure = configure,
+LC_GAME(.id = "frontline_arcade", .actor_capacity = ACTOR_BUDGET, .configure = configure,
         .tutorial = tutorial, .state_size = sizeof(Battle), .bindings = bindings, .initialize = initialize,
         .step = step, .draw = draw, .practice = {.mode = LC_GAME_PRACTICE},
         .cinematic = {.policy = LC_FIRST_PER_SESSION, .timing = timing, .draw = intro},

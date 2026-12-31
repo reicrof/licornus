@@ -1,10 +1,13 @@
 #include <licornus/game.h>
 typedef struct {
-    int charges, taps, sequence, streak, best;
+    // At most 15 * LC_PLAYERS taps, and five charges per seat.
+    uint8_t charges;
+    uint16_t taps, sequence, streak, best;
     float next, press, think, trail[5];
 } Player;
 typedef struct {
-    int target, hits, last, capOwner, contacts;
+    uint16_t target, hits, contacts;
+    uint8_t last, capOwner;
     float interval, endTime, reveal;
     bool locked;
     unsigned screams[12];
@@ -24,7 +27,7 @@ static void lock(Counter *c, LcRound *r) {
                                     1.3300000f, 0.8400000f, 0.6848542f, 1.2798125f, 1.5930000f, 1.6658750f};
     for (unsigned j = 1; j < r->count; ++j) {
         float finish =
-            door_at(j, r->count) + doorDuration + fmaxf(fallDuration, lengths[c->screams[j - 1]]);
+            door_at(j, r->count) + doorDuration + fmaxf(fallDuration, lengths[c->screams[(j - 1) % 12]]);
         c->reveal = fmaxf(c->reveal, finish);
     }
     lc_sound(r, "door");
@@ -38,7 +41,7 @@ static void ending(const Counter *c, LcRound *r) {
         }
         if (lc_crossed(t, doorDuration, r->dt)) {
             char cue[12];
-            snprintf(cue, sizeof cue, "cry%u", c->screams[j - 1]);
+            snprintf(cue, sizeof cue, "cry%u", c->screams[(j - 1) % 12]);
             lc_sound(r, cue);
         }
         if (lc_crossed(t, doorDuration + fallDuration, r->dt)) {
@@ -62,7 +65,8 @@ static void initialize(void *data, LcRound *r, const LcPregameContext *context) 
         c->player[i] = (Player){.charges = 5, .press = -1, .think = .55f + .001f * lc_rand(r, 1200)};
     }
 }
-static void results(const Counter *c, LcRound *r) {
+static void statistics(const void *state, LcRound *r) {
+    const Counter *c = state;
     for (unsigned i = 0; i < r->count; ++i) {
         const Player *p = c->player + i;
         lc_stat(r, i, 0, "Taps landed", "%d", p->taps);
@@ -70,6 +74,9 @@ static void results(const Counter *c, LcRound *r) {
         lc_stat(r, i, 2, "Final tap", "%d / %d", p->sequence, c->target);
         lc_stat(r, i, 3, "Best streak", "%d", p->best);
     }
+}
+static void results(const Counter *c, LcRound *r) {
+    statistics(c, r);
     // Only the decisive tap wins. Total taps do not determine placement.
     lc_win(r, c->hits ? c->last : -2);
 }
@@ -108,10 +115,10 @@ static void step(void *data, LcRound *r) {
         unsigned i = (start + j) % r->count;
         Player *p = &c->player[i];
         while (p->charges < 5 && r->time >= p->next) {
-            p->charges++;
+            p->charges = p->charges + 1;
             p->next += c->interval;
         }
-        LcInput input = i ? bot(p, r->time) : lc_input(r);
+        LcInput input = lc_player_bot(r, i) ? bot(p, r->time) : lc_player_input(r, i);
         if (!(input.pressed & ACTION)) {
             continue;
         }
@@ -119,18 +126,20 @@ static void step(void *data, LcRound *r) {
         if (!p->charges || r->time - p->press < pressDuration) {
             continue;
         }
-        if (p->charges-- == 5) {
+        if (p->charges == 5) {
             p->next = r->time + c->interval;
         }
+        p->charges = p->charges - 1;
         p->press = r->time;
         p->trail[p->taps % 5] = r->time;
-        p->taps++;
+        p->taps = p->taps + 1;
         p->streak = p->sequence == c->hits ? p->streak + 1 : 1;
         if (p->streak > p->best) {
             p->best = p->streak;
         }
         c->last = (int)i;
-        p->sequence = ++c->hits;
+        c->hits = c->hits + 1;
+        p->sequence = c->hits;
         if (c->hits == c->target) {
             if (p->taps == 1) {
                 lc_badge(r, i);
@@ -145,6 +154,28 @@ static void step(void *data, LcRound *r) {
 
 #include "stage.h"
 
+/* Rendering needs budgets and tap history; bot thinking stays on the authority. */
+static const LcNetField round_fields[] = {
+    LC_NET_FIELD(Counter, target, U16), LC_NET_FIELD(Counter, hits, U16),
+    LC_NET_FIELD(Counter, last, U8), LC_NET_FIELD(Counter, capOwner, U8), LC_NET_FIELD(Counter, reveal, F32),
+    LC_NET_FIELD(Counter, interval, F32),
+    LC_NET_FIELD(Counter, endTime, F32), LC_NET_FIELD(Counter, locked, BOOL)
+};
+static const LcNetField player_fields[] = {
+    LC_NET_FIELD(Player, charges, U8), LC_NET_FIELD(Player, taps, U16),
+    LC_NET_FIELD(Player, sequence, U16), LC_NET_FIELD(Player, best, U16),
+    LC_NET_FIELD(Player, next, F32), LC_NET_FIELD(Player, press, F32),
+    LC_NET_FIELD(Player, trail[0], F32), LC_NET_FIELD(Player, trail[1], F32),
+    LC_NET_FIELD(Player, trail[2], F32), LC_NET_FIELD(Player, trail[3], F32),
+    LC_NET_FIELD(Player, trail[4], F32)
+};
+static const LcNetGroup network_groups[] = {
+    {.stride = sizeof(Counter), .count = 1, .fields = round_fields,
+     .field_count = sizeof round_fields / sizeof *round_fields},
+    {.offset = offsetof(Counter, player), .stride = sizeof(Player), .per_player = true,
+     .fields = player_fields, .field_count = sizeof player_fields / sizeof *player_fields}
+};
+
 LC_GAME(.initialize = initialize, .practice = {.mode = LC_GAME_PRACTICE},
         .cinematic = {.policy = LC_FIRST_PER_SESSION,
                       .state_size = sizeof(Counter),
@@ -152,4 +183,6 @@ LC_GAME(.initialize = initialize, .practice = {.mode = LC_GAME_PRACTICE},
                       .begin = intro_begin,
                       .draw = intro_draw},
         .id = "quick_tap", .state_size = sizeof(Counter), .step = step, .draw = draw,
+        .network = {.revision = 3, .guest_stats = statistics, .actions = ACTION, .playable = true, .groups = network_groups,
+                    .group_count = sizeof network_groups / sizeof *network_groups},
         .badge = "One-Tap Wonder", .description = "Win with your only accepted tap.")

@@ -1932,7 +1932,8 @@ static void inspect(fw_game_t *g) {
                 if (strcmp(a->items[i].id, getenv("LC_GAME_VIEW"))) {
                     continue;
                 }
-                a->bots = getenv("LC_VIEW_BOTS") ? lc_clamp(atoi(getenv("LC_VIEW_BOTS")), 1, 11) : 5;
+                int requested = getenv("LC_VIEW_BOTS") ? atoi(getenv("LC_VIEW_BOTS")) : 5;
+                a->bots = lc_clamp(requested, a->items[i].min - 1, a->items[i].max - 1);
                 start(g, i);
                 if (a->screen != HOW) {
                     break;
@@ -2911,7 +2912,7 @@ void script_step(fw_game_t *g) {
             fail(g, "empty catalog");
             return;
         }
-        a->bots = getenv("LC_BOTS") ? lc_clamp(atoi(getenv("LC_BOTS")), 1, 11) : 1;
+        a->bots = getenv("LC_BOTS") ? lc_clamp(atoi(getenv("LC_BOTS")), 1, LC_PLAYERS - 1) : 1;
         a->party = !strcmp(mode, "--party");
         a->target = 2;
         const char *only = getenv("LC_ONLY");
@@ -3396,6 +3397,7 @@ static void sand_rewind_test(fw_game_t *g) {
 
 void presented(fw_game_t *g, fw_frame_info_t info) {
     App *a = g->state;
+    if (a->online) { online_presented(g, info); return; }
     if (!a->scripted || !info.width || !info.height) {
         return;
     }

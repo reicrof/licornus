@@ -1,6 +1,6 @@
 # Licornus
 
-A local party game and small C11 SDK for Fieldwork. One player can practice or compete with 1–11 bots. Choose **Customize** to name the player, equip a look and preview it in 3D. **Save** keeps the same appearance for future games and relaunches.
+A party game and small C11 SDK for Fieldwork. One player can practice or compete with bots. Quick Tap also supports **2–20 players online** through Licornus's shared session host; see [online setup and play](docs/online.md). Choose **Customize** to name the player, equip a look and preview it in 3D. **Save** keeps the same appearance for future games and relaunches.
 
 In **Customize** and **Model Studio**, left-drag to orbit, right-drag to pan, scroll to zoom and press **F** to reset the view. Customize keeps the character centered horizontally while panning. Both cameras stay above the floor. Click a swatch to select a color or material. Press **P** in Customize to cycle optional game previews.
 
@@ -162,7 +162,7 @@ Studio reads `assets/characters/*.glb`, `assets/animations/*.clip` and rigid par
 
 ## Build from source
 
-Games can choose [character abilities, movement and view](docs/authoring.md#shared-character-controller) independently. [Runtime 1](docs/authoring.md#native-runtime-compatibility) supplies shared behavior to installed games. A compatible host update reaches those games without recompiling their packages. The independent preparation and audio API introduces ABI 6: rebuild all earlier SDK packages against this release. Older binaries are rejected.
+Games can choose [character abilities, movement and view](docs/authoring.md#shared-character-controller) independently. [Runtime 1](docs/authoring.md#native-runtime-compatibility) supplies shared behavior to installed games. A compatible host update reaches those games without recompiling their packages. The 20-slot input and replication foundation introduces ABI 7: rebuild all earlier SDK packages against this release. Older binaries are rejected.
 
 Use **Zig 0.16.0** and a [matching exported Fieldwork SDK](#fieldwork-sdk). On macOS, install the Apple Command Line Tools (`xcode-select --install`) and run Zig natively. Zig builds the C11 host, minigames and native validator, compiles the Zig tools, stages assets and creates the release ZIPs. No Python interpreter, system C compiler or external archiver is needed for these steps. The optional [asset importers](docs/assets.md) still use their own tools, including Blender and Python. Generated game assets are in the repository.
 
@@ -186,7 +186,7 @@ The build discovers `games/*/game.json`. Use `zig build -Dexternal=quick_tap` to
 
 ### Fieldwork SDK
 
-Use the [matching Fieldwork SDK](docs/fieldwork-integration.md#reproducing-this-build) with UI scrolling, surface overlays, `fw_asset_pack_start`, `tools/fieldwork-assets` and `tools/zig/asset_pack.zig` (Licornus SDK 6). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
+Use the [matching Fieldwork SDK](docs/fieldwork-integration.md#reproducing-this-build) with UI scrolling, surface overlays, `fw_asset_pack_start`, `tools/fieldwork-assets`, `tools/zig/asset_pack.zig` and networking enabled (Licornus SDK 7). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
 
 | Input | Override | Default |
 | --- | --- | --- |
@@ -203,7 +203,7 @@ To export the native SDK once, set `FIELDWORK_TREE` to the absolute path of the 
 export FW_OUTPUT="$PWD/build"
 mkdir -p "$FW_OUTPUT"
 case "$(uname -s)" in Darwin) os=macos ;; Linux) os=linux ;; esac
-(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast -p "$FW_OUTPUT/fw-integrated-$os")
+(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=true -Dcjk=true -Doptimize=ReleaseFast -p "$FW_OUTPUT/fw-integrated-$os")
 zig build
 zig build test -Doptimize=ReleaseFast
 ```
@@ -211,7 +211,7 @@ zig build test -Doptimize=ReleaseFast
 To also package Windows x64, keep the native SDK above and export the Windows SDK separately. On macOS the extra shader build produces a Mac executable that emits SPIR-V for Windows. The native Mac compiler always emits Metal source, even with a `.spv` filename.
 
 ```sh
-(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast -Dtarget=x86_64-windows-gnu -p "$FW_OUTPUT/fw-integrated-windows")
+(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=true -Dcjk=true -Doptimize=ReleaseFast -Dtarget=x86_64-windows-gnu -p "$FW_OUTPUT/fw-integrated-windows")
 if [ "$os" = macos ]; then
   (cd "$FIELDWORK_TREE" && zig build -j4 -Dclient=true -Dshaders-only=true -Dtarget=x86_64-windows-gnu -p "$FW_OUTPUT/fw-integrated-windows")
 fi
@@ -227,7 +227,7 @@ Use a native Windows SDK for the checker and shader compiler. With `$env:FIELDWO
 $outputDir = Join-Path $PWD 'build/fw-integrated-windows'
 Push-Location $env:FIELDWORK_TREE
 try {
-    zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast -p $outputDir
+    zig build -j4 -Dsample=false -Dnetwork=true -Dcjk=true -Doptimize=ReleaseFast -p $outputDir
 } finally {
     Pop-Location
 }
@@ -239,6 +239,8 @@ zig build package
 See [verification](docs/verification.md#reproduce) for offscreen rendering, SDK compatibility, source discovery and extracted archive checks.
 
 [Fieldwork integration and measurements](docs/fieldwork-integration.md) covers the engine snapshot, service boundaries and regression checks.
+
+The [multiplayer foundation](docs/multiplayer.md) adds a 20-participant transport adapter, compact state/input contracts and a shared online coordinator. [Quick Tap online](docs/online.md) includes readiness, loading, synchronized presentation, results, rematches and automatic resume. See the [GameJam networking assessment](docs/gamejam-networking.md) for the extraction plan.
 
 ## Where things live
 

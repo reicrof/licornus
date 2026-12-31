@@ -40,6 +40,7 @@ fn files(b: *Build, root: Str, kind: std.Io.File.Kind, suffix: Str) ![]const Str
 // checks and 'zig build --help' can run before an SDK has been exported.
 fn requireSdk(b: *Build, step: *Build.Step, sdk: Str) void {
     for ([_][2]Str{
+        .{ "features.h", "#define FW_HAS_NETWORK 1" },
         .{ "overlays.h", "fw_overlays_t" },
         .{ "ui.h", "fw_ui_scroll_clip" },
         .{ "surface_layer.h", "fw_overlays_t overlays" },
@@ -72,8 +73,12 @@ fn fieldwork(b: *Build, m: *Build.Module, sdk: Str) void {
     const win = os == .windows;
     m.link_libcpp = true;
     m.addIncludePath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "include" }) });
-    const libs: []const Str = if (win) &.{ "SDL3.lib", "fieldwork.lib" } else &.{ "libSDL3.a", "libfieldwork.a" };
-    for (libs) |lib| m.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ sdk, "lib", lib }) });
+    for ([_]Str{ "SDL3", "fieldwork", "fieldwork_net", "fieldwork_tls", "fieldwork_voice" }) |lib| {
+        const file = if (win) b.fmt("{s}.lib", .{lib}) else b.fmt("lib{s}.a", .{lib});
+        const path = b.pathJoin(&.{ sdk, "lib", file });
+        if (eq(lib, "fieldwork_voice")) b.build_root.handle.access(b.graph.io, path, .{}) catch continue;
+        m.addObjectFile(.{ .cwd_relative = path });
+    }
     if (os == .macos) {
         // Match the frameworks of the static SDL3 build in the Fieldwork SDK.
         for ([_]Str{
@@ -87,6 +92,7 @@ fn fieldwork(b: *Build, m: *Build.Module, sdk: Str) void {
     }
     const system: []const Str = if (win) &.{
         "ws2_32",
+        "bcrypt",
         "ole32",
         "version",
         "imm32",
@@ -299,7 +305,7 @@ fn ruleTest(b: *Build, group: *Build.Step, name: Str, sources: []const Str, sdk:
 
 fn rules(b: *Build, sdk: Str) !*Build.Step {
     const group = b.step("test-rules", "Check host components and discovered game rules");
-    for ([_]Str{ "pregame", "audio", "replay_scene", "controller" }) |name| {
+    for ([_]Str{ "pregame", "audio", "replay_scene", "controller", "network_codec" }) |name| {
         const source = if (eq(name, "controller")) "src/runtime.c" else b.fmt("src/{s}.c", .{name});
         ruleTest(b, group, name, &.{ source, b.fmt("tests/{s}.c", .{name}) }, if (eq(name, "audio")) sdk else null);
     }
@@ -418,6 +424,9 @@ pub fn build(b: *Build) !void {
     const populate = b.option(bool, "populate", "Measure a full 400-game catalog") orelse false;
     for ([_][2]Str{
         .{ "test", "Run the native reference suite" },
+        .{ "test-network", "Check impaired loopback, private state and 20-seat rounds" },
+        .{ "test-packets", "Measure replication for 2 and 20 participants" },
+        .{ "test-online", "Exercise two applications through rematch and reconnect" },
         .{ "test-snapshots", "Check every game state field and the installed encoder" },
         .{ "test-reference", "Check the reference lineup and host interactions" },
         .{ "test-render", "Run only offscreen reference rendering checks" },
@@ -442,7 +451,18 @@ pub fn build(b: *Build) !void {
             if (mode == .Debug) "dev" else "release",
             @tagName(platform),
         });
-        if (eq(name, "test-export")) {
+        if (eq(name, "test-network") or eq(name, "test-packets")) {
+            for ([_]Str{ "network_live", "online_live", "online_packets" }) |unit| {
+                if (eq(name, "test-packets") != eq(unit, "online_packets")) continue;
+                const mod = cModule(b, native, .Debug);
+                fieldwork(b, mod, host_sdk);
+                mod.addCSourceFiles(.{ .files = &.{ "src/network.c", "src/network_codec.c", b.fmt("tests/{s}.c", .{unit}) }, .flags = flags });
+                if (!eq(unit, "network_live")) mod.addCSourceFiles(.{ .files = &.{ "src/online.c", "src/pregame.c", "src/runtime.c" }, .flags = flags });
+                const bin = b.addExecutable(.{ .name = unit, .root_module = mod });
+                requireSdk(b, &bin.step, host_sdk);
+                test_run.addArtifactArg(bin);
+            }
+        } else if (eq(name, "test-export")) {
             for ([_]Str{ "model_export", "faces" }) |unit| {
                 const mod = cModule(b, native, .Debug);
                 mod.addIncludePath(b.path("src"));

@@ -9,6 +9,7 @@
 #include <fieldwork/ragdoll.h>
 #include "manifest.h"
 #include "pregame.h"
+#include "online.h"
 #include <SDL3/SDL.h>
 #include "animation.h"
 #include "recovery.h"
@@ -147,7 +148,8 @@ typedef enum {
     PLAYBACK,
     RESULT,
     BALLOT,
-    CHAMPION
+    CHAMPION,
+    ONLINE_ROOM
 } Page;
 typedef struct {
     fw_ragdoll_snapshot_t source, previous;
@@ -271,6 +273,9 @@ typedef struct {
     Highlight best, earlier[2], reel[3];
     int play, frame, roundTicks;
     Page screen, previous, interrupted;
+    LcOnline *online;
+    bool onlineMode, onlineMenu, onlinePrepared;
+    uint32_t onlineRun, onlineRewarded;
     fw_action_map_t *bindings;
     struct Studio *studio;
     bool party, rematch, editing, practice, scripted, headless, testing;
@@ -476,6 +481,20 @@ void preparation_atlas(fw_game_t *);
 fw_game_event_t preparation_pointer(const App *, const fw_game_event_t *);
 void reset_round(fw_game_t *, bool practice, unsigned seed);
 void draw_round(App *);
+void reward_round(App *);
+/* Online launch/session UI is owned by Licornus. */
+int online_arguments(int argc, char **argv);
+bool online_mode(void);
+bool online_headless(void);
+bool online_scripted(void);
+bool online_init(fw_game_t *);
+bool online_open_app(fw_game_t *, int index, bool host);
+void online_update_app(fw_game_t *);
+void online_presented(fw_game_t *, fw_frame_info_t);
+bool online_capture_pending(const App *);
+void online_action(fw_game_t *, bool start);
+const char *online_destination(void);
+void preparation_online(App *, const PrepFlow *);
 void preparation_roster(fw_game_t *, int bots);
 void preparation_surface(const fw_game_t *);
 void preparation_draw(App *);

@@ -138,7 +138,7 @@ pub fn walker() !fs.Json {
         \\{"id":"walker","title":"Walker","instructions":"Pick a player","controls":"{primary} pick",
         \\"version":"1.0","manifestVersion":1,"distribution":"bundled","min":2,"max":2,
         \\"input":{"look":"off","primary":"none"},
-        \\"requires":{"licornusApi":6,"features":["character.controller","skin.hits"],"assets":[]}}
+        \\"requires":{"licornusApi":7,"features":["character.controller","skin.hits"],"assets":[]}}
     );
 }
 pub fn compile(name: Str, flags: []const Str) !Str {

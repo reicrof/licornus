@@ -3,5 +3,5 @@
   "title": "Practice physics fixture", "instructions": "Detach, pause, resize and redraw.",
   "controls": "{move}", "min": 2, "max": 2, "distribution": "package",
   "input": {"look": "drag"},
-  "requires": {"licornusApi": 6, "features": ["character.controller", "skin.hits"]}
+  "requires": {"licornusApi": 7, "features": ["character.controller", "skin.hits"]}
 }

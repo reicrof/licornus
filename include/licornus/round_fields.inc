@@ -1,4 +1,4 @@
-// Shared API 6 prefix, included for the live round and embedded preparation snapshot.
+// Shared API 7 prefix, included for the live round and embedded preparation snapshot.
     unsigned count, tick, seed, held, pressed, released;
     float dt, time, aimX, aimY;
     uint32_t color[LC_PLAYERS], metal[2], logo;

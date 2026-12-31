@@ -9,7 +9,7 @@
   "max": 12,
   "distribution": "package",
   "requires": {
-    "licornusApi": 6,
+    "licornusApi": 7,
     "features": [
       "humanoid.hands",
       "trails",

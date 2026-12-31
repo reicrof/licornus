@@ -247,7 +247,7 @@ fn manifestChecks(folder: Str) !void {
         .{ "title", "" },                            .{ "optionalAssets", [_]Str{"characters.humanoid"} },     .{ "optionalAssets", [_]Str{"animations.idle"} },
         .{ "optionalAssets", [_]Str{"local.idle"} }, .{ "distribution", "other" },                             .{ "role", "other" },
         .{ "input", .{ .look = "wrong" } },          .{ "input", .{ .look = "drag", .secondary = "action" } }, .{ "input", .{ .primary = "wrong" } },
-        .{ "preview", 1 },                           .{ "min", 13 },
+        .{ "preview", 1 },                           .{ "min", 21 },
     }) |patch| {
         var m = try fs.parse(original);
         try t.put(&m, patch[0], patch[1]);
@@ -376,7 +376,8 @@ pub fn run() !void {
         const out = try play("--test", .{ .LC_BOTS = bots });
         try expect(t.count(out, "Finished") == bundled + 1 and !fs.has(out, "replay 0 frames"));
     }
-    t.log("PASS  Walk variants, pause and replay equivalence, one and eleven bots\n", .{});
+    try probe("--test", .{ .LC_ONLY = "quick_tap", .LC_BOTS = "19" }, "Finished quick_tap");
+    t.log("PASS  Walk variants, pause and replay equivalence, one and eleven bots, 20-seat Quick Tap\n", .{});
     try studio(neon);
     if (t.render) try @import("render.zig").run();
     try invalid(neon, tap);

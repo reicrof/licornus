@@ -1,6 +1,6 @@
 # Pregame design and migration
 
-Licornus ABI 6 implements shared tutorial content, optional practice and a session-owned presentation flow. The authoring contract and examples are in [authoring.md](authoring.md#tutorials-practice-and-cinematics) and [pregame.h](../include/licornus/pregame.h).
+Licornus ABI 7 implements shared tutorial content, optional practice and a session-owned presentation flow. The authoring contract and examples are in [authoring.md](authoring.md#tutorials-practice-and-cinematics) and [pregame.h](../include/licornus/pregame.h).
 
 The source audit covered all 49 entries in GameJam2026's main minigame registry. These are the requirements that influenced the API:
 

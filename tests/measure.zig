@@ -97,7 +97,7 @@ fn libraries(count: usize) !void {
             if (fs.exists(file)) try fs.copy(file, join(join(dest, "assets"), std.fs.path.basename(file)));
         }
         try t.put(&m, "id", id);
-        try t.put(&m, "requires", .{ .licornusApi = 6, .features = [_]Str{}, .assets = [_]Str{fmt("props.{s}", .{std.fs.path.stem(src)})} });
+        try t.put(&m, "requires", .{ .licornusApi = 7, .features = [_]Str{}, .assets = [_]Str{fmt("props.{s}", .{std.fs.path.stem(src)})} });
         try fs.save(join(dest, "game.json"), m);
         try fs.write(join(dest, fs.dll), "catalog only");
     }

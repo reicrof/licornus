@@ -14,7 +14,7 @@ const guide =
     \\"cinematic":{"policy":"first_per_session"},
     \\"tutorial":{"objective":"Learn","blocks":[{"type":"control","binding":"{action}","gesture":"hold"},
     \\{"type":"image","image":"diagram","text":"An accessible caption"}]},
-    \\"requires":{"licornusApi":6,"features":[],"assets":["images.diagram"]}}
+    \\"requires":{"licornusApi":7,"features":[],"assets":["images.diagram"]}}
 ;
 fn validate(data: Str, valid: bool) !void {
     const path = join(t.root, "guide/game.json");
@@ -23,8 +23,10 @@ fn validate(data: Str, valid: bool) !void {
 }
 fn metadata() !void {
     try validate(guide, true);
+    try validate(try t.replace(guide, "\"max\":12", "\"max\":20"), true);
+    try validate(try t.replace(guide, "\"max\":12", "\"max\":21"), false);
     for ([_][2]Str{
-        .{ "first_per_session", "always" },   .{ "licornusApi\":6", "licornusApi\":1" },
+        .{ "first_per_session", "always" },   .{ "licornusApi\":7", "licornusApi\":1" },
         .{ "control\"", "unknown\"" },        .{ "hold\"", "double\"" },
         .{ "{action}\"", "x" ** 96 ++ "\"" }, .{ "\"diagram\"", "\"missing\"" },
         .{ "\"image\":\"diagram\",", "" },

@@ -2,17 +2,16 @@
 
 ## Reproducing this build
 
-Use [Fieldwork `560464e`](https://github.com/reicrof/fieldwork/commit/560464e9995bfb6df7b95494a451d481cb529040) from `main`. This revision includes packed assets, scroll clipping, overlays for displaced surfaces, F11 snapshots, synchronized audio and pose capture. It uses engine plugin ABI 87 and Licornus ABI 6.
+Use Fieldwork `d244b33` from `main`. This revision includes packed assets, scroll clipping, overlays for displaced surfaces, F11 snapshots, synchronized audio, pose capture and effect containment. It uses engine plugin ABI 88 and Licornus ABI 7.
 
-To create a separate worktree, run these commands in a Fieldwork clone with `origin` pointing to the Fieldwork repository.
+Run these commands from a Fieldwork checkout containing the merge commit.
 
 ```sh
-git fetch origin main
-git worktree add --detach ../fieldwork-licornus 560464e9995bfb6df7b95494a451d481cb529040
+git worktree add --detach ../fieldwork-licornus d244b3360c3540d67e76fd1cb8dc0e870b93b7d3
 export FIELDWORK_TREE="$(cd ../fieldwork-licornus && pwd)"
 ```
 
-Return to the Licornus checkout in the same shell and follow the [SDK build commands](../README.md#fieldwork-sdk) for Zig 0.16.0. Build the libraries, headers and shaders for each target from this same tree with the CJK font pack enabled, the sample disabled and networking disabled.
+Return to the Licornus checkout in the same shell and follow the [SDK build commands](../README.md#fieldwork-sdk) for Zig 0.16.0. Build the libraries, headers and shaders for each target from this same tree with the CJK font pack and networking enabled. Disable the sample project.
 
 The selector and tutorial each keep a Fieldwork scroll state. The host draws only the visible catalog rows, clips their artwork and hit regions together, and reserves a separate strip for the countdown digits. The tutorial scrolls independently of the interactive practice viewport and fixed controls. See the Fieldwork interface guide for `fw_ui_scroll_update`, `fw_ui_scroll_event` and `fw_ui_scroll_clip`.
 

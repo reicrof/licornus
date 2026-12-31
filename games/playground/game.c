@@ -34,7 +34,7 @@ static void step(void *data, LcRound *r) {
         if (!i) {
             p->motor.facing = r->firstPerson ? LC_FACE_LOOK : LC_FACE_TRAVEL;
         }
-        team.input[i] = i ? bot(r, i, p) : lc_player_intent(lc_input(r));
+        team.input[i] = lc_player_bot(r, i) ? bot(r, i, p) : lc_player_intent(lc_player_input(r, i));
     }
     lc_characters_step(&team, r);
     for (unsigned i = 0; i < r->count; ++i) {

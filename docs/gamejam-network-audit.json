@@ -1,0 +1,5185 @@
+{
+  "repository": "GameJam2026",
+  "revision": "ef3523b73ff1675fd7ff7ed1125e891c65c9d39a",
+  "tracked_working_tree_changes": true,
+  "scope": "Canonical Assets/MiniGames only; includes nested modes, excludes Editor and Tests. Counts are source occurrences, not packet measurements or unique wire messages.",
+  "games": [
+    {
+      "game": "AttentionLesChaises",
+      "source_files": 23,
+      "counts": {
+        "rpc": 3,
+        "variables": 5,
+        "lists": 6,
+        "serializers": 3,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/AttentionLesChaises/Scripts/ChairBoard.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 5,
+            "lists": 6,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            37,
+            50,
+            51,
+            52,
+            155,
+            162,
+            172
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/AttentionLesChaises/Scripts/ChairSnapshots.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 3,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13,
+            41,
+            78
+          ]
+        }
+      ]
+    },
+    {
+      "game": "BallRace",
+      "source_files": 20,
+      "counts": {
+        "rpc": 4,
+        "variables": 36,
+        "lists": 0,
+        "serializers": 0,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/BallRace/Scripts/NetworkBall.cs",
+          "counts": {
+            "rpc": 4,
+            "variables": 36,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            19,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            37,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            314,
+            470,
+            487,
+            497
+          ]
+        }
+      ]
+    },
+    {
+      "game": "BeerMiles",
+      "source_files": 5,
+      "counts": {
+        "rpc": 1,
+        "variables": 40,
+        "lists": 3,
+        "serializers": 0,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/BeerMiles/Scripts/BeerMilesBoard.Splats.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 2,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16,
+            17,
+            18
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/BeerMiles/Scripts/BeerMilesBoard.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 38,
+            "lists": 2,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            312,
+            313,
+            314,
+            315,
+            316,
+            317,
+            318,
+            331,
+            332,
+            333,
+            334,
+            337,
+            338,
+            339,
+            340,
+            341,
+            343,
+            344,
+            413,
+            414,
+            710,
+            790
+          ]
+        }
+      ]
+    },
+    {
+      "game": "Chute",
+      "source_files": 101,
+      "counts": {
+        "rpc": 8,
+        "variables": 14,
+        "lists": 12,
+        "serializers": 7,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [
+        "BatChuteCrazy",
+        "ChuteHitsTheFan",
+        "ChuteOutOfLuck"
+      ],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/Chute/Scripts/Shared/ChuteBoard.cs",
+          "counts": {
+            "rpc": 7,
+            "variables": 14,
+            "lists": 12,
+            "serializers": 3,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16,
+            22,
+            47,
+            70,
+            77,
+            78,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            108,
+            109,
+            110,
+            121,
+            215,
+            218,
+            226,
+            234,
+            235,
+            236,
+            237
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Chute/Scripts/Shared/ChuteMapEnvironment.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            47
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Chute/Scripts/Shared/ChuteMilitaryRules.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            9,
+            13
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Chute/Scripts/Shared/ChuteObstacleEvent.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            9
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Chute/Scripts/Shared/ChuteWounds.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11
+          ]
+        }
+      ]
+    },
+    {
+      "game": "ClueClassic",
+      "source_files": 38,
+      "counts": {
+        "rpc": 6,
+        "variables": 16,
+        "lists": 1,
+        "serializers": 5,
+        "messages": 3,
+        "buffers": 3
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/ClueClassic/Scripts/ClassicCombat.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 3,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13,
+            18,
+            19,
+            20,
+            46
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueClassic/Scripts/ClassicDeathCries.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            19
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueClassic/Scripts/ClassicDoors.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            9,
+            12,
+            39,
+            63
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueClassic/Scripts/ClassicMagnifierDrop.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueClassic/Scripts/ClassicPrivateChannel.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 3,
+            "buffers": 3
+          },
+          "lines": [
+            53,
+            56,
+            85,
+            87,
+            107,
+            111
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueClassic/Scripts/ClassicState.Weapons.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 2,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            3,
+            9
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueClassic/Scripts/ClassicState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 10,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12,
+            20,
+            30,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            52,
+            53,
+            54
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueClassic/Scripts/ClassicWeaponMotion.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 1,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            4,
+            28
+          ]
+        }
+      ]
+    },
+    {
+      "game": "ClueRoyale",
+      "source_files": 101,
+      "counts": {
+        "rpc": 8,
+        "variables": 6,
+        "lists": 22,
+        "serializers": 13,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueEndingAppearance.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13,
+            19
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueEndingPoses.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueFountainBlood.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 2,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            115,
+            116
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueKillCredits.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            8,
+            13
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueKnifeContacts.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            8,
+            13,
+            15
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueLootProfile.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 3,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13,
+            63,
+            127
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueMeleeState.Bruises.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            8,
+            15
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueMeleeState.Poke.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 4,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            10,
+            15,
+            19,
+            27
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueMeleeState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12,
+            17,
+            24
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueOutroDoors.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            44,
+            69
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/CluePassageState.Travel.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            28,
+            71
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/CluePassageState.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 1,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            10,
+            105,
+            123,
+            187
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueRopeState.Throw.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            20,
+            26
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueRopeState.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 3,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            20,
+            32,
+            44,
+            106
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ClueRoyale/Scripts/ClueRoundState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 3,
+            "lists": 5,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            31,
+            56,
+            70,
+            71,
+            72,
+            73,
+            75
+          ]
+        }
+      ]
+    },
+    {
+      "game": "DanceDanceRickolution",
+      "source_files": 35,
+      "counts": {
+        "rpc": 3,
+        "variables": 14,
+        "lists": 7,
+        "serializers": 2,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/DanceDanceRickolution/Scripts/DanceBoard.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 14,
+            "lists": 6,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            19,
+            20,
+            21,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            76,
+            104,
+            107,
+            128
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/DanceDanceRickolution/Scripts/DancePlayer.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13,
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/DanceDanceRickolution/Scripts/DanceStage.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            108
+          ]
+        }
+      ]
+    },
+    {
+      "game": "DatingSim",
+      "source_files": 11,
+      "counts": {
+        "rpc": 3,
+        "variables": 10,
+        "lists": 1,
+        "serializers": 1,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/DatingSim/Scripts/DatingScore.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            26
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/DatingSim/Scripts/DatingSimBoard.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 10,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            1326,
+            1342,
+            1360
+          ]
+        }
+      ]
+    },
+    {
+      "game": "DoubleDBounce",
+      "source_files": 4,
+      "counts": {
+        "rpc": 4,
+        "variables": 6,
+        "lists": 2,
+        "serializers": 3,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/DoubleDBounce/Scripts/BounceSimulation.cs",
+          "line": 57,
+          "text": "public const int PlatformCount = 24, MaxPlayers = 12;"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/DoubleDBounce/Scripts/BounceBoard.cs",
+          "counts": {
+            "rpc": 4,
+            "variables": 6,
+            "lists": 2,
+            "serializers": 3,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17,
+            25,
+            41,
+            56,
+            57,
+            58,
+            59,
+            90,
+            187,
+            256,
+            281,
+            283
+          ]
+        }
+      ]
+    },
+    {
+      "game": "Frontline",
+      "source_files": 127,
+      "counts": {
+        "rpc": 1,
+        "variables": 14,
+        "lists": 47,
+        "serializers": 18,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/Frontline/Scripts/FrontlineBoard.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 14,
+            "lists": 47,
+            "serializers": 18,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            175,
+            413,
+            485,
+            523,
+            543,
+            559,
+            579,
+            592,
+            651,
+            682,
+            696,
+            710,
+            741,
+            797,
+            830,
+            843,
+            858,
+            882,
+            910,
+            911,
+            912,
+            913,
+            914,
+            915,
+            918,
+            919,
+            922,
+            923,
+            924,
+            929,
+            930,
+            931,
+            932,
+            933,
+            934,
+            935,
+            936,
+            937,
+            938,
+            939,
+            940,
+            942,
+            943,
+            944,
+            947,
+            948,
+            951,
+            982,
+            1027,
+            1028,
+            1029,
+            1030,
+            1031,
+            1032,
+            1033,
+            1034,
+            1035,
+            1036,
+            1037,
+            1038,
+            1039,
+            1040,
+            1041,
+            1042,
+            1043,
+            1044,
+            1045,
+            1046,
+            1047,
+            1048,
+            1071,
+            1072,
+            1388
+          ]
+        }
+      ]
+    },
+    {
+      "game": "FrontlineArcade",
+      "source_files": 11,
+      "counts": {
+        "rpc": 3,
+        "variables": 10,
+        "lists": 8,
+        "serializers": 4,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/FrontlineArcade/Scripts/ArcadeBoard.cs",
+          "line": 206,
+          "text": "private const int EventBatch = 16;   // petits paquets : tiennent dans le MTU du transport non fiable"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/FrontlineArcade/Scripts/ArcadeBoard.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 10,
+            "lists": 8,
+            "serializers": 4,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            59,
+            126,
+            150,
+            171,
+            208,
+            209,
+            210,
+            211,
+            212,
+            213,
+            214,
+            215,
+            216,
+            246,
+            247,
+            248,
+            249,
+            374,
+            377,
+            393
+          ]
+        }
+      ]
+    },
+    {
+      "game": "Gladiator",
+      "source_files": 25,
+      "counts": {
+        "rpc": 5,
+        "variables": 6,
+        "lists": 12,
+        "serializers": 6,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/Gladiator/Scripts/GladiatorBoard.cs",
+          "counts": {
+            "rpc": 5,
+            "variables": 6,
+            "lists": 12,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            14,
+            15,
+            16,
+            17,
+            19,
+            20,
+            21,
+            22,
+            23,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            195,
+            208,
+            212,
+            216,
+            220
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Gladiator/Scripts/GladiatorColorState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Gladiator/Scripts/GladiatorState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 5,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            67,
+            158,
+            193,
+            224,
+            257
+          ]
+        }
+      ]
+    },
+    {
+      "game": "HighNoon",
+      "source_files": 244,
+      "counts": {
+        "rpc": 27,
+        "variables": 20,
+        "lists": 59,
+        "serializers": 34,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutRules.cs",
+          "line": 9,
+          "text": "public const int Capacity = 6, MaxPlayers = 12;"
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Standoff/Rules/StandoffRules.cs",
+          "line": 59,
+          "text": "public const int MaximumPlayers = 20;"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutBanditCorpse.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            34
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutBanditRope.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutBanditSettings.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            107
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutBanditState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutBoard.Flight.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16,
+            25,
+            35
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutBoard.ImpactHistory.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            20,
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutBoard.ScoreFeedback.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            30
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutBoard.cs",
+          "counts": {
+            "rpc": 13,
+            "variables": 11,
+            "lists": 40,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            71,
+            84,
+            92,
+            93,
+            94,
+            95,
+            96,
+            98,
+            99,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            138,
+            154,
+            185,
+            192,
+            202,
+            211,
+            215,
+            217,
+            220,
+            224,
+            228,
+            232,
+            244,
+            248
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutCaptureController.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutCasings.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutChandelier.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            9
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutCompass.Teammates.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            62
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutConfiguration.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            112
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutDoorMotion.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            5
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutDynamiteSettings.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            30
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutDynamiteState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            50
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutEnemyLasso.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            5
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutHats.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11,
+            18
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutKnifeBlood.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutMovement.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutMusic.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            10
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutPhysics.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutPlayerRifleSettings.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutRagdolls.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13,
+            21
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutResourceDrops.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7,
+            83
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutRifleFallAudio.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutView.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            466
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutWaveStatus.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            6
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutWeapons.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Shootout/Scripts/ShootoutWoodHoles.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11,
+            19,
+            24
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Standoff/Scripts/PersonalGunLogo.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            8
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Standoff/Scripts/StandoffBoard.Flight.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 1,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17,
+            20,
+            28,
+            32
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Standoff/Scripts/StandoffBoard.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 7,
+            "lists": 13,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17,
+            54,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            105,
+            150,
+            157
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Standoff/Scripts/StandoffCorpseState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            15
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Standoff/Scripts/StandoffFinalReplay.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 1,
+            "lists": 1,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            32,
+            59,
+            96,
+            97
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Standoff/Scripts/StandoffGunFall.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            19
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HighNoon/Standoff/Scripts/StandoffSheriffState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16
+          ]
+        }
+      ]
+    },
+    {
+      "game": "HohRaiHei",
+      "source_files": 59,
+      "counts": {
+        "rpc": 8,
+        "variables": 14,
+        "lists": 16,
+        "serializers": 8,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/HohRaiHei/Scripts/HohRaiHeiBoard.Freeze.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 4,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            10,
+            11,
+            19
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HohRaiHei/Scripts/HohRaiHeiBoard.cs",
+          "counts": {
+            "rpc": 8,
+            "variables": 12,
+            "lists": 8,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            93,
+            362,
+            365,
+            368,
+            372,
+            375,
+            386,
+            401,
+            415
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HohRaiHei/Scripts/HohRaiHeiFreezeState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            34,
+            44
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HohRaiHei/Scripts/HohRaiHeiRock.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            15
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HohRaiHei/Scripts/HohRaiHeiState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 4,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            33,
+            73,
+            84,
+            94
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HohRaiHei/Scripts/KnightRaiHei.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 2,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/HohRaiHei/Scripts/MonkRaiHei.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 4,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            19,
+            25,
+            26,
+            67
+          ]
+        }
+      ]
+    },
+    {
+      "game": "JetpackPanic",
+      "source_files": 32,
+      "counts": {
+        "rpc": 9,
+        "variables": 18,
+        "lists": 8,
+        "serializers": 7,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/JetpackPanic/Scripts/JetpackPanicTuning.cs",
+          "line": 11,
+          "text": "public const int MaximumPlayers = 12;"
+        },
+        {
+          "path": "Assets/MiniGames/JetpackPanic/Scripts/JetpackSnapshot.cs",
+          "line": 44,
+          "text": "// 609 serialized bytes at 12 pilots, leaving room for NGO's unreliable RPC headers below the MTU."
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/JetpackPanic/Scripts/JetpackCombat.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            15
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/JetpackPanic/Scripts/JetpackCourse.Items.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            35
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/JetpackPanic/Scripts/JetpackCourse.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/JetpackPanic/Scripts/JetpackPanicBoard.cs",
+          "counts": {
+            "rpc": 9,
+            "variables": 18,
+            "lists": 8,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            30,
+            49,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            78,
+            126,
+            127,
+            208,
+            218,
+            227,
+            232,
+            235,
+            238,
+            278,
+            284,
+            304
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/JetpackPanic/Scripts/JetpackSnapshot.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            35,
+            52
+          ]
+        }
+      ]
+    },
+    {
+      "game": "KnightRaiHei",
+      "source_files": 0,
+      "counts": {
+        "rpc": 0,
+        "variables": 0,
+        "lists": 0,
+        "serializers": 0,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": []
+    },
+    {
+      "game": "LastSurvival",
+      "source_files": 31,
+      "counts": {
+        "rpc": 23,
+        "variables": 10,
+        "lists": 2,
+        "serializers": 6,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/LastSurvival/Scripts/LastSurvivalTuning.cs",
+          "line": 6,
+          "text": "public const int MinPlayers = 2, MaxPlayers = 10;"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/LastSurvival/Scripts/LastSurvivalBoard.cs",
+          "counts": {
+            "rpc": 23,
+            "variables": 10,
+            "lists": 2,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            68,
+            142,
+            153,
+            163,
+            175,
+            187,
+            200,
+            217,
+            244,
+            252,
+            265,
+            276,
+            290,
+            303,
+            318,
+            331,
+            344,
+            355,
+            366,
+            390,
+            409,
+            420,
+            430,
+            448
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/LastSurvival/Scripts/LastSurvivalNet.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 6,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            79,
+            112,
+            133,
+            159,
+            171,
+            193
+          ]
+        }
+      ]
+    },
+    {
+      "game": "LordOfTheForest",
+      "source_files": 17,
+      "counts": {
+        "rpc": 5,
+        "variables": 10,
+        "lists": 4,
+        "serializers": 2,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/LordOfTheForest/Scripts/LordOfTheForestBoard.cs",
+          "counts": {
+            "rpc": 5,
+            "variables": 10,
+            "lists": 4,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            34,
+            65,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            123,
+            124,
+            311,
+            321,
+            329,
+            338,
+            352
+          ]
+        }
+      ]
+    },
+    {
+      "game": "MonkRaiHei",
+      "source_files": 0,
+      "counts": {
+        "rpc": 0,
+        "variables": 0,
+        "lists": 0,
+        "serializers": 0,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": []
+    },
+    {
+      "game": "MushroomSiege",
+      "source_files": 14,
+      "counts": {
+        "rpc": 3,
+        "variables": 9,
+        "lists": 6,
+        "serializers": 2,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/MushroomSiege/Scripts/MushroomSiegeBoard.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 9,
+            "lists": 6,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            47,
+            116,
+            122,
+            125
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/MushroomSiege/Scripts/SiegeState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            39
+          ]
+        }
+      ]
+    },
+    {
+      "game": "NerfWar",
+      "source_files": 11,
+      "counts": {
+        "rpc": 4,
+        "variables": 8,
+        "lists": 8,
+        "serializers": 4,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/NerfWar/Scripts/NerfWarBoard.cs",
+          "counts": {
+            "rpc": 4,
+            "variables": 8,
+            "lists": 8,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            75,
+            76,
+            173,
+            176,
+            180,
+            186
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/NerfWar/Scripts/NerfWarState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 4,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            20,
+            43,
+            58,
+            71
+          ]
+        }
+      ]
+    },
+    {
+      "game": "OnePlane",
+      "source_files": 39,
+      "counts": {
+        "rpc": 4,
+        "variables": 14,
+        "lists": 2,
+        "serializers": 4,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/OnePlane/Scripts/FlightNetwork.cs",
+          "line": 10,
+          "text": "public const double SnapshotInterval=.05, ReliableInterval=1;"
+        },
+        {
+          "path": "Assets/MiniGames/OnePlane/Scripts/FlightNetwork.cs",
+          "line": 74,
+          "text": "sent=true;previous=input;sentAt=now;nextChange=now+FlightNetwork.SnapshotInterval;return true;"
+        },
+        {
+          "path": "Assets/MiniGames/OnePlane/Scripts/OnePlaneRound.cs",
+          "line": 55,
+          "text": "{Simulate(now);if(now>=nextPublish){nextPublish+=FlightNetwork.SnapshotInterval*(Math.Floor((now-nextPublish)/FlightNetwork.SnapshotInterval)+1);Publish(now);}}"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/OnePlane/Scripts/FlightControls.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            28
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OnePlane/Scripts/FlightNetwork.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            32
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OnePlane/Scripts/FlightSimulation.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            23
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OnePlane/Scripts/OnePlaneBoard.cs",
+          "counts": {
+            "rpc": 4,
+            "variables": 14,
+            "lists": 2,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16,
+            39,
+            40,
+            41,
+            42,
+            43,
+            47,
+            48,
+            72,
+            99,
+            141,
+            144,
+            146
+          ]
+        }
+      ]
+    },
+    {
+      "game": "OutraceTheSun",
+      "source_files": 103,
+      "counts": {
+        "rpc": 10,
+        "variables": 34,
+        "lists": 12,
+        "serializers": 13,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [
+        "Arena",
+        "Race"
+      ],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Arena/OutraceArenaTuning.cs",
+          "line": 10,
+          "text": "public const int MaximumPlayers = 20;"
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Race/OutraceTheSunTuning.cs",
+          "line": 11,
+          "text": "public const int MaximumPlayers = 20;"
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Shared/OutraceSnapshot.cs",
+          "line": 67,
+          "text": "/// <summary>1,121 serialized bytes at 20 racers, leaving room for NGO headers in one unreliable packet.</summary>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Arena/OutraceArenaBoard.Snapshots.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            51
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Arena/OutraceArenaBoard.Weapons.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            68,
+            75
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Arena/OutraceArenaBoard.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 18,
+            "lists": 6,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            95,
+            196,
+            199
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Arena/OutraceArenaConfiguration.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            53
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Arena/OutraceArenaState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            10,
+            21
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Race/OutraceRaceConfiguration.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            77
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Race/OutraceTheSunBoard.Snapshots.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 2,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7,
+            51
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Race/OutraceTheSunBoard.Weapons.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            68,
+            75
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Modes/Race/OutraceTheSunBoard.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 14,
+            "lists": 6,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            19,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            113,
+            114,
+            217,
+            223
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Shared/OutraceGrapple.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            37
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Shared/OutraceMissile.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            19
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Shared/OutraceSnapshot.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 3,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            55,
+            75,
+            95
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutraceTheSun/Scripts/Shared/OutraceState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 4,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13,
+            26,
+            63,
+            122
+          ]
+        }
+      ]
+    },
+    {
+      "game": "OutstackTheSun",
+      "source_files": 21,
+      "counts": {
+        "rpc": 3,
+        "variables": 10,
+        "lists": 4,
+        "serializers": 5,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/OutstackTheSun/Scripts/OutstackBoard.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 10,
+            "lists": 4,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            83,
+            219,
+            223,
+            227
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutstackTheSun/Scripts/OutstackLayout.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            14
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/OutstackTheSun/Scripts/OutstackState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 4,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17,
+            35,
+            50,
+            61
+          ]
+        }
+      ]
+    },
+    {
+      "game": "PachiPachi",
+      "source_files": 9,
+      "counts": {
+        "rpc": 2,
+        "variables": 2,
+        "lists": 3,
+        "serializers": 2,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/PachiPachi/Scripts/PachiBoard.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 2,
+            "lists": 3,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            19,
+            28,
+            41,
+            42,
+            43,
+            47,
+            97,
+            105
+          ]
+        }
+      ]
+    },
+    {
+      "game": "ParkRiot",
+      "source_files": 25,
+      "counts": {
+        "rpc": 5,
+        "variables": 4,
+        "lists": 0,
+        "serializers": 0,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/ParkRiot/Scripts/ParkRiotSnapshotPackets.cs",
+          "line": 6,
+          "text": "/// Sub-MTU unreliable packets. Each four data packets get one XOR repair packet: one lost packet"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/ParkRiot/Scripts/ParkRiotBoard.cs",
+          "counts": {
+            "rpc": 5,
+            "variables": 4,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17,
+            18,
+            94,
+            108,
+            138,
+            150,
+            154
+          ]
+        }
+      ]
+    },
+    {
+      "game": "Pebble",
+      "source_files": 22,
+      "counts": {
+        "rpc": 11,
+        "variables": 36,
+        "lists": 8,
+        "serializers": 5,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/Pebble/Scripts/PebbleArenaLayout.cs",
+          "line": 35,
+          "text": "public const int Protocol = 7, MaxPegs = 2048, MaxPlayers = 20;"
+        },
+        {
+          "path": "Assets/MiniGames/Pebble/Scripts/PebbleBoard.cs",
+          "line": 14,
+          "text": "public const double SnapshotInterval = 1.0 / 30;"
+        },
+        {
+          "path": "Assets/MiniGames/Pebble/Scripts/PebbleBoard.cs",
+          "line": 134,
+          "text": "{ if (now >= nextPublish || publishedStage != match.Stage || playing.Value != match.Playing) { nextPublish = now + SnapshotInterval; Publish(); } }"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/Pebble/Scripts/PebbleArenaBoard.cs",
+          "counts": {
+            "rpc": 9,
+            "variables": 6,
+            "lists": 4,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            21,
+            36,
+            57,
+            58,
+            59,
+            60,
+            61,
+            93,
+            246,
+            252,
+            258,
+            265,
+            271,
+            274,
+            277,
+            283,
+            292
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Pebble/Scripts/PebbleBoard.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 30,
+            "lists": 4,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            59,
+            149,
+            155
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Pebble/Scripts/PebbleShape.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Pebble/Scripts/PebbleState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13,
+            59
+          ]
+        }
+      ]
+    },
+    {
+      "game": "QuickTap",
+      "source_files": 23,
+      "counts": {
+        "rpc": 3,
+        "variables": 14,
+        "lists": 8,
+        "serializers": 3,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/QuickTap/Scripts/QuickTapBoard.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 14,
+            "lists": 4,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            27,
+            51,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            95,
+            269,
+            290,
+            299
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/QuickTap/Scripts/QuickTapBudget.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            57
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/QuickTap/Scripts/QuickTapEnding.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            31
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/QuickTap/Scripts/QuickTapSceneAuthoring.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            53,
+            98
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/QuickTap/Scripts/QuickTapStage.Authored.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            20
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/QuickTap/Scripts/QuickTapStage.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17,
+            105
+          ]
+        }
+      ]
+    },
+    {
+      "game": "RicksMansion",
+      "source_files": 337,
+      "counts": {
+        "rpc": 53,
+        "variables": 49,
+        "lists": 64,
+        "serializers": 40,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMovementIntervals.cs",
+          "line": 14,
+          "text": "public const int MaximumItems=48; // 5 + 48*21 = 1013 serialized bytes, below NGO unfragmented payload."
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/KnifeBladeBlood.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorActions.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            20,
+            49
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorAngel.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 12,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            10,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorBoard.HallucinationMirror.cs",
+          "counts": {
+            "rpc": 5,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            32,
+            52,
+            57,
+            68,
+            72
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorBoard.ImpactHistory.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            20,
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorBoard.Madness.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 8,
+            "lists": 2,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            44,
+            45,
+            47,
+            48,
+            340,
+            350
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorBoard.Water.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            31
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorBoard.cs",
+          "counts": {
+            "rpc": 7,
+            "variables": 4,
+            "lists": 34,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17,
+            61,
+            71,
+            84,
+            85,
+            86,
+            87,
+            154,
+            155,
+            156,
+            157,
+            158,
+            322,
+            342,
+            400,
+            449,
+            457,
+            534,
+            546
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorBruiseRecord.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            9
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorCannibalBlood.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            20,
+            61,
+            62
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorCannibalDeath.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16,
+            46
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorCannibalDoorImpact.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorCannibalKnockdown.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            14,
+            171
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorCannibalReplication.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            14
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorCarrierKeys.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11,
+            16
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorCorpseFood.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11,
+            12
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorCorpsePools.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            14,
+            18
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorCorpseTour.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 1,
+            "lists": 3,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12,
+            19,
+            38,
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorCrouching.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 1,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            8
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorDistortionSettings.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            19
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorExecutionClock.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            45
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorExecutions.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16,
+            28,
+            106
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorFinalPlayerPose.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorFurnitureState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorGhostCarry.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            123
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorHallucinationMirror.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13,
+            26
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorHallucinationSettings.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            21
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorHeldCharge.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorImpactHistory.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorImportedHazards.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11,
+            17
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorInteractions.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 2,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorInventory.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11,
+            17,
+            68,
+            120
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorItemAim.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 1,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7,
+            18,
+            40
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorItemInput.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            39,
+            57
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorKeyDiscovery.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 1,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7,
+            62
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorKeyJourney.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 1,
+            "lists": 2,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            10,
+            16,
+            17,
+            18
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorKnifeBlood.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorLootPolicy.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMadnessCadavers.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            28
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMadnessFeeding.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            26
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMadnessRules.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            140
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMadnessWorldSettings.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMagnum.Flight.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            81,
+            91
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMagnum.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 1,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            10,
+            31,
+            61,
+            71
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMatchboxes.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            23
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMealCorpsePose.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorModeKnock.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            15
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMonsters.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorMovementIntervals.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            17
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorNightConfiguration.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 1,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            235,
+            248
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorObservationReports.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 13,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            127
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorPaintingSettings.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorPeelSlip.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorPianoInteraction.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            47,
+            65
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorPianoLid.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 1,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            8
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorRagdolls.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            15,
+            25,
+            29
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorSightViewport.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorSlots.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11,
+            18,
+            24,
+            25,
+            54,
+            65,
+            70
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorSprint.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            14
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorSurfaceLoot.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 1,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            8
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorSurvival.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 1,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            9,
+            15,
+            16,
+            63
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorTorches.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            10,
+            46
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorWitness.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            32,
+            50
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/RicksMansion/Scripts/ManorWounds.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            14,
+            19,
+            20,
+            44,
+            125
+          ]
+        }
+      ]
+    },
+    {
+      "game": "Roulette",
+      "source_files": 33,
+      "counts": {
+        "rpc": 9,
+        "variables": 22,
+        "lists": 4,
+        "serializers": 3,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/Roulette/Scripts/RouletteRules.cs",
+          "line": 41,
+          "text": "public const int MaxPlayers=12;"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/Roulette/Scripts/RouletteBoard.Cards.cs",
+          "counts": {
+            "rpc": 7,
+            "variables": 2,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            9,
+            71,
+            74,
+            90,
+            97,
+            106,
+            118,
+            124
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Roulette/Scripts/RouletteBoard.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 20,
+            "lists": 4,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            65,
+            119,
+            127
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Roulette/Scripts/RouletteCards.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Roulette/Scripts/RouletteState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            23,
+            61
+          ]
+        }
+      ]
+    },
+    {
+      "game": "SpiralAscent",
+      "source_files": 28,
+      "counts": {
+        "rpc": 0,
+        "variables": 0,
+        "lists": 0,
+        "serializers": 0,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": []
+    },
+    {
+      "game": "SplaGoon",
+      "source_files": 8,
+      "counts": {
+        "rpc": 4,
+        "variables": 4,
+        "lists": 2,
+        "serializers": 2,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/SplaGoon/Scripts/PaintBoard.cs",
+          "counts": {
+            "rpc": 4,
+            "variables": 4,
+            "lists": 2,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            13,
+            20,
+            27,
+            29,
+            30,
+            31,
+            32,
+            62,
+            177,
+            229,
+            235,
+            249
+          ]
+        }
+      ]
+    },
+    {
+      "game": "TankRumble",
+      "source_files": 16,
+      "counts": {
+        "rpc": 7,
+        "variables": 16,
+        "lists": 5,
+        "serializers": 7,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/TankRumble/Scripts/TankRumbleState.cs",
+          "line": 65,
+          "text": "/// <summary>Unreliable 20 Hz motion for every tank: about 245 serialized bytes for eight tanks.</summary>"
+        },
+        {
+          "path": "Assets/MiniGames/TankRumble/Scripts/TankRumbleState.cs",
+          "line": 134,
+          "text": "/// <summary>Allocation-free event batch: at most 12 events (about 450 serialized bytes) per packet.</summary>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/TankRumble/Scripts/TankRumbleBoard.cs",
+          "counts": {
+            "rpc": 7,
+            "variables": 16,
+            "lists": 5,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            85,
+            128,
+            129,
+            233,
+            240,
+            247,
+            255,
+            262,
+            266,
+            270
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/TankRumble/Scripts/TankRumbleState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 7,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            29,
+            58,
+            72,
+            90,
+            102,
+            127,
+            140
+          ]
+        }
+      ]
+    },
+    {
+      "game": "ToadLight",
+      "source_files": 184,
+      "counts": {
+        "rpc": 19,
+        "variables": 29,
+        "lists": 28,
+        "serializers": 23,
+        "messages": 0,
+        "buffers": 2
+      },
+      "modes": [
+        "Bridges",
+        "ClockworkFactory"
+      ],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightRules.cs",
+          "line": 12,
+          "text": "public const int MaxPlayers = 20;"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadBlueShell.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            35,
+            112
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadCourseDefinition.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            30
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadCourseNetwork.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 4,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7,
+            11,
+            12,
+            36
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadEyeState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadFinaleVictimState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 2,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            31,
+            37,
+            38
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadKickFeedback.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightBoard.cs",
+          "counts": {
+            "rpc": 9,
+            "variables": 21,
+            "lists": 18,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            72,
+            127,
+            130,
+            153,
+            158,
+            160,
+            161,
+            182,
+            183,
+            185,
+            186,
+            191,
+            194,
+            195,
+            198,
+            199,
+            233,
+            247,
+            258,
+            259,
+            260,
+            271,
+            318,
+            527,
+            537,
+            547,
+            554,
+            563
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightBomb.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            97,
+            135
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightCorpseState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            15,
+            45
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightCover.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            31
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightGuardTurn.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            60
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightInjuries.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 4,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            34,
+            49,
+            62,
+            91
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightInjuryNetwork.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            7,
+            9,
+            32
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightItemNetwork.cs",
+          "counts": {
+            "rpc": 6,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            9,
+            20,
+            29,
+            72,
+            80,
+            83,
+            89
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightItems.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            32
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadLightSpecialAttacks.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            26,
+            49
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadManualRespawn.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            28
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadNetworkList.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 2
+          },
+          "lines": [
+            10,
+            14,
+            15
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadRockDestruction.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12,
+            59
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadRunnerList.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            8,
+            19,
+            27
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/ToadLight/Scripts/Shared/ToadTutorialState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 2,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            129,
+            144
+          ]
+        }
+      ]
+    },
+    {
+      "game": "Ultimatron",
+      "source_files": 102,
+      "counts": {
+        "rpc": 38,
+        "variables": 32,
+        "lists": 20,
+        "serializers": 19,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/UltimatronRoundRuntime.cs",
+          "line": 23,
+          "text": "private const float SnapshotInterval = 0.05f;"
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/UltimatronRoundRuntime.cs",
+          "line": 78,
+          "text": "snapshotAccumulator = SnapshotInterval;"
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/UltimatronRoundRuntime.cs",
+          "line": 133,
+          "text": "if (simulated && snapshotAccumulator >= SnapshotInterval)"
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/UltimatronRoundRuntime.cs",
+          "line": 135,
+          "text": "snapshotAccumulator %= SnapshotInterval;"
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/UltimatronSettings.cs",
+          "line": 10,
+          "text": "public const int MaximumPlayers = 12;"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/MountedDiscTuning.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            74
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/NeonRashBoard.Bruises.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 1,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            14,
+            22,
+            38
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/NeonRashBoard.Derby.cs",
+          "counts": {
+            "rpc": 6,
+            "variables": 0,
+            "lists": 4,
+            "serializers": 4,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            24,
+            38,
+            46,
+            51,
+            60,
+            91,
+            118,
+            126,
+            138,
+            153,
+            165,
+            321,
+            729,
+            732
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/NeonRashBoard.DerbyOverlay.cs",
+          "counts": {
+            "rpc": 3,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            287,
+            315,
+            365
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/NeonRashBoard.TireColumns.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 2,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            14,
+            22,
+            34,
+            44
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/NeonRashBoard.cs",
+          "counts": {
+            "rpc": 16,
+            "variables": 19,
+            "lists": 3,
+            "serializers": 4,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            18,
+            25,
+            32,
+            33,
+            47,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            64,
+            70,
+            72,
+            83,
+            84,
+            85,
+            92,
+            128,
+            135,
+            137,
+            139,
+            140,
+            141,
+            146,
+            343,
+            354,
+            369,
+            381,
+            394,
+            545,
+            565,
+            599,
+            628,
+            630,
+            664,
+            676,
+            829,
+            860
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/RicochetLeagueBoard.cs",
+          "counts": {
+            "rpc": 2,
+            "variables": 1,
+            "lists": 6,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            10,
+            17,
+            22,
+            38,
+            48,
+            61
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/RicochetLeagueKnockdowns.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12,
+            22
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/UltimatronBoard.cs",
+          "counts": {
+            "rpc": 10,
+            "variables": 12,
+            "lists": 4,
+            "serializers": 2,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            56,
+            74,
+            94,
+            95,
+            97,
+            111,
+            115,
+            116,
+            117,
+            118,
+            119,
+            179,
+            211,
+            215,
+            219,
+            223,
+            230,
+            278,
+            343,
+            360,
+            422,
+            434
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/Ultimatron/Scripts/UltimatronSimulation.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            68
+          ]
+        }
+      ]
+    },
+    {
+      "game": "VoidWars",
+      "source_files": 19,
+      "counts": {
+        "rpc": 7,
+        "variables": 11,
+        "lists": 4,
+        "serializers": 7,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/VoidWars/Scripts/VoidWarsBoard.cs",
+          "line": 303,
+          "text": "// Small independent packets also fit the unreliable transport's MTU."
+        },
+        {
+          "path": "Assets/MiniGames/VoidWars/Scripts/VoidWarsSnapshot.cs",
+          "line": 46,
+          "text": "// 989 bytes for twelve pilots, below the unreliable RPC MTU including NGO headers."
+        },
+        {
+          "path": "Assets/MiniGames/VoidWars/Scripts/VoidWarsSnapshot.cs",
+          "line": 83,
+          "text": "public const int ObjectsPerPacket = 32;"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/VoidWars/Scripts/VoidWarsBoard.cs",
+          "counts": {
+            "rpc": 7,
+            "variables": 11,
+            "lists": 4,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            90,
+            202,
+            208,
+            280,
+            283,
+            288,
+            310,
+            322
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/VoidWars/Scripts/VoidWarsSnapshot.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 4,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            35,
+            53,
+            76,
+            88
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/VoidWars/Scripts/VoidWarsState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 3,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            21,
+            63,
+            87
+          ]
+        }
+      ]
+    },
+    {
+      "game": "eXtreme",
+      "source_files": 111,
+      "counts": {
+        "rpc": 13,
+        "variables": 24,
+        "lists": 12,
+        "serializers": 7,
+        "messages": 0,
+        "buffers": 0
+      },
+      "modes": [
+        "eXtremePancakeDerby"
+      ],
+      "bounds": [
+        {
+          "path": "Assets/MiniGames/eXtreme/Scripts/Shared/eXtremeJaywalkingRules.cs",
+          "line": 55,
+          "text": "public const int MaxPlayers = 20, LaneCount = 3, TrafficCapacity = 64;"
+        }
+      ],
+      "sources": [
+        {
+          "path": "Assets/MiniGames/eXtreme/Scripts/Shared/JayBikeBoost.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            34
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/eXtreme/Scripts/Shared/JayBikeDuelNetwork.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            20
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/eXtreme/Scripts/Shared/JayBridgeEvent.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            12
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/eXtreme/Scripts/Shared/JayKickFeedback.cs",
+          "counts": {
+            "rpc": 1,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            16
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/eXtreme/Scripts/Shared/eXtremeJaywalkingBoard.cs",
+          "counts": {
+            "rpc": 10,
+            "variables": 24,
+            "lists": 12,
+            "serializers": 0,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            15,
+            16,
+            17,
+            18,
+            19,
+            27,
+            28,
+            29,
+            30,
+            59,
+            62,
+            63,
+            64,
+            65,
+            68,
+            69,
+            70,
+            80,
+            81,
+            87,
+            103,
+            105,
+            169,
+            174,
+            176,
+            205,
+            209,
+            217,
+            220
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/eXtreme/Scripts/Shared/eXtremeJaywalkingCarnage.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 1,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            24
+          ]
+        },
+        {
+          "path": "Assets/MiniGames/eXtreme/Scripts/Shared/eXtremeJaywalkingNetworkState.cs",
+          "counts": {
+            "rpc": 0,
+            "variables": 0,
+            "lists": 0,
+            "serializers": 5,
+            "messages": 0,
+            "buffers": 0
+          },
+          "lines": [
+            11,
+            81,
+            96,
+            124,
+            178
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -455,6 +455,27 @@ static void transition(App *a, LcPrepPhase old) {
     end_phase(a, old, a->prep.flow.skipped && old == LC_PREP_CINEMATIC ? LC_SKIPPED : LC_COMPLETED);
     begin_phase(a);
 }
+void preparation_online(App *a, const PrepFlow *flow) {
+    LcPrepPhase old = a->prep.flow.phase;
+    if ((flow->phase == LC_PREP_CINEMATIC || flow->phase == LC_PREP_BRIEFING) && !a->prep.presentation) {
+        const LcCinematic *c = &current(a)->game->cinematic;
+        a->prep.presentation = calloc(1, c->state_size ? c->state_size : 1);
+        if (!a->prep.presentation) { report(a, NULL, "Cannot allocate online presentation"); return; }
+    }
+    a->prep.flow = *flow;
+    transition(a, old);
+    a->intro = flow->phase == LC_PREP_CINEMATIC;
+    a->timer = (int)ceil(fmax(0, flow->go_at - flow->age) * RATE);
+    int cue = (int)floor(flow->age - flow->countdown_start);
+    if (cue >= 0 && cue < 3 && cue != a->prep.countdownCue) {
+        play_feedback(a, a->start); a->prep.countdownCue = cue;
+    }
+    preparation_scene(a);
+    if (flow->phase == LC_PREP_PLAYING) {
+        free(a->prep.presentation); a->prep.presentation = NULL;
+        a->prep.overlay.count = 0;
+    }
+}
 void preparation_vote(fw_game_t *g) {
     App *a = g->state;
     PrepFlow *f = &a->prep.flow;

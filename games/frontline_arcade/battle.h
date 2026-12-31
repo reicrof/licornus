@@ -7,6 +7,7 @@ enum {
     RUSH = 4800,
     SUMMARY = 360,
     CROWD = 10,
+    ACTOR_BUDGET = 12, // Shared between players and enemy ragdolls.
     SLOTS = 62,
     SHOTS = 448,
     BLASTS = 64,
@@ -121,7 +122,7 @@ static void kill_enemy(Battle *g, LcRound *r, Enemy *e, int owner, bool melee) {
                 occupied |= 1u << (g->enemy[j].body - 1);
             }
         }
-        for (int k = g->n; k < LC_PLAYERS && k < g->n + 5; k++) {
+        for (int k = g->n; k < ACTOR_BUDGET && k < g->n + 5; k++) {
             if (!(occupied & (1u << k))) {
                 e->body = k + 1;
                 break;

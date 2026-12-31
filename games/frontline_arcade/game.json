@@ -9,7 +9,7 @@
   "max": 10,
   "distribution": "bundled",
   "requires": {
-    "licornusApi": 6,
+    "licornusApi": 7,
     "features": [
       "humanoid.hands",
       "props.copies",

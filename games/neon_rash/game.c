@@ -17,9 +17,12 @@ static void initialize(void *data, LcRound *r, const LcPregameContext *context) 
 }
 static void step(void *data, LcRound *r) {
     Arena *a = data;
-    LcInput local = lc_input(r);
-    local.yaw = r->pointer.dx * .005f;
-    local.pitch = -r->pointer.dy * .005f;
+    unsigned seat = r->routedInputs ? r->localPlayer : 0;
+    LcInput local = lc_player_input(r, seat);
+    if (!r->routedInputs) {
+        local.yaw = r->pointer.dx * .005f;
+        local.pitch = -r->pointer.dy * .005f;
+    }
     Rider *watch = a->riders + a->watch;
     float old = watch->heading;
     if (a->riders->hp >= 3) {
@@ -31,7 +34,7 @@ static void step(void *data, LcRound *r) {
         if (p->hp >= 3) {
             continue;
         }
-        Input input = i ? bot(a, r, i) : local;
+        Input input = lc_player_bot(r, i) ? bot(a, r, i) : i == seat ? local : lc_player_input(r, i);
         move(a, p, i, r, input);
         if (p->hp < 3) {
             equipment(p, input, r);

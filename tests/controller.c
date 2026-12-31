@@ -1,10 +1,10 @@
 #include "../src/camera_placement.h"
 #include <assert.h>
 #include <stddef.h>
-_Static_assert(offsetof(LcRound, music) == sizeof(LcRoundInfo), "live-only fields follow the API 6 prefix");
+_Static_assert(offsetof(LcRound, music) == sizeof(LcRoundInfo), "live-only fields follow the API 7 prefix");
 _Static_assert(sizeof(void *) != 8 ||
-                   (sizeof(LcPregameContext) == 1592 && offsetof(LcPregameContext, settings) == 1288),
-               "preserve API 6 preparation offsets");
+                   (sizeof(LcPregameContext) == 2136 && offsetof(LcPregameContext, settings) == 1832),
+               "preserve API 7 preparation offsets");
 
 static void fall_step(void *state, LcRound *r) {
     LcCharacter *players = state;

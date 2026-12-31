@@ -8,10 +8,10 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
-#define LC_API 6
+#define LC_API 7
 #include "input.h"
 #include "audio.h"
-#define LC_PLAYERS 12
+#define LC_PLAYERS 20
 #include "canvas.h"
 #define LC_PI 3.14159265f
 #define LC_BOXES 768
@@ -421,6 +421,11 @@ typedef struct {
     } soundAt[16];
     unsigned loops;
     LcLoop loop[LC_PLAYERS];
+    /* Authority inputs use stable session slots. Disconnected humans receive neutral input. */
+    bool routedInputs;
+    unsigned localPlayer;
+    uint32_t humans, bots;
+    LcInput inputs[LC_PLAYERS];
 } LcRound;
 static inline void lc_stat(LcRound *r, unsigned seat, unsigned col, const char *heading, const char *fmt,
                            ...) {
@@ -461,7 +466,16 @@ static inline LcInput lc_input(const LcRound *r) {
                      .pointer = r->pointer,
                      .active = r->inputActive};
 }
+static inline LcInput lc_player_input(const LcRound *r, unsigned slot) {
+    if (!r || slot >= r->count || slot >= LC_PLAYERS) return (LcInput){0};
+    return r->routedInputs ? r->inputs[slot] : slot == 0 ? lc_input(r) : (LcInput){0};
+}
+static inline bool lc_player_bot(const LcRound *r, unsigned slot) {
+    return r && slot < r->count && slot < LC_PLAYERS &&
+           (r->routedInputs ? (r->bots & (UINT32_C(1) << slot)) != 0 : slot != 0);
+}
 #include "pregame.h"
+#include "network.h"
 typedef struct {
     LcVec at;
     float yaw, scale;
@@ -505,6 +519,7 @@ typedef struct {
     // Zero uses the roster size. Slots use the shared wardrobe; maximum LC_PLAYERS.
     unsigned actor_capacity;
     LcPreflight preparation;
+    LcNetwork network;
     // Optional SDK 6 tail. The table belongs to the loaded module. Only the
     // enable bit is recorded, never pointers or thousands of identical poses.
     const LcScenery *scenery;
