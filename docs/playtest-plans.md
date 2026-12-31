@@ -71,10 +71,10 @@ Before incremental recording, all four runs peaked at tick 873. The original com
 The original flat surface and animated deaths remain the defaults. Reproduce the comparison from the worktree root on Linux. The script enforces offscreen operation, checks worker physics, and writes per-frame logs to `build/playtest-profiles/`.
 
 ```sh
-python3 tools/profile_playtest.py tank_rumble
-python3 tools/profile_playtest.py tank_rumble --long-drive --runs 1
-python3 tools/profile_playtest.py tank_rumble --long-drive --runs 1 --no-highlights
-python3 tools/profile_playtest.py frontline_arcade
+zig build profile -Doptimize=ReleaseFast -- tank_rumble
+zig build profile -Doptimize=ReleaseFast -- tank_rumble --long-drive --runs 1
+zig build profile -Doptimize=ReleaseFast -- tank_rumble --long-drive --runs 1 --no-highlights
+zig build profile -Doptimize=ReleaseFast -- frontline_arcade
 ```
 
 ## Verification limits

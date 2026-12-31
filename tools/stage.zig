@@ -97,6 +97,7 @@ pub fn main(process: std.process.Init) !void {
     try shared(validate, app, tmp);
     const shader = join(native, "tools/fieldwork-shader" ++ fs.ext);
     _ = try fs.run(&.{ shader, "shaders/practice.frag", join(app, "shaders/practice.frag.spv") });
+    _ = try fs.run(&.{ shader, "shaders/halo.frag", join(app, "shaders/halo.frag.spv"), join(sdk, "include") });
     if (fs.exists(join(sdk, "licenses"))) try fs.tree(join(sdk, "licenses"), join(app, "licenses"), &.{});
     try fs.mkdir(join(app, "installed"));
     try fs.tree("include", join(kit, "include"), &.{});

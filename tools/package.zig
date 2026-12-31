@@ -51,13 +51,14 @@ pub const Validator = struct {
         const name = path.basename(file);
         if (eq(ext, ".clip")) return fs.invoke(&.{ v.check, v.rig(), owner, file });
         const option: Str = opt: {
+            if (eq(ext, ".part")) break :opt "--garment";
             if (eq(ext, ".wav")) break :opt "--audio";
             if (eq(name, "decals.cfg")) break :opt "--decals";
             if (eq(ext, ".glb") and !eq(file, v.rig())) break :opt "--parts";
             if (!eq(ext, ".png")) return "";
             if (eq(parent, "characters") and eq(name, "logos.png")) break :opt "--logos";
             if (eq(parent, "images")) break :opt "--image";
-            if (eq(parent, "effects") and eq(name, "blood.png")) break :opt fmt("--{s}", .{path.stem(file)});
+            if (eq(parent, "effects") and fs.contains(&.{ "blood", "warning", "impacts" }, path.stem(file))) break :opt fmt("--{s}", .{path.stem(file)});
             break :opt "--face";
         };
         return fs.invoke(&.{ v.check, file, option, owner });
@@ -127,7 +128,7 @@ pub const Validator = struct {
                 continue;
             }
             const data = try v.validate(fmt("{s} / {s}", .{ id, request[1..] }), file, required);
-            if (fs.starts(request[1..], "images.")) {
+            if (fs.starts(request[1..], "images.") or fs.starts(request[1..], "bankImage.")) {
                 // Preserve atlas slots even when optional artwork is missing.
                 try images.append(fs.arena, if (data != null) file else "-");
             }
@@ -158,6 +159,10 @@ pub const Validator = struct {
         };
         for ([_]Str{ "cover.r8", "audio/music.ogg", "audio/action.wav", "audio/CREDITS.md" }) |name|
             if (fs.exists(join(local, name))) try fs.copy(join(local, name), join(target, name));
+        for (1..9) |slot| {
+            const name = fmt("audio/music{d}.ogg", .{slot});
+            if (fs.exists(join(local, name))) try fs.copy(join(local, name), join(target, name));
+        }
         if (images.items.len > 0) {
             try fs.mkdir(target);
             try images.insertSlice(fs.arena, 0, &.{ v.check, join(target, "tutorial.png"), "--images" });

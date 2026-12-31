@@ -2,13 +2,38 @@
 
 ## Reproducing this build
 
-Use the [matching Fieldwork SDK](../README.md#fieldwork-sdk) with offline F11 snapshots, the synchronized audio APIs and pose capture support. The engine plugin ABI is 87 and the Licornus ABI is 6.
+Use Fieldwork main at `98a18dc` with just the scrolling and surface overlay changes from `licornus/playtest-scroll` at `8133c0e`. Main supplies the F11 snapshot writer, synchronized audio and pose capture APIs. The playtest branch supplies scroll clipping and overlays for displaced surfaces. The combined SDK uses engine plugin ABI 87 and Licornus ABI 6.
+
+To prepare a separate worktree, run the following in a Bash shell from a Fieldwork clone with both commits. The filter selects only the scrolling and surface hunks where both revisions changed the same file.
+
+```bash
+set -eo pipefail
+base=98a18dc5f93d2a58b285937aebb50c96de8bd4a9
+ports=8133c0e9560b284e55622ef466f796829c2c0a03
+git worktree add --detach ../fieldwork-ports-main "$base"
+cd ../fieldwork-ports-main
+git diff --no-color --no-ext-diff "$base" "$ports" -- \
+  shaders/{layer.frag,material.glsl,overlays.glsl,ui.vert,wet_layer.frag} \
+  src/fieldwork/{ui.h,ui/ui_widgets.c,surface_layer.h} \
+  src/fieldwork/rendering/{renderer_layers.c,renderer_shadow.c} \
+  docs/surface-layers.md test/tests/{rigid,ui_widgets}.c | git apply
+# Keep the current F11 panel, linear UI atlas and lighting in these four files.
+git diff --no-color --no-ext-diff --diff-algorithm=myers -U1 "$base" "$ports" -- \
+  shaders/ui.frag src/fieldwork/rendering/{renderer.c,renderer_internal.h} docs/interface.md |
+  awk '
+    function emit() { if (keep) printf "%s", hunk }
+    /^diff --git / || /^@@ / { emit(); hunk = ""; keep = /^diff --git / }
+    /^\+.*(Scrolling a viewport|reveal|offsetof\(fw_ui_quad_t, color_glyph\)|gpu_draw_layers\()/ { keep = 1 }
+    { hunk = hunk $0 "\n" }
+    END { emit() }
+  ' | git apply
+git diff --check
+export FIELDWORK_TREE="$PWD"
+```
+
+The resulting diff touches 17 files with 284 insertions and 26 deletions. Return to the Licornus checkout in the same shell and follow the [SDK build commands](../README.md#fieldwork-sdk) for Zig 0.16.0. Both targets disable the sample and networking and enable the CJK font pack. Build the Windows and Linux libraries, headers and shaders from this same tree.
 
 The selector and tutorial each keep a Fieldwork scroll state. The host draws only the visible catalog rows, clips their artwork and hit regions together, and reserves a separate strip for the countdown digits. The tutorial scrolls independently of the interactive practice viewport and fixed controls. See the Fieldwork interface guide for `fw_ui_scroll_update`, `fw_ui_scroll_event` and `fw_ui_scroll_clip`.
-
-The initial integration snapshot lives in `build/fieldwork-baseline/integration.patch`. Its accompanying `baseline.json` records the SDK hashes before keyboard list support. Both this snapshot and the subsequent `list-navigation.patch` predate the UI atlas. Use the current integration worktree for the matching renderer, headers and shaders. These generated files stay outside Git and the release archives. The UI and binding tests passed in normal and sanitizer runs.
-
-Build with Zig 0.16.0 using the [source build instructions](../README.md#build-from-source). Both integrated SDKs disable the sample project and networking. Include the optional CJK font pack with `-Dcjk=true` on both platforms to retain player name coverage. Use the libraries and shaders for the target platform together.
 
 Fieldwork main supplies independent rotation tracks, skinned overlays, Unicode names, keyboard list navigation, metallic UI controls, the color UI atlas, accelerated skinned picking, pose isolation and transformation for detached limbs, and round-scoped rewind.
 
@@ -17,8 +42,6 @@ Fieldwork main supplies independent rotation tracks, skinned overlays, Unicode n
 Fieldwork provides `fw_audio_load_async`, clip status/duration, per-bus mixer clocks, scheduled stereo playback, playhead queries and seeking. Worker decode publishes only on the main thread and is joined before mixer close. Scheduled starts and seek/query are protected by the existing mixer lock; pause freezes the bus clock as well as its voices. `fw_audio_pause` sets all buses under one lock, preserving their relative clocks. Scheduled playback takes one `fw_audio_schedule_t` value with named start/offset/gain/pitch/loop fields. Omitted pitch defaults to 1; zero gain means mute. Initial pitch (0.25–4) applies to late catch-up before publication; rebuild the SDK and host together. Fieldwork has no preparation, minigame, tutorial or voting policy.
 
 Licornus adapts those primitives in `src/audio.c`: required-resource readiness, optional background loading, four value-only transport slots sharing one mixer anchor per reconciliation, active sample-version duration, drift correction, user volume and phase/rewind policy. `src/preparation.c` owns the independent preflight instance and publishes only validated settings/guide changes. See [authoring](authoring.md#synchronized-audio) and the [acceptance matrix](acceptance.md).
-
-The full consolidated handoff patch and source fingerprints are kept at `build/fieldwork-baseline/consolidated.patch` and `consolidated.json`. The earlier audio-only `synchronized-audio.patch` is historical and excludes the integration work. Keep the engine source changes with the engine when committing. Build the native SDK with `-Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast`; the existing Windows SDK must be rebuilt from the same sources before a Windows app build.
 
 Engine regression commands, run from that worktree:
 

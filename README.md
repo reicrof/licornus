@@ -14,7 +14,7 @@ Under **Customize → Materials**, **Metal I** and **Metal II** control the two 
 
 ## Play
 
-**F11** cycles through the compact frame/network panel in the top-right corner, wireframe and normal view. Offline diagnostics encode the complete game state plus the round, scene, scores, cosmetics, audio plans, physical falls and effects. Every bundled and newly packaged game gets a field serializer at build time. The total is an uncompressed baseline per peer including fragmentation and Fieldwork framing, before transport overhead or future deltas. Repackage older installed games with the current SDK to add their encoder. Estimated outgoing KB/s per peer uses snapshot bytes × 20 updates/s ÷ 1000; the panel marks this offline send rate as assumed.
+**F11** cycles through the compact frame/network panel in the top-right corner, wireframe and normal view. Offline diagnostics encode game state plus the round, scene, scores, cosmetics, audio plans, physical falls and effects. The scene includes the active canvas layer. Client-side sand trails stay local. Every bundled and newly packaged game gets a field serializer at build time. The total is an uncompressed baseline per peer including fragmentation and Fieldwork framing, before transport overhead or future deltas. Repackage older installed games with the current SDK to add their encoder. Estimated outgoing KB/s per peer uses snapshot bytes × 20 updates/s ÷ 1000; the panel marks this offline send rate as assumed.
 
 In a release directory, start `app/licornus` on Linux or `app/licornus.exe` on Windows. Keep the adjacent assets, shaders, bundled games and licenses together. With the ZIP downloads, extract the application archive first. A Vulkan driver is required.
 
@@ -182,7 +182,7 @@ The build discovers `games/*/game.json`. Use `zig build -Dexternal=quick_tap` to
 
 ### Fieldwork SDK
 
-Use Fieldwork `98a18dc5f93d2a58b285937aebb50c96de8bd4a9` (engine plugin ABI 87, Licornus SDK 6). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
+Use the [Fieldwork integration worktree](docs/fieldwork-integration.md#reproducing-this-build) based on `98a18dc` with scrolling and surface overlays (engine plugin ABI 87, Licornus SDK 6). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
 
 | Input | Override | Default |
 | --- | --- | --- |

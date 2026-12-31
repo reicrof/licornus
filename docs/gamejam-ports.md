@@ -6,7 +6,7 @@ See [the playtest follow-up](playtest-plans.md) for subsequent changes to these 
 
 ## Scope and limits
 
-The branch has 19 game commits. Quick Tap and the separately installed Neon Rash update existing entries. The other 17 are new. All selected games reached a playable release build. No blocked game needed a stash. Fieldwork is unchanged.
+The branch has 19 game commits. Quick Tap and the separately installed Neon Rash update existing entries. The other 17 are new. All selected games reached a playable release build. No blocked game needed a stash. The later playtest fixes use the [Fieldwork integration worktree](fieldwork-integration.md#reproducing-this-build) for list scrolling and surface overlays.
 
 * The game picker includes the 18 bundled titles plus the existing Dawnstone Keep and Tag. Add Neon Rash from the matching package. The source build instructions and a control summary are in the [README](../README.md).
 * The supplied Unity scripts, prefabs, recordings and reference stills are the comparison baseline. The release checks run on Linux with worker physics and offscreen Vulkan. Windows is cross-built and its archive layout checked on Linux. Native Windows input, graphics and audio still need a Windows playtest.
@@ -17,7 +17,7 @@ The branch has 19 game commits. Quick Tap and the separately installed Neon Rash
 
 The final Linux release passed the full offscreen suite, including both roster runs across all 21 entries, live rewind and replay, the three Party selection modes, profile persistence, Model Studio, recovery, native refresh and the 400-manifest scale test. Every round in the two roster runs produced replay frames. The separate SDK conformance, clean discovery and archive checks passed. Both app archives omit installed games by design.
 
-For the independent-package check, start with a clean build tree containing no game folders. Build the release host, then run its exported `sdk/package.py` on each of the 19 game folders with `--app` pointing at that host and `--out` pointing at its empty `app/installed` directory. All 19 activated and finished rounds with `LC_BOTS=1` and `LC_BOTS=11`, bounded to each title's supported roster. The exported Linux SDK also cross-compiled all 19 individual Windows DLLs. These temporary checks leave the normal distribution layout unchanged.
+For the independent-package check, start with a clean build tree containing no game folders. Build the release host, then run its exported `sdk/package` on each of the 19 game folders with `--app` pointing at that host and `--out` pointing at its empty `app/installed` directory. All 19 activated and finished rounds with `LC_BOTS=1` and `LC_BOTS=11`, bounded to each title's supported roster. The exported Linux SDK also cross-compiled all 19 individual Windows DLLs. These temporary checks leave the normal distribution layout unchanged.
 
 ## Comparing composed frames
 
