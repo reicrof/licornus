@@ -6,7 +6,49 @@ pub const List = std.ArrayList(Str);
 pub const Json = std.json.Value;
 pub const win = @import("builtin").os.tag == .windows;
 pub const ext = if (win) ".exe" else "";
-pub const dll = if (win) "game.dll" else "game.so";
+pub const Platform = enum {
+    @"linux-x64",
+    @"windows-x64",
+    @"macos-arm64",
+    @"macos-x64",
+
+    pub fn fromTarget(target: std.Target) !Platform {
+        return switch (target.os.tag) {
+            .macos => switch (target.cpu.arch) {
+                .aarch64 => .@"macos-arm64",
+                .x86_64 => .@"macos-x64",
+                else => error.UnsupportedPlatform,
+            },
+            .linux => if (target.cpu.arch == .x86_64) .@"linux-x64" else error.UnsupportedPlatform,
+            .windows => if (target.cpu.arch == .x86_64) .@"windows-x64" else error.UnsupportedPlatform,
+            else => error.UnsupportedPlatform,
+        };
+    }
+
+    pub fn library(platform: Platform) Str {
+        return switch (platform) {
+            .@"windows-x64" => "game.dll",
+            .@"linux-x64" => "game.so",
+            .@"macos-arm64", .@"macos-x64" => "game.dylib",
+        };
+    }
+
+    pub fn validShader(platform: Platform, data: Str) bool {
+        return switch (platform) {
+            .@"macos-arm64", .@"macos-x64" => has(data, "#include <metal_stdlib>"),
+            else => starts(data, "\x03\x02\x23\x07"), // SPIR-V magic, little endian
+        };
+    }
+
+    pub fn shaderExt(platform: Platform) Str {
+        return switch (platform) {
+            .@"macos-arm64", .@"macos-x64" => ".msl",
+            else => ".spv",
+        };
+    }
+};
+pub const native = Platform.fromTarget(@import("builtin").target) catch @compileError("Unsupported host");
+pub const dll = native.library();
 pub var cwd: std.Io.Dir = undefined;
 pub var io: std.Io = undefined;
 pub var arena: std.mem.Allocator = undefined;

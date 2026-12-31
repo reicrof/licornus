@@ -1,4 +1,5 @@
 const std = @import("std");
+const Platform = @import("tools/common.zig").Platform;
 const Build = std.Build;
 const Target = Build.ResolvedTarget;
 const Mode = std.builtin.OptimizeMode;
@@ -62,11 +63,24 @@ fn cModule(b: *Build, target: Target, mode: Mode) *Build.Module {
     return m;
 }
 
-fn fieldwork(b: *Build, m: *Build.Module, sdk: Str, win: bool) void {
+fn fieldwork(b: *Build, m: *Build.Module, sdk: Str) void {
+    const os = m.resolved_target.?.result.os.tag;
+    const win = os == .windows;
     m.link_libcpp = true;
     m.addIncludePath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "include" }) });
     const libs: []const Str = if (win) &.{ "SDL3.lib", "fieldwork.lib" } else &.{ "libSDL3.a", "libfieldwork.a" };
     for (libs) |lib| m.addObjectFile(.{ .cwd_relative = b.pathJoin(&.{ sdk, "lib", lib }) });
+    if (os == .macos) {
+        // Match the frameworks of the static SDL3 build in the Fieldwork SDK.
+        for ([_]Str{
+            "CoreMedia",  "CoreVideo",    "Cocoa",        "IOKit",      "ForceFeedback",  "Carbon",
+            "CoreAudio",  "AudioToolbox", "AVFoundation", "Foundation", "GameController", "Metal",
+            "QuartzCore",
+        }) |name| m.linkFramework(name, .{});
+        m.linkFramework("UniformTypeIdentifiers", .{ .weak = true });
+        m.linkFramework("CoreHaptics", .{ .weak = true });
+        return;
+    }
     const system: []const Str = if (win) &.{
         "ws2_32",
         "ole32",
@@ -81,13 +95,14 @@ fn fieldwork(b: *Build, m: *Build.Module, sdk: Str, win: bool) void {
         "advapi32",
         "user32",
         "cfgmgr32",
+        "dinput8",
     } else &.{ "dl", "pthread" };
     for (system) |name| m.linkSystemLibrary(name, .{ .use_pkg_config = .no });
 }
 
 fn checker(b: *Build, target: Target, sdk: Str) *Compile {
     const m = cModule(b, target, .ReleaseFast);
-    fieldwork(b, m, sdk, target.result.os.tag == .windows);
+    fieldwork(b, m, sdk);
     m.addCSourceFiles(.{ .files = &.{ "tools/check.c", "src/animation.c", "src/model_export.c", "src/manifest.c", "src/face.c", "src/palette.c", "src/decals.c" }, .flags = flags });
     const check = b.addExecutable(.{ .name = "check", .root_module = m });
     requireSdk(b, &check.step, sdk);
@@ -105,7 +120,8 @@ fn tool(b: *Build, target: Target, name: Str, source: Str) *Compile {
 
 const Config = struct {
     target: Target,
-    platform: Str,
+    platform: Platform,
+    shader_compiler: Str,
     sdk: Str,
     host_sdk: Str,
     external: []const Str,
@@ -117,7 +133,7 @@ const Config = struct {
     out: ?Str,
 
     fn output(c: Config, b: *Build, mode: Mode) Str {
-        return c.out orelse b.fmt("build/{s}{s}", .{ c.platform, if (mode == .Debug) @as(Str, "") else "-release" });
+        return c.out orelse b.fmt("build/{s}{s}", .{ @tagName(c.platform), if (mode == .Debug) @as(Str, "") else "-release" });
     }
 
     fn snapshots(c: Config, b: *Build, mode: Mode, source: Build.LazyPath, symbol: Str, entry: ?Str) Build.LazyPath {
@@ -139,24 +155,25 @@ const Config = struct {
     }
 
     fn product(c: Config, b: *Build, mode: Mode, checks: ?*Build.Step) !*Run {
-        const win = c.target.result.os.tag == .windows;
         const m = cModule(b, c.target, mode);
-        fieldwork(b, m, c.sdk, win);
+        fieldwork(b, m, c.sdk);
         m.addIncludePath(c.snapshots(b, mode, b.path("src/network_state.h"), "-", null));
         if (mode != .Debug) m.addCMacro("LC_RELEASE", "1");
         m.addCSourceFiles(.{ .root = b.path("src"), .files = try files(b, "src", .file, ".c"), .flags = flags });
         const host = b.addExecutable(.{ .name = "licornus", .root_module = m });
         requireSdk(b, &host.step, c.sdk);
         const stage = b.addRunArtifact(c.stager);
-        stage.addArgs(&.{ "stage", c.output(b, mode), c.platform, if (mode == .Debug) "dev" else "release", c.sdk, c.host_sdk });
+        stage.addArgs(&.{ "stage", c.output(b, mode), @tagName(c.platform), if (mode == .Debug) "dev" else "release", c.sdk, c.host_sdk });
         stage.addArtifactArg(c.native_check);
         stage.addArtifactArg(c.sdk_check);
         stage.addArtifactArg(c.packager);
         stage.addArtifactArg(host);
+        stage.addArg(c.shader_compiler);
 
         // Discover only the fields needed to plan compilation. The native checker
         // owns manifest validation, asset resolution and the runtime contract.
         var catalog: std.Io.Writer.Allocating = .init(b.allocator);
+        try catalog.writer.print("#define PLATFORM \"{s}\"\n#define LIBRARY \"{s}\"\n", .{ @tagName(c.platform), c.platform.library() });
         var rows: std.Io.Writer.Allocating = .init(b.allocator);
         var studio: ?Str = null;
         for (try files(b, "games", .directory, "")) |id| {
@@ -263,25 +280,42 @@ fn rules(b: *Build, sdk: Str) !*Build.Step {
     return group;
 }
 
+fn defaultSdk(os: std.Target.Os.Tag) Str {
+    return switch (os) {
+        .macos => "build/fw-integrated-macos/engine",
+        .windows => "build/fw-integrated-windows/engine",
+        .linux => "build/fw-integrated-linux/engine",
+        else => unreachable,
+    };
+}
+
 pub fn build(b: *Build) !void {
     const target = b.standardTargetOptions(.{});
     const native = b.graph.host;
     const mode = b.standardOptimizeOption(.{});
-    const win = target.result.os.tag == .windows;
-    if (target.result.cpu.arch != .x86_64 or (!win and target.result.os.tag != .linux)) return error.UnsupportedPlatform;
-    const platform: Str = if (win) "windows-x64" else "linux-x64";
-    const cross = target.result.os.tag != native.result.os.tag;
+    const platform = try Platform.fromTarget(target.result);
+    const host = try Platform.fromTarget(native.result);
+    const cross = platform != host;
     const env = b.graph.environ_map;
-    const local = env.get("FIELDWORK_SDK") orelse if (native.result.os.tag == .windows) @as(Str, "build/fw-integrated-windows/engine") else "build/fw-integrated-linux/engine";
-    const windows_sdk = env.get("FIELDWORK_WINDOWS_SDK") orelse "build/fw-integrated-windows/engine";
-    const sdk = b.option(Str, "sdk", "Target Fieldwork SDK (engine directory)") orelse if (cross and win) windows_sdk else local;
-    const host_sdk = b.option(Str, "host-sdk", "Native SDK for checker and shaders") orelse if (cross) local else sdk;
+    const local = env.get("FIELDWORK_SDK") orelse defaultSdk(native.result.os.tag);
+    const target_sdk = if (platform == .@"windows-x64") env.get("FIELDWORK_WINDOWS_SDK") else null;
+    const sdk = b.option(Str, "sdk", "Target Fieldwork SDK (engine directory)") orelse
+        if (cross) target_sdk orelse defaultSdk(target.result.os.tag) else local;
+    const host_sdk = b.option(Str, "host-sdk", "Native SDK for checker and snapshot tools") orelse if (cross) local else sdk;
+    // Fieldwork fixes the output format when compiling its host shader tool.
+    const shader_name = b.fmt("fieldwork-shader{s}", .{native.result.exeFileExt()});
+    const shader_compiler = b.option(Str, "shader-compiler", "Host Fieldwork shader compiler for the target GPU format") orelse
+        if (eq(platform.shaderExt(), host.shaderExt()))
+            b.pathJoin(&.{ host_sdk, "tools", shader_name })
+        else
+            b.pathJoin(&.{ std.fs.path.dirname(sdk) orelse ".", "bin", shader_name });
     const check = checker(b, native, host_sdk);
     const pack = tool(b, native, "package", "tools/package.zig");
     const stager = tool(b, native, "stage", "tools/stage.zig");
     const c: Config = .{
         .target = target,
         .platform = platform,
+        .shader_compiler = shader_compiler,
         .sdk = sdk,
         .host_sdk = host_sdk,
         .out = b.option(Str, "out", "Generated product directory"),
@@ -301,7 +335,7 @@ pub fn build(b: *Build) !void {
     b.step("run", "Build and launch Licornus").dependOn(&launch.step);
 
     const game = b.option(Str, "game", "Single game ID to package from source") orelse "";
-    const game_out = b.option(Str, "game-out", "Destination for a single game") orelse b.fmt("build/games/{s}", .{platform});
+    const game_out = b.option(Str, "game-out", "Destination for a single game") orelse b.fmt("build/games/{s}", .{@tagName(platform)});
     const single_step = b.step("game", "Build one game with -Dgame=<id>");
     if (game.len > 0 and std.mem.findNone(u8, game, "abcdefghijklmnopqrstuvwxyz0123456789_") == null) {
         const id = game;
@@ -309,13 +343,13 @@ pub fn build(b: *Build) !void {
         single.addArgs(&.{ b.fmt("games/{s}", .{id}), "--source", "--zig", b.graph.zig_exe, "--check" });
         single.addArtifactArg(check);
         single.addArgs(&.{ "--out", game_out, "--scanner", b.pathJoin(&.{ host_sdk, "tools/zig" }) });
-        if (win) single.addArg("--windows");
+        if (cross) single.addArgs(&.{ "--target", @tagName(platform) });
         single_step.dependOn(&single.step);
     } else single_step.dependOn(&b.addFail("Supply a game ID, e.g. zig build game -Dgame=neon_rash").step);
 
     const release = if (mode == .Debug) try c.product(b, .ReleaseFast, null) else product;
     const archive = b.addRunArtifact(stager);
-    archive.addArgs(&.{ "archive", c.output(b, .ReleaseFast), platform });
+    archive.addArgs(&.{ "archive", c.output(b, .ReleaseFast), @tagName(platform) });
     archive.step.dependOn(&release.step);
     b.step("package", "Build a release and create app, SDK and game ZIPs").dependOn(&archive.step);
     const zip_tests = b.addRunArtifact(b.addTest(.{ .root_module = b.createModule(.{
@@ -357,13 +391,13 @@ pub fn build(b: *Build) !void {
             b.graph.zig_exe,
             if (render) "render" else "headless",
             if (mode == .Debug) "dev" else "release",
-            platform,
+            @tagName(platform),
         });
         if (eq(name, "test-export")) {
             for ([_]Str{ "model_export", "faces" }) |unit| {
                 const mod = cModule(b, native, .Debug);
                 mod.addIncludePath(b.path("src"));
-                fieldwork(b, mod, host_sdk, native.result.os.tag == .windows);
+                fieldwork(b, mod, host_sdk);
                 const sources: []const Str = if (eq(unit, "faces")) &.{
                     "tests/faces.c",
                     "src/face.c",
@@ -395,7 +429,7 @@ pub fn build(b: *Build) !void {
     const face_mod = cModule(b, native, .ReleaseFast);
     face_mod.addIncludePath(b.path("src"));
     face_mod.addIncludePath(.{ .cwd_relative = face_table });
-    fieldwork(b, face_mod, host_sdk, native.result.os.tag == .windows);
+    fieldwork(b, face_mod, host_sdk);
     face_mod.addCSourceFiles(.{ .files = &.{ "tools/face_bake.c", "src/face.c", "src/palette.c" }, .flags = flags });
     const bake = b.addRunArtifact(b.addExecutable(.{ .name = "face_bake", .root_module = face_mod }));
     if (b.args) |args| bake.addArgs(args);

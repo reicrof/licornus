@@ -18,7 +18,7 @@ The controller tests cover slot reversal, simultaneous attacks, parallel tackles
 
 ## Reproduce
 
-Run the commands below from the repository root with the appropriate exported Fieldwork SDK. Zig builds the product required by each suite. The tests use a temporary application copy and set `FW_TEST_OFFSCREEN=1` and dummy audio. No existing install or player profile is needed. The render pass requires an offscreen Vulkan device.
+Run the commands below from the repository root with the appropriate exported Fieldwork SDK. Zig builds the product required by each suite. The tests use a temporary application copy and set `FW_TEST_OFFSCREEN=1` and dummy audio. No existing install or player profile is needed. The render pass requires Metal on macOS or an offscreen Vulkan device on Linux and Windows.
 
 `zig build test` runs the motion checks, native component and game rule tests, snapshot field checks, pregame fixtures and reference lineup. `-Drender` includes GPU checks. Run `zig build test-render -Doptimize=ReleaseFast` for just the offscreen reference checks. Use `zig build --help` for the individual suites. The archive suite checks every entry’s CRC, then compiles the guide examples with the extracted native SDK. For a cross-target release it verifies the archive layout and data without executing the target binaries.
 
@@ -27,12 +27,12 @@ zig build test-snapshots -Doptimize=ReleaseFast
 zig build test-conformance -Doptimize=ReleaseFast -Drender
 zig build test
 zig build test -Doptimize=ReleaseFast -Drender
-# Optional timing of 64 moving rays against the displayed character
+# Optional Linux timing of 64 moving rays against the displayed character
 FW_TEST_OFFSCREEN=1 SDL_AUDIO_DRIVER=dummy LC_STUDIO=1 LC_AIM_BENCH=1 \
   LICORNUS_PROFILE="$(mktemp -d)/test.sav" LICORNUS_EXPORT_DIR="$(mktemp -d)" \
   build/linux-x64-release/app/licornus --smoke
-zig build test-export -Dsdk=build/fw-integrated-linux/engine
-zig build test-discovery -Drender -Dsdk=build/fw-integrated-linux/engine
+zig build test-export
+zig build test-discovery -Drender
 zig build test-archives
 zig build test-archives -Dtarget=x86_64-windows-gnu
 ```

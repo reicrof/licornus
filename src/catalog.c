@@ -9,13 +9,6 @@ typedef struct {
     LcNetworkEncoder network_encode;
 } Built;
 #include "catalog.inc"
-#ifdef _WIN32
-#define PLATFORM "windows-x64"
-#define LIBRARY "game.dll"
-#else
-#define PLATFORM "linux-x64"
-#define LIBRARY "game.so"
-#endif
 void report(App *a, Item *i, const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);

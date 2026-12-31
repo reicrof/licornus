@@ -16,7 +16,7 @@ Under **Customize → Materials**, **Metal I** and **Metal II** control the two 
 
 **F11** cycles through the compact frame/network panel in the top-right corner, wireframe and normal view. Offline diagnostics encode the complete game state plus the round, scene, scores, cosmetics, audio plans, physical falls and effects. Every bundled and newly packaged game gets a field serializer at build time. The total is an uncompressed baseline per peer including fragmentation and Fieldwork framing, before transport overhead or future deltas. Repackage older installed games with the current SDK to add their encoder. Estimated outgoing KB/s per peer uses snapshot bytes × 20 updates/s ÷ 1000; the panel marks this offline send rate as assumed.
 
-In a release directory, start `app/licornus` on Linux or `app/licornus.exe` on Windows. Keep the adjacent assets, shaders, bundled games and licenses together. With the ZIP downloads, extract the application archive first. A Vulkan driver is required.
+In a release directory, start `app/licornus` on macOS or Linux, or `app/licornus.exe` on Windows. Keep the adjacent assets, shaders, bundled games and licenses together. With the ZIP downloads, extract the application archive first. macOS uses Metal. Windows and Linux require a Vulkan driver.
 
 * **Quick Play** opens a shared tutorial with rules, controls and optional illustrated content when you pick a game. Click **Try controls** or its practice viewport to experiment; Esc returns focus to the tutorial; Tab also does so unless the game binds it. Change **Bot rivals** there to restart practice with the new roster. Press Enter while navigating the tutorial or **Start round** to play. Games can bind Enter inside focused practice and live gameplay. Games can opt into an opening cinematic on their first play per session. Repeat rounds skip it; Home or a new Party series resets that history. Esc pauses the match. Enter or **Skip** votes to skip an opening; a strict majority of connected human participants is required. Bots do not vote, so the current one-human host needs one vote. Required briefings still run. Replays can be skipped immediately.
 * **Party Mode** starts with the selected pool and a random first game. Set a target from 1 to 25 wins and choose random without repeats, voting without repeats, or voting with repeats. Rematches are optional. The host draws one vote uniformly from the player and bot votes. It counts only played rounds when refilling the pool. Each winner gets one point. Draws leave the scores alone.
@@ -144,7 +144,7 @@ Studio reads `assets/characters/*.glb`, `assets/animations/*.clip` and rigid par
 
 Games can choose [character abilities, movement and view](docs/authoring.md#shared-character-controller) independently. [Runtime 1](docs/authoring.md#native-runtime-compatibility) supplies shared behavior to installed games. A compatible host update reaches those games without recompiling their packages. The independent preparation and audio API introduces ABI 6: rebuild all earlier SDK packages against this release. Older binaries are rejected.
 
-Use **Zig 0.16.0** and a matching exported Fieldwork SDK. Zig builds the C11 host, minigames and native validator, compiles the Zig tools, stages assets and creates the release ZIPs. No Python interpreter, system C compiler or external archiver is needed for these steps. The optional [asset importers](docs/assets.md) still use their own tools, including Blender and Python. Generated game assets are in the repository.
+Use **Zig 0.16.0** and a [matching exported Fieldwork SDK](#fieldwork-sdk). On macOS, install the Apple Command Line Tools (`xcode-select --install`) and run Zig natively. Zig builds the C11 host, minigames and native validator, compiles the Zig tools, stages assets and creates the release ZIPs. No Python interpreter, system C compiler or external archiver is needed for these steps. The optional [asset importers](docs/assets.md) still use their own tools, including Blender and Python. Generated game assets are in the repository.
 
 ```sh
 zig build
@@ -156,7 +156,7 @@ zig build package -Dtarget=x86_64-windows-gnu
 
 The default build keeps loose shared animation sources for live preview and warns about missing assets. Optimized builds such as `zig build -Doptimize=ReleaseFast` reject invalid required assets and ship the shared clips in the humanoid GLB. The `package` step selects ReleaseFast by default. `zig build run -- --catalog` forwards arguments to the native app.
 
-Each build produces `app`, `sdk` and `packages` under `build/<platform>[-release]`. A rebuild preserves `app/installed` and `app/exports`. Release archives in `archives/` contain the app with an empty installed directory, the public SDK, and one ZIP per separately distributed game. Reserve any custom `-Dout=PATH` for generated files on a single platform.
+Each build produces `app`, `sdk` and `packages` under `build/<platform>[-release]`. The platform is `macos-arm64` on Apple silicon, `macos-x64` on Intel Macs, `windows-x64` on Windows or `linux-x64` on Linux. A rebuild preserves `app/installed` and `app/exports`. Release archives in `archives/` contain the app with an empty installed directory, the public SDK, and one ZIP per separately distributed game. Reserve any custom `-Dout=PATH` for generated files on a single platform.
 
 The build discovers `games/*/game.json`. Use `zig build -Dexternal=quick_tap` to ship a bundled game separately. To build an individual package from source, run `zig build game -Dgame=neon_rash`. This updates `build/games/<platform>/neon_rash/`. Supply `-Dgame-out=PATH` for a different destination. The [authoring guide](docs/authoring.md#build-outside-the-source-repository) covers the standalone native packager.
 
@@ -166,24 +166,53 @@ Use Fieldwork `98a18dc5f93d2a58b285937aebb50c96de8bd4a9` (engine plugin ABI 87, 
 
 | Input | Override | Default |
 | --- | --- | --- |
-| Native SDK | `-Dsdk=PATH` or `FIELDWORK_SDK` | `build/fw-integrated-linux/engine` or `build/fw-integrated-windows/engine` |
-| Windows target from Linux | `-Dsdk=PATH` or `FIELDWORK_WINDOWS_SDK` | `build/fw-integrated-windows/engine` |
-| Native checker and shader compiler for cross-builds | `-Dhost-sdk=PATH` | Native SDK |
+| Native SDK | `-Dsdk=PATH` or `FIELDWORK_SDK` | `build/fw-integrated-<os>/engine` with `macos`, `linux` or `windows` |
+| Windows target from macOS or Linux | `-Dsdk=PATH` or `FIELDWORK_WINDOWS_SDK` | `build/fw-integrated-windows/engine` |
+| Native checker and snapshot tools for cross-builds | `-Dhost-sdk=PATH` | Native SDK |
+| Shader compiler running on the host | `-Dshader-compiler=PATH` | Native SDK's `tools/fieldwork-shader` for matching graphics backends, otherwise `bin/fieldwork-shader` next to the target `engine` directory |
 
-To regenerate both SDKs from Linux, set `FIELDWORK_TREE` to the absolute path of the separate Fieldwork worktree and run these commands from the Licornus checkout.
+#### macOS and Linux
+
+To export the native SDK once, set `FIELDWORK_TREE` to the absolute path of the matching Fieldwork checkout. Run these commands from Licornus. The Fieldwork build needs Python 3 for font staging.
 
 ```sh
 export FW_OUTPUT="$PWD/build"
-export ZIG_LOCAL_CACHE_DIR="$PWD/build/zig-local"
-export ZIG_GLOBAL_CACHE_DIR="$PWD/build/zig-global"
-mkdir -p build
-(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast -p "$FW_OUTPUT/fw-integrated-linux")
-(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast -Dtarget=x86_64-windows-gnu -p "$FW_OUTPUT/fw-integrated-windows")
-zig build package -Dsdk=build/fw-integrated-linux/engine
-zig build package -Dtarget=x86_64-windows-gnu -Dsdk=build/fw-integrated-windows/engine -Dhost-sdk=build/fw-integrated-linux/engine
+mkdir -p "$FW_OUTPUT"
+case "$(uname -s)" in Darwin) os=macos ;; Linux) os=linux ;; esac
+(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast -p "$FW_OUTPUT/fw-integrated-$os")
+zig build
+zig build test -Doptimize=ReleaseFast
 ```
 
-On native Windows use `zig build package -Dsdk=PATH_TO_NATIVE_ENGINE`. See [verification](docs/verification.md#reproduce) for offscreen rendering, SDK compatibility, source discovery and extracted archive checks.
+To also package Windows x64, keep the native SDK above and export the Windows SDK separately. On macOS the extra shader build produces a Mac executable that emits SPIR-V for Windows. The native Mac compiler always emits Metal source, even with a `.spv` filename.
+
+```sh
+(cd "$FIELDWORK_TREE" && zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast -Dtarget=x86_64-windows-gnu -p "$FW_OUTPUT/fw-integrated-windows")
+if [ "$os" = macos ]; then
+  (cd "$FIELDWORK_TREE" && zig build -j4 -Dclient=true -Dshaders-only=true -Dtarget=x86_64-windows-gnu -p "$FW_OUTPUT/fw-integrated-windows")
+fi
+zig build package -Dtarget=x86_64-windows-gnu
+zig build test-archives -Dtarget=x86_64-windows-gnu
+```
+
+#### Windows x64
+
+Use a native Windows SDK for the checker and shader compiler. With `$env:FIELDWORK_TREE` set to the matching checkout, run in PowerShell from Licornus.
+
+```powershell
+$outputDir = Join-Path $PWD 'build/fw-integrated-windows'
+Push-Location $env:FIELDWORK_TREE
+try {
+    zig build -j4 -Dsample=false -Dnetwork=false -Dcjk=true -Doptimize=ReleaseFast -p $outputDir
+} finally {
+    Pop-Location
+}
+zig build
+zig build test -Doptimize=ReleaseFast
+zig build package
+```
+
+See [verification](docs/verification.md#reproduce) for offscreen rendering, SDK compatibility, source discovery and extracted archive checks.
 
 [Fieldwork integration and measurements](docs/fieldwork-integration.md) covers the engine snapshot, service boundaries and regression checks.
 

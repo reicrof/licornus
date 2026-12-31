@@ -48,6 +48,7 @@ fn example(guide: Str, title: Str, name: Str) !void {
 }
 
 pub fn run() !void {
+    const target = std.meta.stringToEnum(fs.Platform, t.platform) orelse return error.UnsupportedPlatform;
     for (try fs.list(join(t.out, "archives"), fmt("-{s}.zip", .{t.platform}))) |name|
         try extract(join(join(t.out, "archives"), name), t.root);
     try expect((try fs.list(t.installed, "")).len == 0);
@@ -62,7 +63,7 @@ pub fn run() !void {
             const pkg = join(t.root, name);
             const meta = try fs.json(join(pkg, "game.json"));
             try expect(eq(get(meta, "platform").string, t.platform) and eq(get(meta, "id").string, name));
-            try expect(fs.exists(join(pkg, if (eq(t.platform, "windows-x64")) "game.dll" else "game.so")));
+            try expect(fs.exists(join(pkg, target.library())));
             continue;
         }
         bundled += 1;
@@ -73,12 +74,13 @@ pub fn run() !void {
     for ([_]Str{
         "assets/ui/names/names.fwn",
         "assets/characters/logos.png",
-        "shaders/part.frag.spv",
-        "shaders/pbr_part.frag.spv",
-        "shaders/probe_part.frag.spv",
         "bundled/quick_tap/assets/animations/button_press.clip",
     }) |name|
         try expect(try fs.size(join(t.app, name)) > 0);
+    for ([_]Str{ "part", "pbr_part", "probe_part", "practice" }) |name| {
+        const path = fmt("shaders/{s}.frag{s}", .{ name, target.shaderExt() });
+        try expect(target.validShader(try fs.read(join(t.app, path))));
+    }
     try expect(!fs.exists(join(t.app, "assets/characters/logos.rgba")));
     try expect(fs.starts(try fs.read(join(t.app, "assets/characters/decals.cfg")), "licornus-decals 1"));
     try expect(fs.exists(join(t.root, "neon_rash/assets/animations/ride.clip")));
@@ -89,7 +91,7 @@ pub fn run() !void {
     try expect(animations.len == expected.len);
     for (animations, expected) |anim, file| try expect(eq(get(anim, "name").string, std.fs.path.stem(file)));
     t.log("PASS  {s} archive checksums, layout and baked clips\n", .{t.platform});
-    if (eq(t.platform, "windows-x64") != fs.win) return;
+    if (target != fs.native) return;
     try t.probe("--catalog", .{}, fmt("Catalog: {d} games", .{count}));
     try fs.move(join(t.root, "neon_rash"), join(t.installed, "neon_rash"));
     try t.probe("--test", .{ .LC_ONLY = "neon_rash" }, "Finished neon_rash");

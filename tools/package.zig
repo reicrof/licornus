@@ -166,6 +166,24 @@ pub const Validator = struct {
     }
 };
 
+// Zig 0.16 translate-c can spin when stdout is a pipe on macOS. Give it a
+// regular file in the package's temporary directory and inherit diagnostics.
+fn translateGame(argv: []const Str, dir: Str) !Str {
+    const output = join(dir, "translated.zig");
+    {
+        const file = try fs.cwd.createFile(fs.io, output, .{});
+        defer file.close(fs.io);
+        var child = try std.process.spawn(fs.io, .{ .argv = argv, .stdout = .{ .file = file } });
+        defer child.kill(fs.io);
+        const term = try child.wait(fs.io);
+        if (term != .exited or term.exited != 0) {
+            std.log.err("translate-c failed for {s} ({any})", .{ argv[argv.len - 1], term });
+            return error.CommandFailed;
+        }
+    }
+    return fs.read(output);
+}
+
 pub fn main(process: std.process.Init) !void {
     const args = try fs.init(process);
     if (args.len < 2 or eq(args[1], "--help")) {
@@ -179,14 +197,14 @@ pub fn main(process: std.process.Init) !void {
     var app = join(path.dirname(sdk) orelse ".", "app");
     var out: Str = "packages";
     var zig: Str = "zig";
-    var windows = fs.win;
+    var target = fs.native;
     var source = false;
     var scanner = join(sdk, "snapshot_tools");
     var i: usize = 2;
     while (i < args.len) : (i += 1) {
         const flag = args[i];
         if (eq(flag, "--windows")) {
-            windows = true;
+            target = .@"windows-x64";
             continue;
         }
         if (eq(flag, "--source")) {
@@ -195,7 +213,9 @@ pub fn main(process: std.process.Init) !void {
         }
         i += 1;
         if (i == args.len) return error.MissingArgument;
-        if (eq(flag, "--out")) {
+        if (eq(flag, "--target")) {
+            target = std.meta.stringToEnum(fs.Platform, args[i]) orelse return error.UnsupportedPlatform;
+        } else if (eq(flag, "--out")) {
             out = args[i];
         } else if (eq(flag, "--app")) {
             app = args[i];
@@ -209,7 +229,7 @@ pub fn main(process: std.process.Init) !void {
     }
     const dest = join(out, id);
     const marker = join(out, fmt(".licornus-{s}", .{id}));
-    const platform: Str = if (windows) "windows-x64" else "linux-x64";
+    const platform = @tagName(target);
     const replace = try fs.kind(dest) != null;
     if (replace and (!source or try fs.kind(dest) != .directory or try fs.kind(marker) != .file or !eq(try fs.read(marker), platform))) {
         std.log.err("{s} already exists. Choose a fresh --out directory.", .{dest});
@@ -226,18 +246,24 @@ pub fn main(process: std.process.Init) !void {
     try v.game(folder, stage, platform);
     const includes = if (source) "include" else join(sdk, "include");
     const unit = join(folder, "game.c");
+    const triple: []const Str = if (target == fs.native and target != .@"windows-x64") &.{} else &.{ "-target", switch (target) {
+        .@"windows-x64" => "x86_64-windows-gnu",
+        .@"linux-x64" => "x86_64-linux-gnu",
+        .@"macos-arm64" => "aarch64-macos",
+        .@"macos-x64" => "x86_64-macos",
+    } };
     var translate: fs.List = .empty;
     try translate.appendSlice(fs.arena, &.{ zig, "translate-c", "-lc", "-I", includes, "-DLC_PACKAGE=1" });
-    if (windows) try translate.appendSlice(fs.arena, &.{ "-target", "x86_64-windows-gnu" });
+    try translate.appendSlice(fs.arena, triple);
     try translate.appendSlice(fs.arena, &.{ "-cflags", "-std=c11", "--", unit });
-    const translated = try fs.run(translate.items);
+    const translated = try translateGame(translate.items, tmp);
     try @import("snapshots.zig").generate(zig, scanner, unit, translated, "licornus_network_snapshot", tmp);
     var cmd: fs.List = .empty;
     try cmd.appendSlice(fs.arena, &.{ zig, "cc", "-std=c11", "-O2", "-DLC_PACKAGE", "-shared", "-I", includes, join(tmp, "game_snapshot.c") });
-    if (windows) {
-        try cmd.appendSlice(fs.arena, &.{ "-target", "x86_64-windows-gnu" });
-    } else try cmd.appendSlice(fs.arena, &.{ "-fPIC", "-Wl,--no-undefined", "-lm" });
-    try cmd.appendSlice(fs.arena, &.{ "-o", join(stage, if (windows) "game.dll" else "game.so") });
+    try cmd.appendSlice(fs.arena, triple);
+    if (target != .@"windows-x64") try cmd.appendSlice(fs.arena, &.{ "-fPIC", "-lm" });
+    if (target == .@"linux-x64") try cmd.append(fs.arena, "-Wl,--no-undefined");
+    try cmd.appendSlice(fs.arena, &.{ "-o", join(stage, target.library()) });
     _ = try fs.run(cmd.items);
     for ([_]Str{ "game.pdb", "game.lib" }) |name| try fs.remove(join(stage, name));
     if (source and !replace) {

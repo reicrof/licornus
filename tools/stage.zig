@@ -82,7 +82,8 @@ pub fn main(process: std.process.Init) !void {
     const out = args[2];
     const platform = args[3];
     if (eq(args[1], "archive")) return @import("archives.zig").package(out, platform);
-    const win = eq(platform, "windows-x64");
+    const target = std.meta.stringToEnum(fs.Platform, platform) orelse return error.UnsupportedPlatform;
+    const win = target == .@"windows-x64";
     const sdk = args[5];
     const native = args[6];
     try prepare(out, platform);
@@ -95,8 +96,17 @@ pub fn main(process: std.process.Init) !void {
     try fs.tree(join(sdk, "bin"), app, &.{});
     const validate: Validator = .{ .check = args[7], .shared = "assets", .strict = eq(args[4], "release") };
     try shared(validate, app, tmp);
-    const shader = join(native, "tools/fieldwork-shader" ++ fs.ext);
-    _ = try fs.run(&.{ shader, "shaders/practice.frag", join(app, "shaders/practice.frag.spv") });
+    const shader = args[11];
+    if (!fs.exists(shader)) {
+        std.log.err("Missing {s}. Supply -Dshader-compiler with the host tool for {s} (see README).", .{ shader, platform });
+        return error.MissingShaderCompiler;
+    }
+    const practice = join(app, fs.fmt("shaders/practice.frag{s}", .{target.shaderExt()}));
+    _ = try fs.run(&.{ shader, "shaders/practice.frag", practice });
+    if (!target.validShader(try fs.read(practice))) {
+        std.log.err("{s} did not produce a {s} shader for {s}. Check -Dshader-compiler.", .{ shader, target.shaderExt(), platform });
+        return error.WrongShaderFormat;
+    }
     if (fs.exists(join(sdk, "licenses"))) try fs.tree(join(sdk, "licenses"), join(app, "licenses"), &.{});
     try fs.mkdir(join(app, "installed"));
     try fs.tree("include", join(kit, "include"), &.{});
@@ -108,14 +118,14 @@ pub fn main(process: std.process.Init) !void {
     try fs.copy(args[10], join(app, exe));
     if (fs.exists("docs/authoring.md")) try fs.copy("docs/authoring.md", join(kit, "authoring.md"));
     if (fs.exists("docs/assets.md")) try fs.copy("docs/assets.md", join(app, "ASSETS.md"));
-    var i: usize = 11;
+    var i: usize = 12;
     while (i < args.len) : (i += 2) {
         const id = args[i];
         const module = args[i + 1];
         const dynamic = !eq(module, "-");
         const dest = join(if (dynamic) packages else join(app, "bundled"), id);
         try validate.game(join("games", id), dest, if (dynamic) platform else null);
-        if (dynamic) try fs.copy(module, join(dest, if (win) "game.dll" else "game.so"));
+        if (dynamic) try fs.copy(module, join(dest, target.library()));
     }
     try fs.copy(validate.check, join(out, "check" ++ fs.ext));
     try publish(app, join(out, "app"), true);
