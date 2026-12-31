@@ -1118,6 +1118,19 @@ static float camera_miss(const LcScene *s, float distance, float x, float z) {
 
 static void inspect_flow(fw_game_t *g) {
     App *a = g->state;
+    // Hold the scripted click while normal preparation keeps advancing.
+    // These checks inspect optional cues too, which can finish after Start is enabled.
+    static unsigned waiting;
+    if (a->screen == HOW && current(a) && !a->audioLoadFailed &&
+        (a->prep.context.resources == LC_LOAD_PENDING || a->prep.loading.state == LC_LOAD_PENDING ||
+         (a->localAudio && a->audioLoadIndex < current(a)->effectCount))) {
+        if (++waiting > 900) {
+            return fail(g, "practice preparation timeout");
+        }
+        --a->clock;
+        return;
+    }
+    waiting = 0;
     LcRound *r = &a->round;
     bool ok = true;
     switch (a->clock) {
