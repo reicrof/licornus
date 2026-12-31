@@ -16,7 +16,7 @@ Under **Customize → Materials**, **Metal I** and **Metal II** control the two 
 
 **F11** cycles through the compact frame/network panel in the top-right corner, wireframe and normal view. Offline diagnostics encode the complete game state plus the round, scene, scores, cosmetics, audio plans, physical falls and effects. Every bundled and newly packaged game gets a field serializer at build time. The total is an uncompressed baseline per peer including fragmentation and Fieldwork framing, before transport overhead or future deltas. Repackage older installed games with the current SDK to add their encoder. Estimated outgoing KB/s per peer uses snapshot bytes × 20 updates/s ÷ 1000; the panel marks this offline send rate as assumed.
 
-In a release directory, start `app/licornus` on macOS or Linux, or `app/licornus.exe` on Windows. Keep the adjacent assets, shaders, bundled games and licenses together. With the ZIP downloads, extract the application archive first. macOS uses Metal. Windows and Linux require a Vulkan driver.
+In a release directory, start `app/licornus` on macOS or Linux, or `app/licornus.exe` on Windows. Keep the adjacent `assets.zip`, engine resources, shaders, bundled games and licenses together. With the ZIP downloads, extract the application archive first. macOS uses Metal. Windows and Linux require a Vulkan driver.
 
 * **Quick Play** opens a shared tutorial with rules, controls and optional illustrated content when you pick a game. Click **Try controls** or its practice viewport to experiment; Esc returns focus to the tutorial; Tab also does so unless the game binds it. Change **Bot rivals** there to restart practice with the new roster. Press Enter while navigating the tutorial or **Start round** to play. Games can bind Enter inside focused practice and live gameplay. Games can opt into an opening cinematic on their first play per session. Repeat rounds skip it; Home or a new Party series resets that history. Esc pauses the match. Enter or **Skip** votes to skip an opening; a strict majority of connected human participants is required. Bots do not vote, so the current one-human host needs one vote. Required briefings still run. Replays can be skipped immediately.
 * **Party Mode** starts with the selected pool and a random first game. Set a target from 1 to 25 wins and choose random without repeats, voting without repeats, or voting with repeats. Rematches are optional. The host draws one vote uniformly from the player and bot votes. It counts only played rounds when refilling the pool. Each winner gets one point. Draws leave the scores alone.
@@ -63,7 +63,7 @@ At Home, select **Model Studio** or press **F6**. You can also start directly wi
 
 **Models** includes the shared humanoid with hands, your saved look, all six outfits and available props. **Parts** previews headwear, hair and facial hair on the same rig. Switching body or outfit here leaves your profile alone. For outfits, the default walk row shows **Walk** for Male and **Walk F** for Female. Changing body keeps the current stride phase. Both clips remain selectable and export under their own names. A rigid prop such as the bike or disc shows its dimensions and material parts. Animation and physics controls apply to characters.
 
-**Shared animations.** Both development and release builds bake every valid shared `.clip` into `app/assets/characters/humanoid.glb`. Edit the individual sources under `assets/animations/` and run `zig build -Doptimize=ReleaseFast` to ship them. The tracked GLB stays animation-free. Development builds also stage the loose files. Game-specific clips stay in their game folders in both builds.
+**Shared animations.** Both development and release builds bake every valid shared `.clip` into `assets/characters/humanoid.glb` inside `app/assets.zip`. Edit the individual sources under `assets/animations/` and run `zig build -Doptimize=ReleaseFast` to ship them. The tracked GLB stays animation-free. Development builds include each source clip for Studio. Game-specific clips stay in their game folders in both builds.
 
 **Live animation preview.** Edit or regenerate a loose `.clip` while Studio is open. The selected motion refreshes automatically, even when paused, and keeps its relative timeline position, speed and loop setting. Normal source builds also pick up newer files in `assets/animations` and `games/<id>/assets/animations` without a rebuild. Installed games use their own files. A bad edit leaves the last working preview in place and blocks saving it until the file is valid again. Ragdolls and get-ups finish before the preview changes. Embedded motions in a saved GLB stay fixed.
 
@@ -124,7 +124,7 @@ Press **D** to switch between **Animations** and **Decals**, or click the tabs i
 - Hold Shift and right-click or right-drag on the posed head or outfit to place the decal. Studio follows the visible surface back to the original mesh and updates X, Y and depth position. Missing the surface leaves the position unchanged. Left-drag still orbits.
 - Drag a numeric value horizontally, use its **−** and **+** buttons or scroll over its row. Hold Shift when dragging a value for fine control. Adjust center, width, height, projection depth, rotation and opacity. A shallow volume keeps a logo off the back of a shirt.
 - **Reset** restores the selected layer's factory placement. **Save both** applies both placements to all outfits and games. Leaving Studio discards unsaved edits. Change the equipped logo, its size and dye in **Customize**.
-- Normal source builds update [assets/characters/decals.cfg](assets/characters/decals.cfg) in the repository. Review and commit that small text file, then rebuild to distribute it. Standalone apps update the copy under the app's assets. Set `LICORNUS_DECALS` to an absolute writable file path to work on a private copy.
+- Normal source builds update [assets/characters/decals.cfg](assets/characters/decals.cfg) in the repository. Review and commit that small text file, then rebuild to distribute it. Standalone packed apps save changes to the user's Licornus preferences directory. Set `LICORNUS_DECALS` to an absolute writable file path to work on a private copy.
 
 The config holds one shared face placement and one shared chest placement. A game can provide a separate local anchor for a prop, as Neon Rash does on its bike. See [player logos](docs/authoring.md#player-logos).
 
@@ -154,7 +154,11 @@ zig build package
 zig build package -Dtarget=x86_64-windows-gnu
 ```
 
-The default build keeps loose shared animation sources for live preview and warns about missing assets. Optimized builds such as `zig build -Doptimize=ReleaseFast` reject invalid required assets and ship the shared clips in the humanoid GLB. The `package` step selects ReleaseFast by default. `zig build run -- --catalog` forwards arguments to the native app.
+The build creates `app/assets.zip` alongside compilation. It compresses source data in parallel with validation and animation baking, then reuses the compressed bytes for unchanged entries. The ZIP includes shared and bundled game data. Optional packages such as Neon Rash stay separate. Keep editing the tracked source files. Use `zig build -Dpacked=false` to stage loose game data for inspection.
+
+On first launch or after the content changes, Fieldwork unpacks the ZIP in a worker thread. Later launches use the same per-user cache. The SDK package tool also works before first launch. Use `FW_ASSET_TRACE=1` to see the cache path. To reset it, close the game and remove only that version's directory.
+
+The default build keeps shared animation sources for live preview and warns about missing assets. Optimized builds such as `zig build -Doptimize=ReleaseFast` reject invalid required assets and ship the shared clips in the humanoid GLB. The `package` step selects ReleaseFast by default. `zig build run -- --catalog` forwards arguments to the native app.
 
 Each build produces `app`, `sdk` and `packages` under `build/<platform>[-release]`. The platform is `macos-arm64` on Apple silicon, `macos-x64` on Intel Macs, `windows-x64` on Windows or `linux-x64` on Linux. A rebuild preserves `app/installed` and `app/exports`. Release archives in `archives/` contain the app with an empty installed directory, the public SDK, and one ZIP per separately distributed game. Reserve any custom `-Dout=PATH` for generated files on a single platform.
 
@@ -162,7 +166,7 @@ The build discovers `games/*/game.json`. Use `zig build -Dexternal=quick_tap` to
 
 ### Fieldwork SDK
 
-Use Fieldwork `98a18dc5f93d2a58b285937aebb50c96de8bd4a9` (engine plugin ABI 87, Licornus SDK 6). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
+Use a matching Fieldwork SDK with `fw_asset_pack_start`, `tools/fieldwork-assets` and `tools/zig/asset_pack.zig` (Licornus SDK 6). Keep headers, libraries, shaders and the shader compiler from the same revision. Licornus consumes the **exported SDK**. Fieldwork has its own build and tool requirements.
 
 | Input | Override | Default |
 | --- | --- | --- |

@@ -45,6 +45,7 @@ pub fn initialize(process: std.process.Init, args: []const Str) !void {
         if (fs.starts(key, "LC_") or fs.starts(key, "LICORNUS_")) _ = env.swapRemove(key);
     }
     try env.put("FW_TEST_OFFSCREEN", "1");
+    try env.put("FW_ASSET_CACHE", join(root, "asset-cache"));
     try env.put("SDL_AUDIO_DRIVER", "dummy");
     try env.put("LICORNUS_PROFILE", join(root, "profile.sav"));
     try env.put("LICORNUS_EXPORT_DIR", join(root, "export"));
@@ -53,6 +54,13 @@ pub fn initialize(process: std.process.Init, args: []const Str) !void {
 
 pub fn disposable() !void {
     try fs.tree(join(out, "app"), app, &.{ "installed", "exports" });
+    // These fixtures deliberately edit and remove files in their private copy.
+    // Archive and discovery tests exercise the actual immutable runtime.
+    const zip = join(app, "assets.zip");
+    if (fs.exists(zip)) {
+        try @import("archives.zig").extract(zip, app);
+        try fs.remove(zip);
+    }
     try fs.mkdir(installed);
 }
 

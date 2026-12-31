@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "model_export.h"
 #include <fieldwork/json_view.h>
 #include <SDL3/SDL.h>
@@ -439,7 +440,7 @@ const Clip *humanoid_clip(const char *name) {
     return NULL;
 }
 bool humanoid_load_clip(Clip *out, const char *name, const char *loose) {
-    if (loose && SDL_GetPathInfo(loose, NULL)) {
+    if (loose && SDL_GetPathInfo(LC_FILE(loose), NULL)) {
         return clip_load(out, "licornus", name, loose);
     }
     const Clip *clip = humanoid_clip(name);

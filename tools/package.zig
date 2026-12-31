@@ -7,7 +7,7 @@ const join = fs.join;
 const fmt = fs.fmt;
 const path = std.fs.path;
 
-fn checkIncludes(folder: Str) !void {
+pub fn checkIncludes(folder: Str) !void {
     for (try fs.list(folder, "")) |name| {
         const file = join(folder, name);
         if (try fs.kind(file) == .directory) {
@@ -33,6 +33,79 @@ fn checkIncludes(folder: Str) !void {
         }
     }
 }
+
+// Index the base first, then game folders. Keep the first path for each
+// distinct file so each additional copy produces just one warning.
+pub const AssetCheck = struct {
+    const Asset = struct {
+        file: Str,
+        game: Str,
+        sample: ?u64 = null,
+
+        // Many game covers and character parts share a size. Read their first
+        // 4 KiB once to reject mismatches before comparing the complete files.
+        fn prefix(asset: *Asset) !u64 {
+            if (asset.sample) |value| return value;
+            var buf: [4096]u8 = undefined;
+            const value = std.hash.Wyhash.hash(0, try fs.cwd.readFile(fs.io, asset.file, &buf));
+            asset.sample = value;
+            return value;
+        }
+    };
+    const Mode = enum { index, warn };
+    shared: Str,
+    by_size: std.AutoHashMapUnmanaged(u64, std.ArrayList(Asset)) = .empty,
+
+    pub fn init(shared: Str, mode: Mode) !AssetCheck {
+        var check: AssetCheck = .{ .shared = shared };
+        try check.scan(shared, "", mode);
+        return check;
+    }
+
+    pub fn game(self: *AssetCheck, folder: Str, mode: Mode) !void {
+        const local = join(folder, "assets");
+        if (try fs.kind(local) == .directory) try self.scan(local, path.basename(folder), mode);
+    }
+
+    fn scan(self: *AssetCheck, dir: Str, owner: Str, mode: Mode) !void {
+        files: for (try fs.list(dir, "")) |name| {
+            if (name[0] == '.' or std.ascii.eqlIgnoreCase(name, "Thumbs.db")) continue;
+            const file = join(dir, name);
+            const info = try fs.cwd.statFile(fs.io, file, .{ .follow_symlinks = false });
+            if (info.kind == .directory) try self.scan(file, owner, mode);
+            if (info.kind != .file) continue;
+            const entry = try self.by_size.getOrPut(fs.arena, info.size);
+            if (!entry.found_existing) entry.value_ptr.* = .empty;
+            var asset: Asset = .{ .file = file, .game = owner };
+            if (mode == .warn) for (entry.value_ptr.items) |*first| {
+                if (!try identical(first, &asset)) continue;
+                const base = first.game.len == 0;
+                const original = if (base) fmt("assets{s}", .{first.file[self.shared.len..]}) else first.file;
+                const hint = if (!base and !eq(first.game, owner)) ". Consider moving it to the base assets/ folder." else "";
+                std.log.warn("duplicate asset content ({d} bytes) in '{s}' and '{s}'{s}", .{ info.size, original, file, hint });
+                continue :files;
+            };
+            try entry.value_ptr.append(fs.arena, asset);
+        }
+    }
+
+    fn identical(a: *Asset, b: *Asset) !bool {
+        if (try a.prefix() != try b.prefix()) return false;
+        const left = try fs.cwd.openFile(fs.io, a.file, .{});
+        defer left.close(fs.io);
+        const right = try fs.cwd.openFile(fs.io, b.file, .{});
+        defer right.close(fs.io);
+        var x: [16384]u8 = undefined;
+        var y: [16384]u8 = undefined;
+        var offset: u64 = 0;
+        while (true) : (offset += x.len) {
+            const n = try left.readPositionalAll(fs.io, &x, offset);
+            const m = try right.readPositionalAll(fs.io, &y, offset);
+            if (!eq(x[0..n], y[0..m])) return false;
+            if (n < x.len) return true;
+        }
+    }
+};
 
 pub const Validator = struct {
     check: Str,
@@ -235,14 +308,29 @@ pub fn main(process: std.process.Init) !void {
         std.log.err("{s} already exists. Choose a fresh --out directory.", .{dest});
         return error.PathAlreadyExists;
     }
-    const v: Validator = .{ .check = check, .strict = true, .shared = if (source) "assets" else join(app, "assets"), .baked = !source };
+    // Packaging a plugin must work even before the app's first launch.
+    const tmp = try fs.temp(out);
+    defer fs.removeTree(tmp) catch {};
+    const zip = join(app, "assets.zip");
+    const shared = if (source) "assets" else if (fs.exists(zip))
+        join((try @import("asset_pack").prepare(fs.io, fs.arena, zip, join(tmp, "cache"))).root, "assets")
+    else
+        join(app, "assets");
+    const v: Validator = .{ .check = check, .strict = true, .shared = shared, .baked = !source };
     if (!fs.exists(check) or !fs.exists(v.rig())) {
         std.log.err("Use the matching SDK and app or supply --app.", .{});
         return error.MissingApp;
     }
-    const tmp = try fs.temp(out);
-    defer fs.removeTree(tmp) catch {};
     const stage = join(tmp, id);
+    var assets = try AssetCheck.init(shared, .index);
+    // A single source build reports only matches involving the requested game.
+    // Standalone SDK packaging has no source catalog.
+    if (source) for (try fs.list("games", "")) |other| {
+        const peer = join("games", other);
+        if (eq(other, id) or try fs.kind(peer) != .directory or !fs.exists(join(peer, "game.json"))) continue;
+        try assets.game(peer, .index);
+    };
+    try assets.game(if (source) args[1] else folder, .warn);
     try v.game(folder, stage, platform);
     const includes = if (source) "include" else join(sdk, "include");
     const unit = join(folder, "game.c");

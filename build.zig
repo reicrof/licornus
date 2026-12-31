@@ -1,6 +1,7 @@
 const std = @import("std");
 const Platform = @import("tools/common.zig").Platform;
 const Build = std.Build;
+const assets = @import("tools/assets_build.zig");
 const Target = Build.ResolvedTarget;
 const Mode = std.builtin.OptimizeMode;
 const Compile = Build.Step.Compile;
@@ -45,6 +46,7 @@ fn requireSdk(b: *Build, step: *Build.Step, sdk: Str) void {
         .{ "ragdoll.h", "fw_ragdoll_pose_shapes" },
         .{ "audio.h", "fw_audio_load_async" },
         .{ "audio.h", "fw_audio_pause(" },
+        .{ "paths.h", "fw_asset_pack_start" },
     }) |feature| {
         const file = b.pathJoin(&.{ sdk, "include/fieldwork", feature[0] });
         const header = std.Io.Dir.cwd().readFileAlloc(b.graph.io, file, b.allocator, .limited(1024 * 1024)) catch "";
@@ -131,6 +133,8 @@ const Config = struct {
     stager: *Compile,
     generator: *Compile,
     out: ?Str,
+    use_pack: bool,
+    source_zip: Build.LazyPath,
 
     fn output(c: Config, b: *Build, mode: Mode) Str {
         return c.out orelse b.fmt("build/{s}{s}", .{ @tagName(c.platform), if (mode == .Debug) @as(Str, "") else "-release" });
@@ -154,7 +158,7 @@ const Config = struct {
         return run.addOutputDirectoryArg("snapshot");
     }
 
-    fn product(c: Config, b: *Build, mode: Mode, checks: ?*Build.Step) !*Run {
+    fn product(c: Config, b: *Build, mode: Mode, checks: ?*Build.Step, compress: ?*Run) !*Run {
         const m = cModule(b, c.target, mode);
         fieldwork(b, m, c.sdk);
         m.addIncludePath(c.snapshots(b, mode, b.path("src/network_state.h"), "-", null));
@@ -169,6 +173,22 @@ const Config = struct {
         stage.addArtifactArg(c.packager);
         stage.addArtifactArg(host);
         stage.addArg(c.shader_compiler);
+
+        // These two branches have no dependency on the game executables.
+        const sdk_path: Build.LazyPath = .{ .cwd_relative = c.host_sdk };
+        const prepare = b.addRunArtifact(c.stager);
+        prepare.addArgs(&.{ "prepare-assets", if (mode == .Debug) "dev" else "release" });
+        prepare.addArtifactArg(c.native_check);
+        const prepared = prepare.addOutputDirectoryArg("prepared");
+        try assets.track(b, prepare, "assets");
+        const finish = assets.pack(b, sdk_path, "Finalize validated assets");
+        const pack = assets.output(finish, "assets.zip");
+        finish.addArg("--reuse");
+        finish.addFileArg(c.source_zip);
+        finish.addArg("assets");
+        finish.addDirectoryArg(prepared.path(b, "assets"));
+        if (c.use_pack) stage.addFileArg(pack) else stage.addArg("-");
+        stage.addDirectoryArg(prepared);
 
         // Discover only the fields needed to plan compilation. The native checker
         // owns manifest validation, asset resolution and the runtime contract.
@@ -194,6 +214,18 @@ const Config = struct {
             const module = cModule(b, c.target, mode);
             if (mode != .Debug) module.addCMacro("LC_RELEASE", "1");
             const dynamic = eq(meta.distribution, "package") or contains(c.external, id);
+            if (!dynamic) {
+                const root = b.fmt("games/{s}/assets", .{id});
+                const prefix = b.fmt("bundled/{s}/assets", .{id});
+                prepare.addArg(id);
+                prepare.addFileInput(b.path(manifest));
+                if (b.build_root.handle.access(b.graph.io, root, .{})) |_| {
+                    if (compress) |job| try assets.source(b, job, prefix, root);
+                    try assets.track(b, prepare, root);
+                } else |err| if (err != error.FileNotFound) return err;
+                finish.addArg(prefix);
+                finish.addDirectoryArg(prepared.path(b, prefix));
+            }
             const entry = b.fmt("lc_entry_{s}", .{id});
             const symbol: Str = if (dynamic) "licornus_network_snapshot" else b.fmt("{s}_snapshot", .{entry});
             const unit = b.path(b.fmt("games/{s}/game.c", .{id}));
@@ -312,7 +344,21 @@ pub fn build(b: *Build) !void {
     const check = checker(b, native, host_sdk);
     const pack = tool(b, native, "package", "tools/package.zig");
     const stager = tool(b, native, "stage", "tools/stage.zig");
+    const package_target = if (cross) tool(b, target, "package", "tools/package.zig") else pack;
+    const pack_module = b.createModule(.{ .root_source_file = .{ .cwd_relative = b.pathJoin(&.{ host_sdk, "tools/zig/asset_pack.zig" }) } });
+    pack.root_module.addImport("asset_pack", pack_module);
+    if (cross) package_target.root_module.addImport("asset_pack", pack_module);
+    // Debug, release and packaging share the same source compression job.
+    const compress = assets.pack(b, .{ .cwd_relative = host_sdk }, "Compress source assets");
+    // Stage reports source duplicates across all games, including those
+    // outside the ZIP. Keep the narrower packer report in the build cache.
+    const source_zip = compress.addOutputFileArg("source.zip");
+    compress.addArg("--warnings");
+    _ = compress.addOutputFileArg("asset-warnings.txt");
+    try assets.source(b, compress, "assets", "assets");
     const c: Config = .{
+        .source_zip = source_zip,
+        .use_pack = b.option(bool, "packed", "Ship game data in assets.zip") orelse true,
         .target = target,
         .platform = platform,
         .shader_compiler = shader_compiler,
@@ -322,12 +368,12 @@ pub fn build(b: *Build) !void {
         .external = b.option([]const Str, "external", "Package a bundled game separately (repeatable)") orelse &.{},
         .native_check = check,
         .sdk_check = if (cross) checker(b, target, sdk) else check,
-        .packager = if (cross) tool(b, target, "package", "tools/package.zig") else pack,
+        .packager = package_target,
         .stager = stager,
         .generator = tool(b, native, "snapshots", "tools/snapshots.zig"),
     };
     const fields = b.step("test-snapshot-fields", "Check each game snapshot field without launching the host");
-    const product = try c.product(b, mode, fields);
+    const product = try c.product(b, mode, fields, compress);
     b.getInstallStep().dependOn(&product.step);
     const launch = b.addSystemCommand(&.{b.pathFromRoot(b.fmt("{s}/app/licornus{s}", .{ c.output(b, mode), target.result.exeFileExt() }))});
     launch.step.dependOn(&product.step);
@@ -347,7 +393,7 @@ pub fn build(b: *Build) !void {
         single_step.dependOn(&single.step);
     } else single_step.dependOn(&b.addFail("Supply a game ID, e.g. zig build game -Dgame=neon_rash").step);
 
-    const release = if (mode == .Debug) try c.product(b, .ReleaseFast, null) else product;
+    const release = if (mode == .Debug) try c.product(b, .ReleaseFast, null, null) else product;
     const archive = b.addRunArtifact(stager);
     archive.addArgs(&.{ "archive", c.output(b, .ReleaseFast), @tagName(platform) });
     archive.step.dependOn(&release.step);

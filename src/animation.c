@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "animation.h"
 #include <math.h>
 #include <stdio.h>
@@ -5,7 +6,7 @@
 #include <stdlib.h>
 void *lc_read(const char *path, size_t *size) {
     *size = 0;
-    FILE *f = fopen(path, "rb");
+    FILE *f = fopen(LC_FILE(path), "rb");
     if (!f) {
         return NULL;
     }
@@ -30,7 +31,7 @@ bool clip_load(Clip *c, const char *owner, const char *name, const char *path) {
     *c = (Clip){0};
     snprintf(c->name, sizeof c->name, "%s", name);
     snprintf(c->owner, sizeof c->owner, "%s", owner);
-    FILE *f = fopen(path, "r");
+    FILE *f = fopen(LC_FILE(path), "r");
     if (!f) {
         goto fail;
     }

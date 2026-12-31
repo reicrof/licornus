@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "host.h"
 #include "studio.h"
 #include "face.h"
@@ -9,6 +10,10 @@
 #endif
 static bool open_studio;
 static bool init(fw_game_t *g) {
+    if (!fw_asset_pack_wait()) {
+        fprintf(stderr, "%s\n", SDL_GetError());
+        return false;
+    }
     App *a = g->state;
     const char *mode = g->launch;
     a->headless = !g->renderer;
@@ -122,6 +127,11 @@ int main(int argc, char **argv) {
     if (!SDL_GetBasePath() || chdir(SDL_GetBasePath()) != 0) {
         return 2;
     }
+    if ((SDL_GetPathInfo("assets.zip", NULL) || !SDL_GetPathInfo("assets/characters/humanoid.glb", NULL)) &&
+        !fw_asset_pack_start("licornus")) {
+        fprintf(stderr, "%s\n", SDL_GetError());
+        return 2;
+    }
     fw_game_module_t m = {.state_size = sizeof(App),
                           .init = init,
                           .event = input,
@@ -151,8 +161,8 @@ int main(int argc, char **argv) {
                                .ui_artwork = {.width = 192, .height = 6 * 108},
                                .fixed_frame = mode != NULL,
                                .offscreen = mode || getenv("FW_TEST_OFFSCREEN")};
-    if (mode && strcmp(mode, "--smoke")) {
-        return fw_game_run_headless(&config, &m, mode);
-    }
-    return fw_game_run(&config, &m, mode);
+    int result = mode && strcmp(mode, "--smoke") ? fw_game_run_headless(&config, &m, mode)
+                                                 : fw_game_run(&config, &m, mode);
+    fw_asset_pack_stop();
+    return result;
 }

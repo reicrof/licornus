@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "studio.h"
 #include "face.h"
 
@@ -82,7 +83,7 @@ const char *studio_clip_path(const Studio *s, const StudioMotion *entry, char so
         // an older build while an authored file is temporarily missing.
         return wasAuthored ? source : entry->path;
     }
-    return !SDL_GetPathInfo(entry->path, &staged) || authored.modify_time >= staged.modify_time
+    return !SDL_GetPathInfo(LC_FILE(entry->path), &staged) || authored.modify_time >= staged.modify_time
                ? source : entry->path;
 }
 

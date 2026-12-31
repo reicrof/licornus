@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "host.h"
 enum { SFX_BUS, MUSIC_BUS, VOICE_BUS, TRACK_BUS, LOCAL_BUSES = TRACK_BUS + LC_AUDIO_TRACKS };
 void audio_change(App *a) {
@@ -190,7 +191,7 @@ static bool load_audio(App *a) {
                 SET(path, "%s/assets/audio/%s", i->dir, k == i->effectCount ? "action.wav" : "music.ogg");
             }
             SDL_PathInfo info;
-            if (k >= i->effectCount && !SDL_GetPathInfo(path, &info)) {
+            if (k >= i->effectCount && !SDL_GetPathInfo(LC_FILE(path), &info)) {
                 ++a->audioLoadIndex;
                 changed = true;
                 continue;

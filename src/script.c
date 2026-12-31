@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "host.h"
 #include "studio.h"
 #include "body_physics_checks.h"
@@ -130,7 +131,7 @@ static bool inspect_live_clip(fw_game_t *g, Studio *s) {
     StudioMotion *clip = s->clips + slot;
     char file[640];
     SET(file, "%.600s/probe.clip", s->folder);
-    if (SDL_GetPathInfo(file, NULL) || !SDL_CopyFile(clip->path, file)) {
+    if (SDL_GetPathInfo(file, NULL) || !SDL_CopyFile(LC_FILE(clip->path), file)) {
         return false;
     }
     SET(clip->path, "%s", file);

@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "decals.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -22,6 +23,10 @@ const char *decal_path(void) {
     if (SDL_GetPathInfo("../.licornus-build", NULL) &&
         SDL_GetPathInfo("../../../include/licornus/game.h", NULL)) {
         return "../../../" DECAL_FILE;
+    }
+    if (SDL_GetPathInfo("assets.zip", NULL)) {
+        static char user[4096];
+        return fw_game_preferences_path("licornus", "licornus", "decals.cfg", user, sizeof user) ? user : "";
     }
     return DECAL_FILE;
 }
@@ -61,7 +66,8 @@ bool decals_read(Decals *out, const char *path) {
 }
 void decals_load(Decals *out) {
     *out = default_decals;
-    if (!decals_read(out, decal_path())) {
+    if (!decals_read(out, decal_path()) &&
+        !(SDL_GetPathInfo("assets.zip", NULL) && decals_read(out, LC_FILE(DECAL_FILE)))) {
         fprintf(stderr, "Using default decals, missing or invalid %s\n", decal_path());
     }
 }

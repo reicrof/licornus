@@ -16,10 +16,24 @@ fn rebuild(release: bool, external: Str, reject: bool) !Str {
     if (external.len > 0) try argv.append(fs.arena, fmt("-Dexternal={s}", .{external}));
     return t.command(argv.items, .{}, reject, t.root);
 }
+fn unpackAssets() !Str {
+    const data = join(t.root, "data");
+    if (fs.exists(data)) try fs.removeTree(data);
+    try fs.mkdir(data);
+    try @import("archives.zig").extract(join(t.app, "assets.zip"), data);
+    return data;
+}
 fn strictAndDev(message: Str) !void {
     try t.assertText(try rebuild(true, "", true), message);
     try t.assertText(try rebuild(false, "", false), "warning:");
     try t.probe("--test", .{}, "Finished quick_tap");
+}
+
+fn checkGameCopy(output: Str) !void {
+    try t.assertText(output, "games/quick_tap/assets/stage.glb");
+    try t.assertText(output, "games/playground/assets/imports/renamed.bin");
+    try expect(std.mem.count(u8, output, "renamed.bin") == 1);
+    try t.assertText(output, "Consider moving it to the base assets/ folder");
 }
 
 pub fn run() !void {
@@ -41,22 +55,38 @@ pub fn run() !void {
     const original = try fs.read(source);
     const extra = join(t.root, "assets/animations/bake_probe.clip");
     try fs.copy("assets/animations/idle.clip", extra);
-    _ = try rebuild(true, "", false);
-    const rig = join(t.app, "assets/characters/humanoid.glb");
+    // Exercise the same two source trees across packaging boundaries.
+    const imported = join(studio, "assets/imports/renamed.bin");
+    try fs.copy(join(tap, "assets/stage.glb"), imported);
+    try checkGameCopy(try rebuild(true, "", false));
+    const rig = join(try unpackAssets(), "assets/characters/humanoid.glb");
     try t.assertText(try t.run(&.{ t.check, rig, "--animations" }), "bake_probe");
-    try expect((try fs.list(join(t.app, "assets/animations"), ".clip")).len == 0);
+    try expect(!fs.exists(join(t.root, "data/assets/animations")));
     try fs.remove(extra);
     try t.probe("--catalog", .{}, "Catalog: 1 games");
     const tool = join(t.app, "bundled/playground");
     try expect(fs.exists(join(tool, "game.json")) and !fs.exists(join(tool, "assets")));
     const standalone = join(t.root, "standalone");
     const pack = join(t.kit, t.package_name);
-    _ = try t.run(&.{ pack, studio, "--zig", t.zig, "--out", standalone });
+    const sdk_report = try t.run(&.{ pack, studio, "--zig", t.zig, "--out", standalone });
+    try expect(!fs.has(sdk_report, "duplicate asset content"));
+    const sdk_arg = fmt("-Dsdk={s}", .{t.sdk});
+    try checkGameCopy(try t.command(&.{ t.zig, "build", "game", "-j4", sdk_arg, "-Dgame=quick_tap" }, .{}, false, t.root));
+    try checkGameCopy(try t.command(&.{ t.zig, "build", "-j4", sdk_arg, "-Doptimize=ReleaseFast", "-Dout=separate", "-Dexternal=playground", "-Dexternal=quick_tap" }, .{}, false, t.root));
     {
         const open = try fs.cwd.openDir(fs.io, t.app, .{});
         defer open.close(fs.io);
-        _ = try rebuild(true, "playground", false);
-        for ([_]Str{ "assets/characters/humanoid.glb", "bundled/quick_tap/assets/animations/button_press.clip" }) |file| {
+        try checkGameCopy(try rebuild(true, "playground", false));
+        // Equal size and prefix are insufficient. Only the last byte differs.
+        const edited = try fs.read(imported);
+        edited[edited.len - 1] ^= 1;
+        try fs.write(imported, edited);
+        try expect(!fs.has(try rebuild(true, "playground", false), "renamed.bin"));
+        try fs.remove(imported);
+        t.log("PASS  Source builds warn across games, standalone SDK skips peer games\n", .{});
+        const data = try unpackAssets();
+        try expect(fs.exists(join(data, "bundled/quick_tap/assets/animations/button_press.clip")));
+        for ([_]Str{ "assets.zip", "bundled/quick_tap/game.json" }) |file| {
             const previous = try open.readFileAlloc(fs.io, file, fs.arena, .unlimited);
             try expect(eq(previous, try fs.read(join(t.app, file))));
         }
@@ -96,7 +126,19 @@ pub fn run() !void {
     const baseline = try t.play("--test", .{});
     const model = join(t.app, "exports/humanoid.glb");
     try fs.write(model, "unpublished model");
-    _ = try rebuild(true, "quick_tap", false);
+    // A renamed source can be a copy even when the manifest omits it.
+    const copy = join(tap, "assets/imports/renamed.bin");
+    const bytes = try fs.read(join(t.root, "assets/characters/logos.png"));
+    try fs.write(copy, bytes);
+    const warning = "'assets/characters/logos.png' and 'games/quick_tap/assets/imports/renamed.bin'";
+    const report = try rebuild(true, "quick_tap", false);
+    try t.assertText(report, warning);
+    try expect(std.mem.count(u8, report, warning) == 1);
+    bytes[bytes.len - 1] ^= 1;
+    try fs.write(copy, bytes);
+    try expect(!fs.has(try rebuild(true, "quick_tap", false), "renamed.bin"));
+    try fs.remove(copy);
+    t.log("PASS  Separate game detects renamed base copy and clears warning after same-size edit\n", .{});
     try expect(eq(try fs.read(model), "unpublished model") and !fs.exists(tool));
     try t.probe("--catalog", .{}, "Catalog: 0 games");
     const package = join(t.out, "packages/quick_tap");
@@ -138,7 +180,7 @@ pub fn run() !void {
     const clip = join(tap, "assets/animations/button_press.clip");
     try fs.write(clip, try t.replace(try fs.read(clip), "RightIndexProximal RightHand", "RightIndexProximal LeftHand"));
     try strictAndDev("requires parent LeftHand");
-    try expect(!fs.exists(join(t.app, "bundled/quick_tap/assets/animations/button_press.clip")));
+    try expect(!fs.exists(join(try unpackAssets(), "bundled/quick_tap/assets/animations/button_press.clip")));
     try fs.remove(clip);
     try t.assertText(try rebuild(true, "", true), "missing or incompatible");
     try fs.removeTree(tap);

@@ -170,6 +170,11 @@ const fw_audio_clip_t *fw_audio_load_async(fw_audio_t *a, const char *path) {
 fw_audio_load_state_t fw_audio_clip_status(const fw_audio_clip_t *clip) {
     return clip ? clip->state : FW_AUDIO_FAILED;
 }
+const char *fw_asset_file(const char *source, char *path, size_t capacity) {
+    (void)path;
+    (void)capacity;
+    return source;
+}
 bool SDL_GetPathInfo(const char *path, SDL_PathInfo *info) {
     (void)path;
     (void)info;

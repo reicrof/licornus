@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "studio.h"
 #include "catalog_names.h"
 #include <ctype.h>
@@ -6,7 +7,7 @@
 static const char *humanoid = "assets/characters/humanoid.glb";
 static bool exists(const char *path) {
     SDL_PathInfo stat;
-    return SDL_GetPathInfo(path, &stat);
+    return SDL_GetPathInfo(LC_FILE(path), &stat);
 }
 static bool id(const char *name, size_t max) {
     return *name && strlen(name) < max &&
@@ -34,11 +35,11 @@ static const fw_part_colliders_t *indexed(Studio *s, const char *path, unsigned 
     char file[720];
     SET(file, "%s.parts", path);
     SDL_PathInfo source, index;
-    if (!SDL_GetPathInfo(file, &index) || !SDL_GetPathInfo(path, &source) ||
+    if (!SDL_GetPathInfo(LC_FILE(file), &index) || !SDL_GetPathInfo(LC_FILE(path), &source) ||
         source.modify_time > index.modify_time || index.size > 4u << 20) {
         return NULL;
     }
-    FILE *f = fopen(file, "rb");
+    FILE *f = fopen(LC_FILE(file), "rb");
     if (!f) {
         return NULL;
     }
@@ -138,7 +139,7 @@ static void files(Studio *s, const char *dir, const char *owner, const char *pat
         return;
     }
     int count = 0;
-    char **list = SDL_GlobDirectory(dir, pattern, 0, &count);
+    char **list = SDL_GlobDirectory(LC_FILE(dir), pattern, 0, &count);
     for (int k = 0; list && k < count; k++) {
         char path[640], key[80];
         SET(path, "%s/%s", dir, list[k]);
@@ -259,7 +260,7 @@ static int compare_expression(const void *lhs, const void *rhs) {
 static void expressions(Studio *s) {
     s->faceStart = s->modelsCount;
     int n = 0;
-    char **paths = SDL_GlobDirectory("assets/characters/faces", "*.png", 0, &n);
+    char **paths = SDL_GlobDirectory(LC_FILE("assets/characters/faces"), "*.png", 0, &n);
     for (int i = 0; paths && i < n; i++) {
         char *dot = strrchr(paths[i], '.');
         if (!dot) {

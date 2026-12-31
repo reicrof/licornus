@@ -18,13 +18,13 @@ const Archive = struct {
         defer allocator.free(data);
         var compressed = try std.Io.Writer.Allocating.initCapacity(allocator, 4096);
         defer compressed.deinit();
-        if (data.len > 0) {
+        if (data.len > 0 and !fs.ends(name, ".zip")) {
             var window: [std.compress.flate.max_window_len]u8 = undefined;
             var codec = try std.compress.flate.Compress.init(&compressed.writer, &window, .raw, .level_5);
             try codec.writer.writeAll(data);
             try codec.finish();
         }
-        const deflated = compressed.written().len < data.len;
+        const deflated = compressed.written().len > 0 and compressed.written().len < data.len;
         const bytes = if (deflated) compressed.written() else data;
         const start = a.output.logicalPos();
         const large = start >= std.math.maxInt(u32);

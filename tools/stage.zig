@@ -39,13 +39,28 @@ fn shared(v: Validator, app: Str, tmp: Str) !void {
     }
 }
 
-fn publish(staged: Str, dest: Str, root: bool) !void {
+// Preserve the installed ZIP on an unchanged build. updateFile copies the
+// cached artifact's timestamp, so future builds need only two stat calls.
+fn stagePack(source: Str, live: Str, staged: Str) !bool {
+    const src = try fs.cwd.statFile(fs.io, source, .{});
+    if (try fs.kind(live) == .directory) {
+        const path = join(live, "assets.zip");
+        if (try fs.kind(path) == .file) {
+            const dest = try fs.cwd.statFile(fs.io, path, .{});
+            if (src.size == dest.size and src.mtime.nanoseconds == dest.mtime.nanoseconds) return true;
+        }
+    }
+    _ = try fs.cwd.updateFile(fs.io, source, fs.cwd, join(staged, "assets.zip"), .{});
+    return false;
+}
+
+fn publish(staged: Str, dest: Str, root: bool, keep_zip: bool) !void {
     const kind = try fs.kind(dest);
     if (kind == null) return fs.move(staged, dest);
     if (kind != .directory) return error.UnsafeProductDirectory;
     const keep: []const Str = if (root) &.{ "installed", "exports" } else &.{};
     for (try fs.list(dest, "")) |name| {
-        if (fs.contains(keep, name)) continue;
+        if (fs.contains(keep, name) or (keep_zip and eq(name, "assets.zip"))) continue;
         const old = join(dest, name);
         const old_kind = try fs.kind(old);
         if (old_kind == .sym_link or old_kind != try fs.kind(join(staged, name))) {
@@ -56,7 +71,7 @@ fn publish(staged: Str, dest: Str, root: bool) !void {
         const file = join(staged, name);
         const target = join(dest, name);
         if (fs.contains(keep, name) and try fs.kind(target) != null) continue;
-        if (try fs.kind(file) == .directory) try publish(file, target, false) else try fs.move(file, target);
+        if (try fs.kind(file) == .directory) try publish(file, target, false, false) else try fs.move(file, target);
     }
 }
 
@@ -79,6 +94,19 @@ fn prepare(out: Str, platform: Str) !void {
 
 pub fn main(process: std.process.Init) !void {
     const args = try fs.init(process);
+    if (eq(args[1], "prepare-assets")) {
+        const dest = args[4];
+        const scratch = try fs.temp(dest);
+        defer fs.removeTree(scratch) catch {};
+        const v: Validator = .{ .check = args[3], .shared = "assets", .strict = eq(args[2], "release") };
+        try shared(v, dest, scratch);
+        for (args[5..]) |id| {
+            const folder = join(join(dest, "bundled"), id);
+            try v.game(join("games", id), folder, null);
+            try fs.mkdir(join(folder, "assets"));
+        }
+        return;
+    }
     const out = args[2];
     const platform = args[3];
     if (eq(args[1], "archive")) return @import("archives.zig").package(out, platform);
@@ -95,7 +123,12 @@ pub fn main(process: std.process.Init) !void {
     try fs.mkdir(packages);
     try fs.tree(join(sdk, "bin"), app, &.{});
     const validate: Validator = .{ .check = args[7], .shared = "assets", .strict = eq(args[4], "release") };
-    try shared(validate, app, tmp);
+    const use_pack = !eq(args[12], "-");
+    const prepared = args[13];
+    const keep_zip = use_pack and try stagePack(args[12], join(out, "app"), app);
+    if (!use_pack) {
+        try fs.tree(join(prepared, "assets"), join(app, "assets"), &.{});
+    }
     const shader = args[11];
     if (!fs.exists(shader)) {
         std.log.err("Missing {s}. Supply -Dshader-compiler with the host tool for {s} (see README).", .{ shader, platform });
@@ -118,18 +151,30 @@ pub fn main(process: std.process.Init) !void {
     try fs.copy(args[10], join(app, exe));
     if (fs.exists("docs/authoring.md")) try fs.copy("docs/authoring.md", join(kit, "authoring.md"));
     if (fs.exists("docs/assets.md")) try fs.copy("docs/assets.md", join(app, "ASSETS.md"));
-    var i: usize = 12;
+    var assets = try @import("package.zig").AssetCheck.init(validate.shared, .warn);
+    var i: usize = 14;
     while (i < args.len) : (i += 2) {
         const id = args[i];
         const module = args[i + 1];
         const dynamic = !eq(module, "-");
         const dest = join(if (dynamic) packages else join(app, "bundled"), id);
-        try validate.game(join("games", id), dest, if (dynamic) platform else null);
-        if (dynamic) try fs.copy(module, join(dest, target.library()));
+        const folder = join("games", id);
+        try assets.game(folder, .warn);
+        if (dynamic) {
+            try validate.game(folder, dest, platform);
+            try fs.copy(module, join(dest, target.library()));
+        } else {
+            // Check source includes even when the data preparation is cached.
+            try @import("package.zig").checkIncludes(folder);
+            const ready = join(join(prepared, "bundled"), id);
+            try fs.copy(join(ready, "game.json"), join(dest, "game.json"));
+            const data = join(ready, "assets");
+            if (!use_pack and (try fs.list(data, "")).len != 0) try fs.tree(data, join(dest, "assets"), &.{});
+        }
     }
     try fs.copy(validate.check, join(out, "check" ++ fs.ext));
-    try publish(app, join(out, "app"), true);
-    try publish(kit, join(out, "sdk"), false);
-    try publish(packages, join(out, "packages"), false);
+    try publish(app, join(out, "app"), true, keep_zip);
+    try publish(kit, join(out, "sdk"), false, false);
+    try publish(packages, join(out, "packages"), false, false);
     std.debug.print("{s}/app/{s}\n", .{ out, exe });
 }

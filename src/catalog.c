@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "host.h"
 #include "face.h"
 #include "model_export.h"
@@ -23,7 +24,7 @@ void report(App *a, Item *i, const char *fmt, ...) {
     fprintf(stderr, "%s\n", a->notice);
 }
 static bool file_ok(const char *path) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = fopen(LC_FILE(path), "rb");
     if (!f) {
         return false;
     }
@@ -63,7 +64,7 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
     const char *name = ref.name;
     asset_path(path, sizeof path, &ref, i->dir);
     if (ref.kind == IMAGE) {
-        SDL_Surface *image = SDL_LoadPNG(path);
+        SDL_Surface *image = SDL_LoadPNG(LC_FILE(path));
         bool valid = image && image->w > 0 && image->h > 0 && image->w <= 4096 && image->h <= 4096;
         SDL_DestroySurface(image);
         if (required && !valid) {
@@ -162,7 +163,7 @@ static void read_item(App *a, Item *i, const char *folder) {
             SET(i->images[slot], "%s", m.ids[k] + 7);
             char imagePath[1024];
             SET(imagePath, "%s/assets/images/%s.png", i->dir, m.ids[k] + 7);
-            SDL_Surface *image = SDL_LoadPNG(imagePath);
+            SDL_Surface *image = SDL_LoadPNG(LC_FILE(imagePath));
             if (image) {
                 i->imageAspect[slot] = (float)image->w / image->h;
                 SDL_DestroySurface(image);
@@ -257,7 +258,7 @@ static SDL_EnumerationResult SDLCALL discover(void *ptr, const char *dir, const 
     char path[640];
     SDL_PathInfo stat;
     SET(path, "installed/%s", name);
-    if (SDL_GetPathInfo(path, &stat) && stat.type == SDL_PATHTYPE_DIRECTORY) {
+    if (SDL_GetPathInfo(LC_FILE(path), &stat) && stat.type == SDL_PATHTYPE_DIRECTORY) {
         add(ptr, name, NULL, false);
     }
     return SDL_ENUM_CONTINUE;

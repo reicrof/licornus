@@ -77,6 +77,14 @@ Place the extracted `sdk` and `app` folders next to one another. Install Zig 0.1
 
 Specify `--app path/to/app` for a different layout. On macOS or Linux, add `--windows` to produce a Windows package. Use a new output directory for each platform. The compiler sees only the public include directory, the game's files and standard C headers. There is no dependency on Fieldwork headers or a local engine checkout. Copy the resulting `first_press` directory into `app/installed`, then click the circular arrows at the top right of the Quick Play or Party Mode game selector. The host rejects conflicting IDs. Return Home before replacing the directory to release the loaded native module.
 
+### Duplicate assets
+
+When two games contain identical files, the build lists both paths and the byte count, then suggests moving the file into the base `assets/` folder. The comparison includes renamed files in subfolders, even when the manifest omits them. If the base already has that content, the warning points to the shared file. For example, remove a redundant local `assets/audio/tap.wav` and keep `sound.tap` in the manifest to use the shared version.
+
+A full build checks all discovered games together, including separately packaged games. `zig build game -Dgame=quick_tap` compares Quick Tap with the base and other source games, showing only matches involving Quick Tap. The standalone `sdk/package` command checks against the target app's base assets only. There is no runtime scan.
+
+Shared references produce no warnings. Packaging continues and keeps local overrides. Before moving a file, check that both games can use a shared asset ID for its type.
+
 Only install trusted code. Native libraries share the process and its permissions. Manifest checks catch mistakes and incompatible data. A module containing arbitrary faulty C can still crash or corrupt the process.
 
 ## Offline network diagnostics
@@ -460,7 +468,7 @@ Opt into the following features by setting scene fields in `draw`. Each frame st
 
 Use `lc_actor` as usual. The shared head uses `normal` by default. For a reaction, add `"faces.focused"` to `optionalAssets` and call `lc_face(scene, slot, "focused")` after placing the actor on each frame that should show the expression. The host records this selection with the scene. The game decides when the reaction happens. It never loads a texture or updates a material.
 
-Browse the available IDs in **Model Studio → Faces** or `app/assets/characters/faces`. File stems are case-sensitive. For example, `closed-smile.png` maps to `faces.closed-smile` and the call `lc_face(scene, slot, "closed-smile")`. `_stubble.png` is a wardrobe mask. Declare only the expressions you use, up to 29 per game. Undeclared and missing optional expressions resolve to the neutral face. Missing required faces prevent a release from shipping or the affected installed game from starting.
+Browse the available IDs in **Model Studio → Faces** or `assets/characters/faces` inside `app/assets.zip`. File stems are case-sensitive. For example, `closed-smile.png` maps to `faces.closed-smile` and the call `lc_face(scene, slot, "closed-smile")`. `_stubble.png` is a wardrobe mask. Declare only the expressions you use, up to 29 per game. Undeclared and missing optional expressions resolve to the neutral face. Missing required faces prevent a release from shipping or the affected installed game from starting.
 
 ### Player logos
 
@@ -479,7 +487,7 @@ Call it once per scene for the local player's vehicle. The host handles tile sel
 
 Author shared clips in `assets/animations/` and game-specific clips in `games/<id>/assets/animations/`. The filename stem is the runtime ID. Each build starts with the original humanoid and bakes the validated shared clips in filename order. Removing a source removes that animation on the next build. Development builds also keep the loose shared files for iteration. A packaged host loads the shared keys from the GLB and binds them to each fitted avatar. Both builds keep game-owned animations as separate files.
 
-Declare shared clips as `animations.<name>` and game clips as `local.<name>`. Package validation checks shared IDs against the target app's GLB. Run `sdk/check app/assets/characters/humanoid.glb --animations` to list them. An installed game's own clip always resolves inside its package, even if a shared clip has the same name.
+Declare shared clips as `animations.<name>` and game clips as `local.<name>`. Package validation checks shared IDs against the target app's GLB. Extract `app/assets.zip` into a temporary directory and run `sdk/check <directory>/assets/characters/humanoid.glb --animations` to list them. An installed game's own clip always resolves inside its package, even if a shared clip has the same name.
 
 Declare `animations.walk` and pass `"walk"` to `lc_actor`. Licornus selects `walk_f` for the female body and falls back to `walk` if the variant is unavailable. The host binds the variant for each avatar, including bots, without using another manifest slot. Declare `animations.walk_f` explicitly only to request it by name. Game-owned clips such as `local.walk` keep their own motion.
 

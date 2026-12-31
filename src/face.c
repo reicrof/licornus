@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "face.h"
 #include <math.h>
 #include <string.h>
@@ -13,7 +14,7 @@ static int used;
 static Uint8 srgb[4097];
 
 static SDL_Surface *read_sheet(const char *path, int width, int height) {
-    SDL_Surface *png = SDL_LoadPNG(path);
+    SDL_Surface *png = SDL_LoadPNG(LC_FILE(path));
     if (!png) {
         return NULL;
     }

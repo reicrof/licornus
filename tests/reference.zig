@@ -127,7 +127,8 @@ fn sounds(spec: Str, owner: Str) !void {
 }
 fn assets() !usize {
     const clips = try fs.list("assets/animations", ".clip");
-    const shipped = try fs.list(join(t.app, "assets/animations"), ".clip");
+    const loose_clips = join(t.app, "assets/animations");
+    const shipped = if (fs.exists(loose_clips)) try fs.list(loose_clips, ".clip") else &[_]Str{};
     try expect(shipped.len == if (t.dev) clips.len else 0);
     const names = try t.run(&.{ t.check, join(t.app, rig_path), "--animations" });
     var rows = std.mem.tokenizeAny(u8, names, "\r\n");
@@ -165,12 +166,12 @@ fn profileAndParty() !void {
     _ = try play("--test", .{ .LC_ONLY = "quick_tap", .LICORNUS_PROFILE = profile, .LC_BADGE = "1", .LC_RELOAD = "1" });
     const before = try fs.read(profile);
     const missing = [_]Str{ "assets/characters/body1_0.part", "assets/audio/tap.wav" };
-    for (missing) |file| try fs.remove(join(t.app, file));
+    for (missing) |file| try fs.move(join(t.app, file), join(t.root, std.fs.path.basename(file)));
     const result = try play("--test", .{ .LC_ONLY = "quick_tap", .LICORNUS_PROFILE = profile });
     try check(result, "unavailable");
     try check(result, "Finished quick_tap");
     try expect(eq(before, try fs.read(profile)));
-    for (missing) |file| try fs.copy(join(join(t.out, "app"), file), join(t.app, file));
+    for (missing) |file| try fs.move(join(t.root, std.fs.path.basename(file)), join(t.app, file));
     for ([_]Str{ "0", "1", "2" }) |mode| {
         try probe("--party", .{ .LC_MODE = mode }, "ranked highlights");
         try probe("--party", .{ .LC_MODE = mode, .LC_REMATCH = "1", .LC_ONLY = "quick_tap" }, "Champion");

@@ -1,3 +1,4 @@
+#include "asset_file.h"
 #include "manifest.h"
 #include "animation.h"
 #include <fieldwork/json_view.h>
@@ -8,7 +9,7 @@ bool valid_audio(const char *path) {
     SDL_AudioSpec spec;
     Uint8 *data = NULL;
     Uint32 bytes = 0;
-    bool ok = SDL_LoadWAV(path, &spec, &data, &bytes) && bytes > 0;
+    bool ok = SDL_LoadWAV(LC_FILE(path), &spec, &data, &bytes) && bytes > 0;
     SDL_free(data);
     return ok;
 }
@@ -112,7 +113,7 @@ Asset resolve_asset(const char *id, const char *folder, bool required) {
         char path[4096];
         asset_path(path, sizeof path, &a, folder);
         SDL_PathInfo info;
-        a.local = SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE;
+        a.local = SDL_GetPathInfo(LC_FILE(path), &info) && info.type == SDL_PATHTYPE_FILE;
     }
     return a;
 }
