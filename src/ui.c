@@ -43,7 +43,11 @@ enum {
     PRACTICE,
     GUIDE,
     GUIDE_CHANGE,
-    GUIDE_SCROLL
+    GUIDE_SCROLL,
+    ONLINE_HOST,
+    ONLINE_JOIN,
+    ONLINE_READY,
+    ONLINE_START
 };
 const char *themes[] = {"Classic",  "Forest", "Legacy Gold", "Midas' Touch",
                         "Midnight", "Ocean",  "Outrun",      "Rose"};
@@ -443,8 +447,13 @@ static void pages(App *a, int count, int pageSize, int y) {
     button(a, 218, y, 52, 42, NEXT, end, false, "");
 }
 static const char *player(App *a, int id) {
+    if (a->online && id >= 0 && (unsigned)id < a->prep.context.count) {
+        const char *name = a->prep.context.players[id].name;
+        return *name ? name : "Disconnected player";
+    }
     static const char *bots[] = {"Mochi", "Pico", "Ziggy", "Atlas", "Sunny", "Echo",
-                                 "Flick", "Nova", "Juno",  "Rio",   "Indigo"};
+                                 "Flick", "Nova", "Juno", "Rio", "Indigo", "Aspen", "Basil", "Cleo",
+                                 "Dune", "Ember", "Fern", "Gale", "Hazel"};
     return id < 0 ? "Draw" : id == 0 ? a->profile.name : id < LC_PLAYERS ? bots[id - 1] : "?";
 }
 static void home(App *a) {
@@ -463,7 +472,7 @@ static void home(App *a) {
     } else {
         line(a, 372, top + 112, 908, top + 112, 2, T.accent, 255);
     }
-    const char *nav[] = {"Quick Play",   "Party Mode",   "Customize", "Settings",
+    const char *nav[] = {a->onlineMode ? "Online games" : "Quick Play", "Party Mode", "Customize", "Settings",
                          "Achievements", "Model Studio", "Quit"};
     int code[] = {QUICK, PARTY, WARDROBE, SETTINGS, ACHIEVEMENTS, OPEN_STUDIO, QUIT};
     for (unsigned i = 0; i < ARRAY(nav); i++) {
@@ -588,7 +597,7 @@ static void settings(App *a) {
 }
 static void roster(App *a, int x, int y, bool score) {
     for (int i = 0; i <= a->bots; i++) {
-        int top = y + 36 * i;
+        int top = y + (a->bots >= 12 ? 21 : 36) * i;
         rect(a, x, top + 5, 15, 15, 5, a->colors[i], 255);
         label(a, x + 27, top, 162, 17, WHITE, "%s", player(a, i));
         if (score) {
@@ -926,16 +935,61 @@ static void tutorial_screen(App *a) {
         button(a, 646, 582, 594, 36, PRACTICE, 0, p->focused,
                p->focused ? "Controls active - Esc returns to the tutorial" : "Try controls");
     }
-    button(a, 915, 628, 317, 60, START, 0, true, "Start round");
+    if (a->onlineMode && i->game->network.playable) {
+        button(a, 646, 628, 280, 60, ONLINE_HOST, 0, true, "Host online");
+        button(a, 944, 628, 288, 60, ONLINE_JOIN, 0, false, "Join online");
+    } else {
+        button(a, 915, 628, 317, 60, START, 0, true, "Start round");
+    }
     if (a->notice_count) {
         label(a, 646, 698, 594, 14, T.accent, "%s", a->notice);
     }
 }
 
+static void online_room(App *a) {
+    const LcOnlineStatus *s = lc_online_status(a->online);
+    if (!s) return;
+    heading(a, current(a)->title);
+    fw_net_stats_t stats = fw_net_session_telemetry(lc_online_transport(a->online));
+    const char *code = fw_net_room_name(lc_online_transport(a->online));
+    label(a, 65, 128, 1110, 23, T.accent, "%s  /  %s", s->host ? "Hosting" : "Joining",
+        *code ? code : online_destination());
+    label(a, 65, 170, 1110, 19, WHITE, "%s", current(a)->instructions);
+    char prompt[384]; control_prompt(a, current(a)->controls, prompt, sizeof prompt);
+    label(a, 65, 204, 1110, 18, T.second, "%s", prompt);
+    fw_players_t *players = lc_online_players(a->online);
+    const fw_player_t *self = fw_player_local(players);
+    for (unsigned k = 0; k < players->capacity; ++k) {
+        const fw_player_t *p = fw_player_at(&players->roster, k);
+        if (!p) continue;
+        float x = 70 + (k / 10) * 595, y = 258 + (k % 10) * 28;
+        label(a, x, y, 382, 18, WHITE, "%s%s", fw_name_text(&p->name),
+            self && p->id == self->id ? " (you)" : "");
+        label(a, x + 390, y, 165, 17, T.accent, "%s", p->flags & FW_PLAYER_RESERVED ? "Reconnecting" :
+            s->phase == LC_ON_LOADING ? (s->loaded & (1u << k) ? "Loaded" : "Loading") :
+            s->ready & (1u << k) ? "Ready" : "Not ready");
+    }
+    const char *message = s->phase == LC_ON_FAILED ? s->reason :
+        stats.state == FW_NET_RECONNECTING ? "Reconnecting to the room…" :
+        !self || (!s->host && !s->connected) ? "Connecting…" :
+        a->prep.context.resources != LC_LOAD_READY ? "Loading local resources…" :
+        s->phase == LC_ON_LOADING ? "Waiting for every player to load the round" :
+        s->phase == LC_ON_LOBBY ? "Ready up. The host starts once everyone is ready." : "Synchronizing round…";
+    label(a, 65, 554, 1130, 20, T.accent, "%s", message);
+    if (s->phase == LC_ON_LOBBY && self && a->prep.context.resources == LC_LOAD_READY) {
+        button(a, 65, 610, 270, 55, ONLINE_READY, 0, true,
+            s->ready & (1u << self->slot) ? "Not ready" : "Ready");
+        if (s->host && s->can_start) button(a, 365, 610, 270, 55, ONLINE_START, 0, true, "Start round");
+    }
+    button(a, 935, 610, 280, 55, EXIT_HOME, 0, false, "Leave room");
+}
 static void screens(App *a) {
     Item *i = current(a);
     int n = a->profile.unlocked;
     switch (a->screen) {
+    case ONLINE_ROOM:
+        online_room(a);
+        break;
     case STUDIO:
         break;
     case HOME:
@@ -1067,7 +1121,9 @@ static void screens(App *a) {
             presentation_overlay(a, presentation_area(a));
         }
         countdown_overlay(a);
-        button(a, 1125, 35, 112, 43, PAUSE, 0, false, "Pause");
+        if (a->online && fw_net_session_telemetry(lc_online_transport(a->online)).state == FW_NET_RECONNECTING)
+            label(a, 480, 30, 600, 24, T.accent, "Reconnecting… controls are neutral");
+        button(a, 1125, 35, 112, 43, PAUSE, 0, false, a->online ? "Menu" : "Pause");
         break;
     case PAUSED: {
         const float width = 368, x = 640 - width * .5f;
@@ -1076,6 +1132,7 @@ static void screens(App *a) {
             label(a, 640 - w * .5f, 166, width, 48, WHITE, "Paused");
         }
         button(a, x, 270, width, 64, RESUME, 0, true, "Resume");
+        if (a->online) label(a, x, 230, 620, 18, T.accent, "The online round continues");
         button(a, x, 358, width, 64, SETTINGS, 0, false, "Settings");
         button(a, x, 446, width, 64, EXIT_HOME, 0, false, "Leave match");
         break;
@@ -1114,7 +1171,11 @@ static void screens(App *a) {
         }
         tag(a, 829, 94, "STANDINGS   /   WINS");
         roster(a, 829, 148, true);
-        if (!final) {
+        if (!final && a->online) {
+            if (lc_online_status(a->online)->host)
+                button(a, 78, 601, 310, 62, ONLINE_START, 0, true, "Back to lobby");
+            else label(a, 78, 610, 310, 20, T.accent, "Waiting for host's rematch");
+        } else if (!final) {
             button(a, 78, 601, 310, 62, a->party ? CONTINUE : REPLAY, 0, true,
                    a->party ? "Continue" : "Play again");
         }
@@ -1122,7 +1183,7 @@ static void screens(App *a) {
             button(a, 78, 601, 310, 62, REEL, 0, true, "Party highlights");
         }
         button(a, 413, 601, 253, 62, EXIT_HOME, 0, false, "Main menu");
-        if (!a->party) {
+        if (!a->party && !a->online) {
             button(a, 705, 601, 249, 62, QUICK, 0, false, "Game list");
         }
         break;
@@ -1230,7 +1291,7 @@ void overlay(fw_game_t *g, const fw_view_t *v, const fw_scene_draw_t *s, fw_fram
     a->yoff *= u->scale;
     out->ui = u;
     preparation_post(g, v, out);
-    if (a->scripted) {
+    if (a->scripted || online_capture_pending(a)) {
         fw_renderer_capture_next(g->renderer, true);
     }
 }
@@ -1258,6 +1319,14 @@ static void act(fw_game_t *g, int code, int arg) {
         return;
     }
     switch (code) {
+    case ONLINE_HOST:
+    case ONLINE_JOIN:
+        online_open_app(g, a->current, code == ONLINE_HOST);
+        break;
+    case ONLINE_READY:
+    case ONLINE_START:
+        online_action(g, code == ONLINE_START);
+        break;
     case OPEN_STUDIO:
         studio_open(g);
         break;
@@ -1358,7 +1427,11 @@ static void act(fw_game_t *g, int code, int arg) {
                 preparation_roster(g, count);
             }
         } else {
-            a->bots = lc_clamp(a->bots + arg, 1, LC_PLAYERS - 1);
+            int maximum = 2;
+            for (int k = 0; k < a->total; ++k) {
+                if (!a->items[k].error[0] && a->items[k].max > maximum) maximum = a->items[k].max;
+            }
+            a->bots = lc_clamp(a->bots + arg, 1, maximum - 1);
         }
         break;
     case TARGET:
@@ -1410,6 +1483,7 @@ static void act(fw_game_t *g, int code, int arg) {
         pause_game(g, false);
         break;
     case REPLAY:
+        if (a->online) { online_action(g, true); break; }
         if (a->screen == CHAMPION) {
             series(g);
         } else {
@@ -1434,7 +1508,9 @@ static void act(fw_game_t *g, int code, int arg) {
         }
         break;
     case SKIP:
-        if (a->screen == COUNTDOWN && a->intro) {
+        if (a->online) {
+            lc_online_skip(a->online);
+        } else if (a->screen == COUNTDOWN && a->intro) {
             preparation_vote(g);
         } else {
             skip(a);
@@ -1697,7 +1773,11 @@ void input(fw_game_t *g, const fw_game_event_t *e) {
         bool gameEnter =
             controls_key(a, LC_KEY_ENTER) && (a->screen == LIVE || (a->screen == HOW && a->prep.focused));
         if (e->key == FW_KEY_RETURN && !gameEnter) {
-            if (a->screen == HOW) {
+            if (a->screen == ONLINE_ROOM) {
+                shortcut(g, e, lc_online_status(a->online)->host ? ONLINE_START : ONLINE_READY, 0);
+            } else if (a->screen == HOW && a->onlineMode && current(a)->game->network.playable) {
+                shortcut(g, e, ONLINE_HOST, 0);
+            } else if (a->screen == HOW) {
                 shortcut(g, e, START, 0);
             } else if (a->screen == PLAYBACK || (a->screen == COUNTDOWN && a->intro)) {
                 shortcut(g, e, SKIP, 0);

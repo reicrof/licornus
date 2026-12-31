@@ -409,9 +409,9 @@ static void step(void *data, LcRound *r) {
             blast_hit(c, r, i);
         }
     }
-    team.input[0] = local_intent(c->runner, lc_input(r));
-    for (unsigned i = 1; i < r->count; ++i) {
-        team.input[i] = bot(c, c->runner + i, r);
+    for (unsigned i = 0; i < r->count; ++i) {
+        team.input[i] = lc_player_bot(r, i) ? bot(c, c->runner + i, r)
+                                           : local_intent(c->runner + i, lc_player_input(r, i));
     }
     advance_race(c, r, &team, ~0u);
     int leader = 0;

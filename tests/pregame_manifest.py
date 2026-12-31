@@ -1,4 +1,4 @@
-"""Validate SDK 6 tutorial metadata using the exported checker."""
+"""Validate SDK 7 tutorial metadata using the exported checker."""
 import copy
 import json
 from pathlib import Path
@@ -12,7 +12,7 @@ base={"manifestVersion":1,"id":"guide","title":"Guide","version":"1","instructio
       "cinematic":{"policy":"first_per_session"},
       "tutorial":{"objective":"Learn","blocks":[{"type":"control","binding":"{action}","gesture":"hold"},
                   {"type":"image","image":"diagram","text":"An accessible caption"}]},
-      "requires":{"licornusApi":6,"features":[],"assets":["images.diagram"]}}
+      "requires":{"licornusApi":7,"features":[],"assets":["images.diagram"]}}
 with tempfile.TemporaryDirectory() as tmp:
     path=Path(tmp)/'guide/game.json';path.parent.mkdir()
     def validate(doc, expected=True):
@@ -20,7 +20,9 @@ with tempfile.TemporaryDirectory() as tmp:
         result=subprocess.run([check,path,'--manifest','guide'],capture_output=True,text=True)
         assert (result.returncode==0)==expected,result.stderr
     validate(base)
+    m=copy.deepcopy(base);m['max']=20;validate(m)
     for change in [lambda m:m['cinematic'].update(policy='always'),
+                   lambda m:m.update(max=21),
                    lambda m:m['requires'].update(licornusApi=1),
                    lambda m:m['tutorial'].update(blocks=[{'type':'unknown'}]),
                    lambda m:m['tutorial']['blocks'][0].update(gesture='double'),

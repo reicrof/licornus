@@ -12,7 +12,7 @@
     "policy": "first_per_session"
   },
   "requires": {
-    "licornusApi": 6,
+    "licornusApi": 7,
     "assets": [
       "characters.humanoid",
       "animations.idle"

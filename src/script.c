@@ -3026,6 +3026,7 @@ static void rewind_test(fw_game_t *g, const char *id) {
 
 void presented(fw_game_t *g, fw_frame_info_t info) {
     App *a = g->state;
+    if (a->online) { online_presented(g, info); return; }
     if (!a->scripted || !info.width || !info.height) {
         return;
     }

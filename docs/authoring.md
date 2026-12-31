@@ -19,7 +19,7 @@ Create `games/first_press`. The build discovers its manifest automatically. Here
   "distribution": "bundled",
   "cinematic": {"policy": "none"},
   "requires": {
-    "licornusApi": 6,
+    "licornusApi": 7,
     "features": ["humanoid.hands"],
     "assets": ["characters.humanoid", "animations.idle"]
   },
@@ -82,9 +82,9 @@ Only install trusted code. Native libraries share the process and its permission
 ## Contract
 
 * Keep `id` identical to the folder and `LC_GAME.id`. Use a lowercase letter followed by up to 42 lowercase letters, digits or underscores. Keep it stable across releases.
-* `manifestVersion` describes the file schema. `version` identifies the game release. `requires.licornusApi` identifies the exact SDK ABI. Version 6 supports 1–12 players. Use a narrow range if appropriate. The packager writes `platform` and builds `game.so` or `game.dll` with entry point `licornus_game`. The host checks platform, SDK, struct size, ID, state size and callbacks.
+* `manifestVersion` describes the file schema. `version` identifies the game release. `requires.licornusApi` identifies the exact SDK ABI. Version 7 supports 1–20 players. Use a narrow range if appropriate. The packager writes `platform` and builds `game.so` or `game.dll` with entry point `licornus_game`. The host checks platform, SDK, struct size, ID, state size and callbacks.
 * `game.c` is the one translation unit. Put helper code in local headers. Give internal functions static linkage. Include only the SDK and standard headers. Do not add an engine include, copy a rig, load a file, create threads, or reach into another game.
-* The host zeroes state for every ordinary practice and real round and calls `initialize(state, round, context)` before its first draw. Custom/no-practice games defer gameplay initialization until Start passes readiness. Initialize positions, random choices and rules there without advancing time or emitting effects. The countdown draws this initialized live state with simulation stopped. Use at most 32 MiB of plain state. In `step`, use `tick`, `dt` and `lc_rand`. Slot zero is local. Keep bot decisions separate from the rules consuming them so future network input can follow the same path. Inputs include `held`, `pressed`, `released` and aim according to the manifest input map. The host resets the round after practice. Avoid external side effects.
+* The host zeroes state for every ordinary practice and real round and calls `initialize(state, round, context)` before its first draw. Custom/no-practice games defer gameplay initialization until Start passes readiness. Initialize positions, random choices and rules there without advancing time or emitting effects. The countdown draws this initialized live state with simulation stopped. Use at most 32 MiB of plain state. In `step`, use `tick`, `dt` and `lc_rand`. Offline slot zero is local. Read `lc_player_input(round, slot)` for each participant and use `lc_player_bot(round, slot)` before running bot decisions. Routed authority inputs use dense slots frozen for the current round; `localPlayer` identifies the local view. Use participant IDs for identity across rounds. See [multiplayer](multiplayer.md) for the initial declarative replication contract and its current integration limits. Inputs include `held`, `pressed`, `released` and aim according to the manifest input map. The host resets the round after practice. Avoid external side effects.
 * Live rewind works automatically for bundled and installed games. Keep all mutable simulation data in the supplied state block and `LcRound`. Use indices or IDs for references, including references within the block. Its address may change on restore. Globals, heap objects, wall clocks and external random generators cannot rewind with the game. There is no save callback, manifest entry or special rewind input to handle.
 * `draw` receives a fresh scene. It can run without advancing a tick. Leave simulation state alone. Return only values and asset IDs. All handles, clips, mixer voices and frame allocations belong to the host. Recording uses a fixed-size, pointer-free scene. A new persistent field in that scene increases the cost of every replay frame.
 * Set `"preview": true` and supply `.preview` to draw an optional 3D preview. The host provides the saved character and orbit camera. Players cycle previews with **P** in Customize. Read `r->metal`, `r->logo` and `r->color`. Do not change the equipped outfit. The preview disappears with the game.
@@ -130,7 +130,7 @@ Save these two files under `fps_sample` to try walking and jumping in first pers
   "controls": "{boost}{left}{guard}{right} move    {action} jump    Mouse look",
   "min": 1, "max": 1, "distribution": "package",
   "input": {"look": "free"},
-  "requires": {"licornusApi": 6, "features": ["character.move", "character.jump"]}
+  "requires": {"licornusApi": 7, "features": ["character.move", "character.jump"]}
 }
 ```
 
@@ -198,7 +198,7 @@ Rewind and highlight playback retain the source body snapshots, their collider l
 
 The authored stomach recovery stays low on its hands while the lead foot comes forward; the side recovery keeps its lower hand down until the lead foot lands; the back recovery transfers from both hands into a planted squat. A folded knee supports the low poses in the clips. The trailing foot reaches the final stance before the lead foot moves. These poses and arm relaxation are baked into the animation assets. Runtime recovery uses pose blending and the existing collider-floor clearance correction; it does not apply hand or foot contact IK.
 
-These character services retain Runtime 1. `LcScene` includes a recovery command, and `lc_character_recover` is appended to the service table. ABI 6 packages using `lc_character_draw` receive the new recovery when the host updates; packages using the new explicit calls require the updated host and SDK. The preparation/audio API in this release requires ABI 1–5 packages to be rebuilt.
+These character services retain Runtime 1. `LcScene` includes a recovery command, and `lc_character_recover` is appended to the service table. ABI 7 packages using `lc_character_draw` receive the new recovery when the host updates; packages using the new explicit calls require the updated host and SDK. The 20-slot round and scene layout in this release requires ABI 1–6 packages to be rebuilt.
 
 ### Camera profiles
 
@@ -233,11 +233,11 @@ The original `lc_character_view` still accepts the compact `LcCamera` value with
 
 ### Native runtime compatibility
 
-The game ABI is **6**. This release deliberately changes `LcGame`, `LcRound` and the preparation/input types; rebuild every native package against the exported SDK. ABI 1–5 packages are rejected. There is no binary compatibility adapter. Keep the `LC_GAME` entry guard.
+The game ABI is **7**. This release deliberately changes `LcGame`, `LcRound` and the player/input layouts for 20 participants and declarative networking; rebuild every native package against the exported SDK. ABI 1–6 packages are rejected. There is no binary compatibility adapter. Keep the `LC_GAME` entry guard.
 
 The runtime service table remains version 1 because its services have not changed. The packager records `runtime`, `runtimeBytes`, `sceneBytes` and `roundBytes` from the matching checker. Discovery validates these requirements before loading code, and the entry checks host, scene, round and service sizes. Source manifests should omit the generated size requirements. Runtime implementations live in `src/runtime.c`; games include only `<licornus/game.h>` and standard C headers.
 
-For future releases, treat the published ABI as a compatibility boundary. Changing a layout or callback signature requires an explicit ABI/version decision and coordinated package rebuilds. This release is that boundary for the pregame API.
+For future releases, treat the published ABI as a compatibility boundary. Changing a layout or callback signature requires an explicit ABI/version decision and coordinated package rebuilds. This release is that boundary for the multiplayer API.
 
 ### Studio tools and pointer hits
 
@@ -398,7 +398,7 @@ Callbacks receive `LcPresentationTime`: phase-local nonnegative `elapsed`, `prev
 
 ### Scene actors and presentation physics
 
-Set `LcGame.actor_capacity` when a scene needs more characters than the participant roster. Zero retains the roster-sized default. Licornus prepares `max(participants, actor_capacity)` shared wardrobe actors, bounded by `LC_PLAYERS` (currently 12 total scene slots). Extra slots receive stable host wardrobe variations and colors; they do not become players, voters, score entries or nameplate subjects. A scene only renders slots supplied by `lc_actor` / `lc_character_draw`, so reserving capacity does not populate gameplay with NPCs. The same reservation works for practice, cinematics and live scenes. Actor capacity is not an additional player limit or a promise of 12 participants plus 12 NPCs.
+Set `LcGame.actor_capacity` when a scene needs more characters than the participant roster. Zero retains the roster-sized default. Licornus prepares `max(participants, actor_capacity)` shared wardrobe actors, bounded by `LC_PLAYERS` (currently 20 total scene slots). Extra slots receive stable host wardrobe variations and colors; they do not become players, voters, score entries or nameplate subjects. A scene only renders slots supplied by `lc_actor` / `lc_character_draw`, so reserving capacity does not populate gameplay with NPCs. The same reservation works for practice, cinematics and live scenes. Actor capacity is not an additional player limit or a promise of 20 participants plus 20 NPCs.
 
 Dawnstone Keep reserves five actors for its independent introduction while the live roster can have two participants. Its intro initializes and draws from a private copy of `context.round_info` with a cast count of five. Never change the host's participant count to obtain visual slots. Keep NPC simulation in the presentation's own state and use individual shared character controls or a private roster snapshot as needed.
 
@@ -408,7 +408,7 @@ Shared Skip/Pause/countdown controls are composed above authored overlays. A ful
 
 Rebuild native packages for the extended `LcGame` declaration. No compatibility adapter is provided; the host validates the game structure size.
 
-**Skip is a strict-majority vote:** floor(connected human participants / 2) + 1. Bots and spectators are excluded. Each stable participant ID has one vote; round/session stamps reject stale votes. Departures update the denominator and remove departed votes. Skip ends only the optional cinematic; the required briefing and countdown still run. Licornus currently has one local human plus bots, so one local vote passes. The roster/vote policy is ready for a future transport, but this release does not add networking.
+**Skip is a strict-majority vote:** floor(connected human participants / 2) + 1. Bots and spectators are excluded. Each stable participant ID has one vote; round/session stamps reject stale votes. Departures update the denominator and remove departed votes. Skip ends only the optional cinematic; the required briefing and countdown still run. Offline play has one local human plus bots, so one local vote passes. Online Quick Tap uses the same vote policy through the shared coordinator; see [online play](online.md).
 
 Cinematic history is keyed by stable game ID for the current session. Completion, a successful skip, or beginning real play consumes the first appearance. Aborting an unfinished cinematic permits a retry. Repeat round and returning to the selector preserve history; Home, a new Party series and champion **Play again** reset it. Catalog refresh preserves history. Practice never consumes an intro. See Quick Tap and Dawnstone Keep for migrated 3D intros, and `tests/fixtures/preparation_fixture` for custom 2D practice, configuration and a required role reveal.
 
@@ -430,6 +430,44 @@ Use stable, case-sensitive IDs. A leaf name has up to 31 ASCII letters, digits o
 Use `requires.parts` for indispensable GLB node names, for example `["base","cap"]`. Up to 32 names can resolve across the game's declared prop libraries. Both packaging and activation check the actual library. A missing required part warns in development and fails that game in release. The optional `.glb.parts` browser index contains names and bounds for Studio. Delete it after manually replacing a library or rebuild the package. Loose files and old packages still open through the normal decoder.
 
 Use the leaf name for actor clips. Up to 48 clip names must be distinct. Call `lc_prop` with a GLB node name. Up to eight declared part libraries are searched in order. A full scene refuses additional boxes or props. An unavailable part or actor clip is skipped with a bounded, once-per-name diagnostic. The checker decodes required WAV files even on systems without a mixer. Local sounds take precedence over shared sounds. The current limits are 768 boxes, 128 props and 48 explicitly declared effects. Controller defaults have separate capacity. Both immediate and delayed requests resolve the same local override or shared sound. `assets/cover.r8` is an optional 192×108 single-channel screenshot. The game folder may also supply `assets/audio/music.ogg` and `assets/audio/action.wav`. Packaging copies declared local files and those conventional extras. Include game-specific sound credits in `assets/audio/CREDITS.md` to package them.
+
+## Online game declarations
+
+Quick Tap is the complete example. Games still include only `<licornus/game.h>`;
+they do not open sessions, serialize packets, synchronize clocks or receive
+network callbacks. Declare the fields needed by `draw` in `LcNetwork.groups`,
+declare the input action mask, and bump `network.revision` when rules or field
+meanings change. Package versions and the effect dictionary are also checked.
+Set `.network.playable = true` only after the complete guest view is supported.
+A declaration such as Tag's can remain available for development without opting
+into the app's online runner.
+
+Licornus supplies the compact clock/results fields and combines them with a
+shared singleton when space permits. Fixed pool indices and packet timestamps
+are reused from Fieldwork metadata. Games do not declare duplicate clocks,
+round IDs or winner fields, or implement their own packing for these services.
+
+The shared coordinator calls live `initialize` and `step` only on the authority.
+Guests begin with zeroed state and receive explicit fields; private RNG, bot
+thinking and padding remain local. `draw` must work without running live rules
+on a guest. Use `round.localPlayer` for the local charge display, camera and HUD,
+and `lc_player_input` / `lc_player_bot` for rule inputs. A simulation slot stays
+fixed for a round; use `LcParticipant.id` for identity across rematches, where
+departures may cause slot compaction.
+
+Continue calling `lc_sound` with installed asset IDs. Licornus converts those
+cues to compact dictionary IDs, rejects stale rounds, deduplicates and expires
+them on guests. Author visual effects from replicated events/deadlines and the
+shared clock. Scenes, audio samples, geometry and skeletons are never replicated.
+The ordinary cinematic callbacks run locally using the shared initial seed and
+phase timeline, including majority Skip and the host countdown.
+
+The current complete online path supports Quick Tap's pure rules, field-driven
+presentation and standard loading. Shared movement prediction, networked
+physics, custom preparation/practice synchronization and arbitrary game changes
+remain future work. Do not opt in a game that depends on those services yet.
+See [online setup](online.md) and [multiplayer design](multiplayer.md) for the
+implemented boundaries and tests.
 
 ## Shared controls and presentation
 
@@ -467,7 +505,7 @@ lc_prop(scene, "trim", x, y, z, yaw, 1, metal);
 lc_prop_logo(scene, first, (LcVec){0, .72f, -1.23f}, .35f, .42f);
 ```
 
-Call it once per scene for the local player's vehicle. The host handles tile selection, dyes, size, projection and replay. See `games/neon_rash/game.c` for a complete example. Rebuild modules against ABI 6; the loader validates the matching scene capacity.
+Call it once per scene for the local player's vehicle. The host handles tile selection, dyes, size, projection and replay. See `games/neon_rash/game.c` for a complete example. Rebuild modules against ABI 7; the loader validates the matching scene capacity.
 
 ## Independent animation files
 

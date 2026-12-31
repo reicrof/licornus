@@ -7,10 +7,11 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
-#define LC_API 6
+#define LC_API 7
 #include "input.h"
 #include "audio.h"
-#define LC_PLAYERS 12
+#define LC_PLAYERS 20
+#include "network.h"
 #define LC_PI 3.14159265f
 #define LC_BOXES 768
 enum {
@@ -180,6 +181,12 @@ typedef struct {
     bool firstPerson;
     bool fallRequested;
     LcAudioFrame audio; /* host snapshot; read only */
+    /* Authority inputs use stable session slots. Reserved/disconnected humans
+     * receive neutral input; they do not silently turn into bots. */
+    bool routedInputs;
+    unsigned localPlayer;
+    uint32_t humans, bots;
+    LcInput inputs[LC_PLAYERS];
 } LcRound;
 static inline LcInput lc_input(const LcRound *r) {
     return (LcInput){.held = r->held,
@@ -189,6 +196,14 @@ static inline LcInput lc_input(const LcRound *r) {
                      .pitch = r->aimY,
                      .pointer = r->pointer,
                      .active = r->inputActive};
+}
+static inline LcInput lc_player_input(const LcRound *r, unsigned slot) {
+    if (!r || slot >= r->count || slot >= LC_PLAYERS) return (LcInput){0};
+    return r->routedInputs ? r->inputs[slot] : slot == 0 ? lc_input(r) : (LcInput){0};
+}
+static inline bool lc_player_bot(const LcRound *r, unsigned slot) {
+    return r && slot < r->count && slot < LC_PLAYERS &&
+           (r->routedInputs ? (r->bots & (UINT32_C(1) << slot)) != 0 : slot != 0);
 }
 #include "pregame.h"
 
@@ -224,6 +239,7 @@ typedef struct {
     // Zero uses the roster size. Slots use the shared wardrobe; maximum LC_PLAYERS.
     unsigned actor_capacity;
     LcPreflight preparation;
+    LcNetwork network;
 } LcGame;
 typedef struct LcRuntime LcRuntime;
 typedef struct {

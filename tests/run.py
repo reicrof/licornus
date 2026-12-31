@@ -123,7 +123,7 @@ def suite(tmp):
     print(run(pregame).strip(), flush=True)
     audio = tmp / ('audio' + EXT)
     # Use the same engine headers as the packaged host without opening a device.
-    audio_sdk = Path(os.environ.get('FIELDWORK_SDK', ROOT/'build'/('fw-integrated-windows' if WIN else 'fw-integrated-linux')/'engine'))
+    audio_sdk = Path(os.environ.get('FIELDWORK_SDK', ROOT/'build'/('fw-network-windows' if WIN else 'fw-network-linux')/'engine'))
     run('zig', 'cc', '-std=c11', '-Iinclude', '-I'+str(audio_sdk/'include'),
         'src/audio.c', 'tests/audio.c', '-lm', '-o', audio)
     print(run(audio).strip(), flush=True)
@@ -132,6 +132,7 @@ def suite(tmp):
         run('zig', 'cc', '-std=c11', '-Iinclude', 'src/runtime.c', unit, '-o', binary, '-lm')
         run(binary)
     print('PASS  Game rule tests', flush=True)
+    print(run(sys.executable, 'tests/network.py', '--unit').strip(), flush=True)
     app = tmp / 'app'
     shutil.copytree(build/'app', app, ignore=shutil.ignore_patterns('installed'))
     installed = app / 'installed'
@@ -351,7 +352,7 @@ def suite(tmp):
                       dict(optionalAssets=['animations.idle']), dict(optionalAssets=['local.idle']),
                       dict(distribution='other'), dict(role='other'), dict(input={'look':'wrong'}),
                       dict(input={'look':'drag','secondary':'action'}), dict(input={'primary':'wrong'}),
-                      dict(preview=1), dict(min=13),
+                      dict(preview=1), dict(min=valid['max'] + 1),
                       dict(requires=dict(valid['requires'], features=['unknown']))]:
             path.write_text(json.dumps(dict(valid, **patch)))
             run(check, path, '--manifest', folder.name, error=True)

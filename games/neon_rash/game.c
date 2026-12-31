@@ -18,13 +18,13 @@ static void initialize(void *data, LcRound *r, const LcPregameContext *context) 
 }
 static void step(void *data, LcRound *r) {
     Arena *a = data;
-    LcInput local = lc_input(r);
+    LcInput local = lc_player_input(r, r->routedInputs ? r->localPlayer : 0);
     for (unsigned i = 0; i < r->count; i++) {
         Rider *p = a->riders + i;
         if (p->hp >= 3) {
             continue;
         }
-        Input input = i ? bot(a, r, i) : local;
+        Input input = lc_player_bot(r, i) ? bot(a, r, i) : lc_player_input(r, i);
         move(a, p, i, r, input);
         equipment(p, input, r);
     }

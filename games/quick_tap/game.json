@@ -1,15 +1,15 @@
 {
   "manifestVersion": 1,
   "id": "quick_tap",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Quick Tap",
   "instructions": "Land the final press. Five charges refill one at a time.",
   "controls": "Press {action} or click the button",
   "min": 2,
-  "max": 12,
+  "max": 20,
   "distribution": "bundled",
   "requires": {
-    "licornusApi": 6,
+    "licornusApi": 7,
     "features": [
       "humanoid.hands"
     ],

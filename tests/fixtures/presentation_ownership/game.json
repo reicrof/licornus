@@ -4,5 +4,5 @@
   "controls": "{press}", "min": 2, "max": 2, "distribution": "package",
   "input": {"look": "off", "primary": "action"},
   "cinematic": {"policy": "first_per_session"},
-  "requires": {"licornusApi": 6, "features": ["character.controller"]}
+  "requires": {"licornusApi": 7, "features": ["character.controller"]}
 }

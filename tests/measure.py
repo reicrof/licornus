@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as tmp:
             for f in src.parent.glob(src.name+'*'):
                 shutil.copy2(f,dest/f.name)
             meta = json.loads((installed/'neon_rash/game.json').read_text())
-            meta.update(id=dest.parent.name,requires=dict(licornusApi=6,features=[],assets=['props.'+src.stem]))
+            meta.update(id=dest.parent.name,requires=dict(licornusApi=7,features=[],assets=['props.'+src.stem]))
             (dest.parent/'game.json').write_text(json.dumps(meta))
             (dest.parent/'game.so').write_bytes(b'catalog only')
         for _ in range(2):

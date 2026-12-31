@@ -12,6 +12,7 @@ static bool init(fw_game_t *g) {
     App *a = g->state;
     const char *mode = g->launch;
     a->headless = !g->renderer;
+    a->onlineMode = online_mode();
     a->testing = mode != NULL;
     a->scripted = mode && !strcmp(mode, "--smoke");
     a->seed = a->testing ? 31 : SDL_GetTicks() ^ (unsigned)SDL_GetPerformanceCounter();
@@ -21,7 +22,7 @@ static bool init(fw_game_t *g) {
     a->preview = -1;
     a->rebind = -1;
     a->champion = -1;
-    if (!a->testing || !getenv("LC_NO_TRACK")) {
+    if (!a->onlineMode && (!a->testing || !getenv("LC_NO_TRACK"))) {
         a->track = fw_game_track_create(g, (fw_track_desc_t){sizeof(LcScene), 181});
         if (g->renderer && a->track) {
             a->fallTrack = fw_game_track_create(g, (fw_track_desc_t){sizeof(FallFrame), 181});
@@ -78,7 +79,7 @@ static bool init(fw_game_t *g) {
             }
         }
     }
-    return true;
+    return online_init(g);
 }
 static void shutdown_app(fw_game_t *g) {
     App *a = g->state;
@@ -109,7 +110,10 @@ static fw_camera_t camera(const fw_game_t *g, float alpha) {
                          .far_clip = 350};
 }
 int main(int argc, char **argv) {
+    int parsed = online_arguments(argc, argv);
+    if (parsed < 0) return 2;
     const char *mode = argc > 1 ? argv[1] : NULL;
+    if (online_mode()) mode = NULL;
     if (mode && !strcmp(mode, "--studio")) {
         open_studio = true;
         mode = NULL;
@@ -137,14 +141,16 @@ int main(int argc, char **argv) {
                                .width = 1280,
                                .height = 720,
                                .threaded_physics = true,
-                               .rewind_bytes = FW_GAME_REWIND_DEFAULT_BYTES,
+                               .live_session = online_mode(),
+                               .rewind_bytes = online_mode() ? 0 : FW_GAME_REWIND_DEFAULT_BYTES,
                                .threaded_rewind = true,
                                .instance_capacity = 2048,
                                .resizable = true,
                                .player_names = true,
                                .ui_artwork = {.width = 192, .height = 6 * 108},
-                               .fixed_frame = mode != NULL,
-                               .offscreen = mode || getenv("FW_TEST_OFFSCREEN")};
+                               .fixed_frame = mode != NULL || online_scripted(),
+                               .offscreen = mode || online_scripted() || getenv("FW_TEST_OFFSCREEN")};
+    if (online_headless()) return fw_game_run_headless(&config, &m, NULL);
     if (mode && strcmp(mode, "--smoke")) {
         return fw_game_run_headless(&config, &m, mode);
     }

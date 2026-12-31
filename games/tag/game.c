@@ -56,7 +56,7 @@ static void step(void *data, LcRound *r) {
     ++g->ticks[g->it];
     for (unsigned i = 0; i < r->count; ++i) {
         g->body[i].speed = i == g->it ? 6 : 5;
-        team.input[i] = i ? bot(g, i, r->count) : lc_player_intent(lc_input(r));
+        team.input[i] = lc_player_bot(r, i) ? bot(g, i, r->count) : lc_player_intent(lc_player_input(r, i));
     }
     LcTouches hit;
     lc_characters_touch(&team, r, r->time < g->safeUntil ? 0 : ~(1u << g->it), &hit);
@@ -100,6 +100,28 @@ static void draw(const void *data, const LcRound *r, LcScene *s) {
     lc_character_view_profile(s, g->body, 0, r, &view);
 }
 
+static const LcNetField body_fields[] = {
+    LC_NET_QUANTIZED(LcCharacter, x, -32, 32),
+    LC_NET_QUANTIZED(LcCharacter, distance, -32, 32),
+    LC_NET_QUANTIZED(LcCharacter, y, -8, 24),
+    LC_NET_FIELD(LcCharacter, yaw, F32), LC_NET_FIELD(LcCharacter, moving, BOOL),
+    LC_NET_FIELD(LcCharacter, shove, F32), LC_NET_FIELD(LcCharacter, down, F32),
+    LC_NET_FIELD(LcCharacter, rise, F32), LC_NET_FIELD(LcCharacter, sprint, F32),
+    LC_NET_FIELD(LcCharacter, ready, F32), LC_NET_FIELD(LcCharacter, abilities, U32)
+};
+static const LcNetField tag_fields[] = {LC_NET_FIELD(Tag, it, U32)};
+static const LcNetField time_fields[] = {{.type = LC_NET_U32}};
+static const LcNetGroup network_groups[] = {
+    {.offset = offsetof(Tag, body), .stride = sizeof(LcCharacter), .per_player = true,
+     .fields = body_fields, .field_count = sizeof body_fields / sizeof *body_fields},
+    {.stride = sizeof(Tag), .count = 1, .fields = tag_fields, .field_count = 1},
+    {.offset = offsetof(Tag, ticks), .stride = sizeof(unsigned), .per_player = true,
+     .fields = time_fields, .field_count = 1}
+};
+
 LC_GAME(.initialize = initialize, .practice = {.mode = LC_GAME_PRACTICE},
         .cinematic = {.policy = LC_NO_CINEMATIC}, .id = "tag", .state_size = sizeof(Tag), .step = step,
-        .draw = draw, .badge = "Pass it on", .description = "Tag another player.")
+        .draw = draw, .badge = "Pass it on", .description = "Tag another player.",
+        .network = {.revision = 1, .actions = ACTION | LEFT | RIGHT | BOOST | GUARD | THROW | SPRINT,
+                    .aim = true, .groups = network_groups,
+                    .group_count = sizeof network_groups / sizeof *network_groups})

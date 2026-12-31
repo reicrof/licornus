@@ -28,7 +28,7 @@ static void ending(const Counter *c, LcRound *r) {
         }
         if (lc_crossed(t, .12f, r->dt)) {
             char cue[12];
-            snprintf(cue, sizeof cue, "cry%u", c->screams[j - 1]);
+            snprintf(cue, sizeof cue, "cry%u", c->screams[(j - 1) % 12]);
             lc_sound(r, cue);
         }
         if (lc_crossed(t, .79f, r->dt)) {
@@ -78,7 +78,7 @@ static void step(void *data, LcRound *r) {
             p->charges++;
             p->next += c->interval;
         }
-        LcInput input = i ? bot(p, r->time) : lc_input(r);
+        LcInput input = lc_player_bot(r, i) ? bot(p, r->time) : lc_player_input(r, i);
         if (!(input.pressed & ACTION)) {
             continue;
         }
@@ -108,6 +108,26 @@ static void step(void *data, LcRound *r) {
 
 #include "stage.h"
 
+/* Rendering needs budgets and tap history; bot thinking stays on the authority. */
+static const LcNetField round_fields[] = {
+    LC_NET_FIELD(Counter, target, I32), LC_NET_FIELD(Counter, hits, I32),
+    LC_NET_FIELD(Counter, last, I32), LC_NET_FIELD(Counter, interval, F32),
+    LC_NET_FIELD(Counter, endTime, F32), LC_NET_FIELD(Counter, locked, BOOL)
+};
+static const LcNetField player_fields[] = {
+    LC_NET_FIELD(Player, charges, I32), LC_NET_FIELD(Player, taps, I32),
+    LC_NET_FIELD(Player, next, F32), LC_NET_FIELD(Player, press, F32),
+    LC_NET_FIELD(Player, trail[0], F32), LC_NET_FIELD(Player, trail[1], F32),
+    LC_NET_FIELD(Player, trail[2], F32), LC_NET_FIELD(Player, trail[3], F32),
+    LC_NET_FIELD(Player, trail[4], F32)
+};
+static const LcNetGroup network_groups[] = {
+    {.stride = sizeof(Counter), .count = 1, .fields = round_fields,
+     .field_count = sizeof round_fields / sizeof *round_fields},
+    {.offset = offsetof(Counter, player), .stride = sizeof(Player), .per_player = true,
+     .fields = player_fields, .field_count = sizeof player_fields / sizeof *player_fields}
+};
+
 LC_GAME(.initialize = initialize, .practice = {.mode = LC_GAME_PRACTICE},
         .cinematic = {.policy = LC_FIRST_PER_SESSION,
                       .state_size = sizeof(Counter),
@@ -115,4 +135,6 @@ LC_GAME(.initialize = initialize, .practice = {.mode = LC_GAME_PRACTICE},
                       .begin = intro_begin,
                       .draw = intro_draw},
         .id = "quick_tap", .state_size = sizeof(Counter), .step = step, .draw = draw,
+        .network = {.revision = 2, .actions = ACTION, .playable = true, .groups = network_groups,
+                    .group_count = sizeof network_groups / sizeof *network_groups},
         .badge = "One-Tap Wonder", .description = "Win with your only accepted tap.")

@@ -134,11 +134,12 @@ static void stage_draw(const void *data, const LcRound *r, LcScene *s, float sto
     if (c->locked) {
         lc_detail(s, elapsed < 5 ? "Last press locked" : "Winner crowned");
     } else {
-        const Player *p = &c->player[0];
+        unsigned local = r->localPlayer < r->count ? r->localPlayer : 0;
+        const Player *p = &c->player[local];
         lc_detail(s, "%d s remaining    /    %d charges", (int)ceilf(60 - r->time), p->charges);
         lc_charges(s, p->charges, 5, 1 - (p->next - r->time) / c->interval);
     }
-    lc_meter(s, (float)c->hits / c->target);
+    lc_meter(s, c->target > 0 ? (float)c->hits / c->target : 0);
 }
 
 static void draw(const void *data, const LcRound *r, LcScene *s) { stage_draw(data, r, s, -1); }

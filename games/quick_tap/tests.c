@@ -2,6 +2,20 @@
 #define LC_ENTRY rules
 #include "game.c"
 int main(void) {
+    enum { LAST_PLAYER = LC_PLAYERS - 1 };
+    /* A remote human in the highest slot follows exactly the local rules. */
+    Counter remote = {0};
+    LcRound online = {.count = LC_PLAYERS, .routedInputs = true, .humans = (1u << LC_PLAYERS) - 1,
+                      .seed = 31, .winner = -1, .dt = 1.f / 60};
+    initialize(&remote, &online, &(LcPregameContext){0});
+    online.inputs[LAST_PLAYER] = (LcInput){.active = true, .pressed = ACTION};
+    step(&remote, &online);
+    assert(remote.hits == 1 && remote.last == LAST_PLAYER && remote.player[LAST_PLAYER].charges == 4);
+    for (unsigned i = 0; i < LAST_PLAYER; ++i) assert(!remote.player[i].taps);
+    online.inputs[LAST_PLAYER] = (LcInput){0};
+    online.time = 1;
+    step(&remote, &online);
+    assert(remote.hits == 1); /* Idle/reserved humans never run the bot. */
     Counter counter = {0};
     LcRound r = {.count = 2, .seed = 103, .winner = -1, .dt = 1.f / 60};
     initialize(&counter, &r, &(LcPregameContext){0});

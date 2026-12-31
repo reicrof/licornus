@@ -13,7 +13,7 @@ from tools.package import assets, compile_game, copy_assets, read_manifest, vali
 
 ROOT = Path(__file__).resolve().parent
 NATIVE_WINDOWS = sys.platform == 'win32'
-LOCAL_SDK = ROOT/'build'/('fw-integrated-windows' if NATIVE_WINDOWS else 'fw-integrated-linux')/'engine'
+LOCAL_SDK = ROOT/'build'/('fw-network-windows' if NATIVE_WINDOWS else 'fw-network-linux')/'engine'
 DEFAULT_SDK = Path(os.environ.get('FIELDWORK_SDK', LOCAL_SDK))
 COMMON = ['zig', 'cc', '-std=c11', '-Iinclude', '-Wall', '-Wextra', '-Wno-nullability-completeness']
 
@@ -143,11 +143,14 @@ def main():
     args = parser.parse_args()
     if args.sdk is None:
         if args.windows and not NATIVE_WINDOWS:
-            args.sdk = Path(os.environ.get('FIELDWORK_WINDOWS_SDK', ROOT/'build/fw-integrated-windows/engine'))
+            args.sdk = Path(os.environ.get('FIELDWORK_WINDOWS_SDK', ROOT/'build/fw-network-windows/engine'))
         else:
             args.sdk = DEFAULT_SDK
     if not (args.sdk/'include/fieldwork/overlays.h').is_file():
         sys.exit('Use the integrated Fieldwork SDK with overlays and Unicode text (see README).')
+    features = args.sdk/'include/fieldwork/features.h'
+    if not features.is_file() or '#define FW_HAS_NETWORK 1' not in features.read_text():
+        sys.exit('Rebuild Fieldwork with -Dnetwork=true into a fresh SDK directory (see README).')
     recovery_header = args.sdk/'include/fieldwork/recovery.h'
     if not recovery_header.is_file() or 'fw_recovery_align' not in recovery_header.read_text():
         sys.exit('Rebuild the integrated Fieldwork SDK with evaluated-pose matching for character recovery (see README).')

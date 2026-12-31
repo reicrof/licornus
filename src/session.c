@@ -11,6 +11,14 @@ void preview(fw_game_t *g) {
 }
 void pause_game(fw_game_t *g, bool pause) {
     App *a = g->state;
+    if (a->online) {
+        if (pause && a->screen != LIVE && a->screen != COUNTDOWN) return;
+        a->onlineMenu = pause;
+        if (pause) { a->interrupted = a->screen; a->screen = PAUSED; }
+        else { a->screen = a->interrupted; a->inputLost = false; }
+        controls_clear(a);
+        return; /* A local menu must never stop the room's simulation or pump. */
+    }
     if (pause) {
         if (a->screen != LIVE && a->screen != COUNTDOWN) {
             return;
@@ -35,6 +43,11 @@ void leave(fw_game_t *g) {
     }
     App *a = g->state;
     preparation_close(g);
+    lc_online_close(a->online);
+    a->online = NULL;
+    a->onlineMenu = false;
+    a->onlinePrepared = false;
+    a->onlineRun = a->onlineRewarded = 0;
     a->gameBindings = (LcBindings){0};
     a->prep.reopening = false;
     prep_session_begin(&a->prep.session);
@@ -209,15 +222,16 @@ void playground_start(fw_game_t *g, int bots) {
 }
 
 void countdown(fw_game_t *g) { preparation_start(g); }
-static void reward(App *a) {
+void reward_round(App *a) {
     LcRound *r = &a->round;
     Item *i = current(a);
-    if (r->winner >= 0 && r->winner < (int)r->count) {
+    if (!a->online && r->winner >= 0 && r->winner < (int)r->count) {
         if (++a->wins[r->winner] >= a->target && a->party) {
             a->champion = r->winner;
         }
     }
-    if (r->badges & 1) {
+    unsigned local = r->routedInputs ? r->localPlayer : 0;
+    if (local < LC_PLAYERS && (r->badges & (1u << local))) {
         Profile *p = &a->profile;
         for (int j = 0; j < p->unlocked; j++) {
             if (!strcmp(p->award[j].id, i->id)) {
@@ -373,6 +387,10 @@ void update(fw_game_t *g, bool paused) {
     App *a = g->state;
     // Menu updates still run while Fieldwork suspends simulation and the track.
     a->clock++;
+    if (a->online) {
+        online_update_app(g);
+        return;
+    }
     if (a->testing) {
         script_step(g);
     }
@@ -430,7 +448,7 @@ void update(fw_game_t *g, bool paused) {
         capture_highlight(a);
         if (a->round.winner != -1) {
             audio_stop_tracks(a);
-            reward(a);
+            reward_round(a);
             current(a)->played = true;
             a->play = -1;
             a->frame = 0;

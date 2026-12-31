@@ -2,5 +2,5 @@
   "manifestVersion": 1, "id": "ready_only", "version": "1.0.0",
   "title": "Route readiness", "instructions": "Choose a route.", "controls": "Choose a route, then Start round.",
   "min": 1, "max": 12, "distribution": "package", "cinematic": {"policy": "none"},
-  "requires": {"licornusApi": 6, "features": [], "assets": []}
+  "requires": {"licornusApi": 7, "features": [], "assets": []}
 }
