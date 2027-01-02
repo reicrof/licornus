@@ -14,7 +14,7 @@ ui = assets / "Resources/UI"
 themes = ui / "Themes"
 out = Path("assets/menu")
 out.mkdir(parents=True, exist_ok=True)
-sheet = Image.new("RGBA", (3240, 2500))
+sheet = Image.new("RGBA", (2048, 2048))
 order = ("Classic", "Forest", "Golden", "MidasTouch", "Midnight", "Ocean", "Outrun", "Rose")
 
 
@@ -37,14 +37,39 @@ for name in order:
     header.append("    {" + ", ".join(rgb) + ", " + str(values["panel"][1]) + "},")
 header.append("};")
 
-for i, file in enumerate(("MainMenuBG", "MainMenuBGMidas", "MainMenuBGOR")):
-    with Image.open(assets / "Sprites/UI" / (file + ".png")) as image:
-        sheet.paste(image.resize((1600, 900), Image.Resampling.LANCZOS), (4 + 1610*(i%2), 4 + 910*(i//2)))
-sheet.paste(Image.open(themes / "GoldenMetal.png"), (1614, 914))
+# Downsample only the three full-screen backgrounds. Keep the relief normals,
+# pointer, metal and glyphs at their original resolution. Emit the same source
+# rectangles the renderer will use so sheet packing lives in one place.
+backgrounds = [(4, 4, 800, 450), (812, 4, 800, 450), (4, 462, 800, 450)]
+plates = [(812, 464, 912, 160), (812, 644, 512, 160), (1340, 644, 160, 160),
+          (812, 824, 1200, 160), (812, 1004, 777, 160)]
+metal = (1620, 4, 64, 256)
+pointer = (1712, 4, 192, 288)
+glyph_y, columns = 1180, 24
+rows = (95 + columns - 1) // columns
 
-for n, width in enumerate((912, 512, 160, 1200, 777)):
-    sheet.paste(plate(width,160), (1940,920+n*180))
-sheet.paste(hand(ui / "Midas/LibHandPointing.bytes"), (1712, 914))
+
+def rect(values):
+    return "{" + ", ".join(map(str, values)) + "}"
+
+
+for name, boxes in (("themeBackgrounds", backgrounds), ("themePlates", plates)):
+    header.append(f"static const fw_ui_rect_t {name}[] = {{")
+    header.extend("    " + rect(box) + "," for box in boxes)
+    header.append("};")
+header.append("static const fw_ui_rect_t themePointer = " + rect(pointer) + ";")
+# Inset the metal source by half a texel to avoid sampling its neighbours.
+x, y, w, h = metal
+header.append("static const fw_ui_rect_t themeMetal = " + rect((x + .5, y + .5, w - 1, h - 1)) + ";")
+header.append(f"enum {{ GLYPH_TOP = {glyph_y}, GLYPH_COLUMNS = {columns}, GLYPH_ROWS = {rows} }};")
+
+for file, box in zip(("MainMenuBG", "MainMenuBGMidas", "MainMenuBGOR"), backgrounds):
+    with Image.open(assets / "Sprites/UI" / (file + ".png")) as image:
+        sheet.paste(image.resize(box[2:], Image.Resampling.LANCZOS), box[:2])
+sheet.paste(Image.open(themes / "GoldenMetal.png"), metal[:2])
+for x, y, width, height in plates:
+    sheet.paste(plate(width, height), (x, y))
+sheet.paste(hand(ui / "Midas/LibHandPointing.bytes"), pointer[:2])
 for notice in ("LibHand-ATTRIBUTION.txt","LibHand-LICENSE.txt"):
     (out / notice).write_text("\n".join(line.rstrip() for line in (ui/"Midas"/notice).read_text().splitlines())+"\n")
 
@@ -72,7 +97,7 @@ for row, path in enumerate(fonts):
     for i in range(95):
         letter = chr(32 + i)
         advances.append(f"{font.getlength(letter):.4f}f")
-        x, y = (i % 38) * 84, 1830 + row * 216 + (i // 38)*72
+        x, y = (i % columns) * 84, glyph_y + (row * rows + i // columns) * 72
         draw.text((x+8, y+52), letter, fill="white", font=font, anchor="ls")
     header.append("    {" + ", ".join(advances) + "},")
 header.append("};")

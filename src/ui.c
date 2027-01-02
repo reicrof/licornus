@@ -111,7 +111,8 @@ static bool type_line(App *a, const char *text, int font, float x, float cy, flo
     }
     for (const char *p = text; *p; p++) {
         int index = *p - 32;
-        fw_ui_rect_t src = {index % 38 * 84, 1830 + font * 216 + index / 38 * 72, 84, 72};
+        fw_ui_rect_t src = {index % GLYPH_COLUMNS * 84,
+                            GLYPH_TOP + (font * GLYPH_ROWS + index / GLYPH_COLUMNS) * 72, 84, 72};
         fw_ui_rect_t dst = {x - 8 * scale, cy - 36 * scale, 84 * scale, 72 * scale};
         if (index) {
             if (raised) {
@@ -203,7 +204,7 @@ static void frame_panel(App *a, float x, float y, float w, float h) {
 static void backdrop(App *a) {
     int theme = a->profile.theme;
     if (a->menuArt) {
-        fw_ui_rect_t src = {theme == 3 ? 1614 : 4, theme == 6 ? 914 : 4, 1600, 900};
+        fw_ui_rect_t src = themeBackgrounds[theme == 3 ? 1 : theme == 6 ? 2 : 0];
         float factor = a->scale / a->ui.scale;
         float w = a->ui.width / factor, h = a->ui.height / factor;
         fw_ui_image(&a->ui, (fw_ui_rect_t){640 - w * .5f, 360 - h * .5f, w, h}, src, 0xffffffff,
@@ -272,8 +273,7 @@ static float gold_button(App *a, uint64_t id, fw_ui_rect_t box, bool hover, bool
     box.h -= dy;
     float aspect = box.w / box.h;
     int n = aspect > 6.6f ? 3 : aspect > 5.3f ? 0 : aspect > 4.f ? 4 : aspect > 1.95f ? 1 : 2;
-    int widths[] = {912, 512, 160, 1200, 777};
-    fw_ui_rect_t source = {1940, 920 + n * 180, widths[n], 160};
+    fw_ui_rect_t source = themePlates[n];
     unsigned tint = down ? 0xda8211ff : selected ? 0xffb11fff : 0xff9e1aff;
     if (!a->menuArt || !fw_ui_image(&a->ui, box, source, tint, FW_UI_RELIEF)) {
         fw_ui_plate(&a->ui, box, box.h * .15f, 0xedb74eff);
@@ -325,8 +325,7 @@ static void button(App *a, float x, float y, float w, float h, int code, int arg
         cy += gold_button(a, id, box, hover, down, hot);
     } else if (gold && a->menuArt) {
         rect(a, x, y, w, h, 3, edge, 255);
-        fw_ui_image(&a->ui, (fw_ui_rect_t){x + 2, y + 2, w - 4, h - 4},
-                    (fw_ui_rect_t){1614.5f, 914.5f, 63, 255},
+        fw_ui_image(&a->ui, (fw_ui_rect_t){x + 2, y + 2, w - 4, h - 4}, themeMetal,
                     down    ? 0xd2b779ff
                     : hover ? 0xfff9daff
                             : 0xffffffff,
@@ -1562,7 +1561,7 @@ static void menu_pointer(fw_game_t *g) {
             rect(a, x - r, y - r, 2 * r, 2 * r, r, 0xffb326, 7);
         }
         fw_ui_image(&a->ui, (fw_ui_rect_t){x - 3.764f, y - 21.065f, 48, 72},
-                    (fw_ui_rect_t){1712, 914, 192, 288}, 0xffffffff, FW_UI_FLAT_IMAGE);
+                    themePointer, 0xffffffff, FW_UI_FLAT_IMAGE);
         sparkle(a, x, y, 4, a->profile.reducedMotion ? 0 : a->clock * (1.6f / RATE), 0xfffac0, 255);
     }
 }
