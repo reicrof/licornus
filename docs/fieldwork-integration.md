@@ -2,12 +2,12 @@
 
 ## Reproducing this build
 
-Use Fieldwork `d244b33` from `main`. This revision includes packed assets, scroll clipping, overlays for displaced surfaces, F11 snapshots, synchronized audio, pose capture and effect containment. It uses engine plugin ABI 88 and Licornus ABI 7.
+Use Fieldwork `f0e1ca9` from `main`. This revision includes the [release texture pipeline](release-textures.md) with ASTC and BC7 mipmaps, RGBA8 fallback and the offline encoder. It also supports packed assets, scroll clipping, overlays for displaced surfaces, F11 snapshots, synchronized audio, pose capture and effect containment. It uses engine plugin ABI 88 and Licornus ABI 7.
 
-Run these commands from a Fieldwork checkout containing the merge commit.
+Run these commands from a Fieldwork checkout containing this revision.
 
 ```sh
-git worktree add --detach ../fieldwork-licornus d244b3360c3540d67e76fd1cb8dc0e870b93b7d3
+git worktree add --detach ../fieldwork-licornus f0e1ca974f8e200b00209257591b3ea6359fcb60
 export FIELDWORK_TREE="$(cd ../fieldwork-licornus && pwd)"
 ```
 

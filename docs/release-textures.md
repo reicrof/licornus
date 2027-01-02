@@ -1,0 +1,7 @@
+# Release textures
+
+Build both the host SDK and target SDK with Fieldwork texture support. Install the build dependencies from Fieldwork's `tools/texture-requirements.txt` into a Python 3.12 environment. Pass the interpreter with `-Dtexture-python=/path/to/venv/bin/python`. Packed release builds automatically select ASTC on macOS arm64 and BC7 on other supported targets. If the SDK or Python modules are missing, auto keeps the original assets. To require compressed output on a release builder, override with `-Dtextures=astc` or `-Dtextures=bc7`. Use `-Dtextures=off` for the original packaging path. Loose assets and Debug builds stay on the original path. A target needs only one codec in its package and the runtime supports RGBA8 fallback.
+
+Validation and character baking run before texture processing. Only the disposable staging tree changes. GLB material textures are eligible when the compressed model shrinks. The editor humanoid, UI masks, faces, fonts and source models retain their original representation. The tool updates the byte count in the part index for modified models. Cached blocks live in the Zig cache under `texture-blocks`.
+
+Guide images already have a combined sheet. The packaged game keeps the sheet, trims unused transparent edges without changing slot origins, and records the original dimensions in `tutorial.sizes` for layout. This lets the catalog skip opening every individual guide PNG. Loose content and separately installed packages still support the original PNG lookup. Rebuild from source when changing guide art.

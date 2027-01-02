@@ -100,10 +100,15 @@ pub fn main(process: std.process.Init) !void {
         defer fs.removeTree(scratch) catch {};
         const v: Validator = .{ .check = args[3], .shared = "assets", .strict = eq(args[2], "release") };
         try shared(v, dest, scratch);
-        for (args[5..]) |id| {
+        const cook = !eq(args[5], "off");
+        for (args[if (cook) @as(usize, 10) else 6..]) |id| {
             const folder = join(join(dest, "bundled"), id);
             try v.game(join("games", id), folder, null);
             try fs.mkdir(join(folder, "assets"));
+        }
+        if (cook) {
+            const sdk_tools = std.fs.path.dirname(args[8]) orelse return error.MissingTextureTools;
+            _ = try fs.run(&.{ args[6], "-B", args[7], args[5], sdk_tools, dest, args[9] });
         }
         return;
     }

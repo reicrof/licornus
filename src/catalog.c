@@ -59,6 +59,39 @@ static bool available(const char *id, const char *type) {
     }
     return file_ok(path);
 }
+// Release builds keep only the validated tutorial sheet and original
+// dimensions. Loose games and shared collection artwork still use PNGs.
+static bool image_size(const Item *item, const Asset *ref, const char *path, float *aspect) {
+    if (ref->local) {
+        char index[768];
+        SET(index, "%s/assets/tutorial.sizes", item->dir);
+        FILE *f = fopen(LC_FILE(index), "rb");
+        if (f) {
+            char name[32], line[96];
+            bool valid = false;
+            if (fgets(line, sizeof line, f) && !strncmp(line, "lc-images-1", 11)) {
+                while (fgets(line, sizeof line, f)) {
+                    unsigned w, h;
+                    if (sscanf(line, "%31s %5u %5u", name, &w, &h) == 3 && !strcmp(name, ref->name)
+                        && w && h && w <= 4096 && h <= 4096) {
+                        *aspect = (float)w / h;
+                        valid = true;
+                        break;
+                    }
+                }
+            }
+            fclose(f);
+            SET(index, "%s/assets/tutorial.png", item->dir);
+            return valid && file_ok(index);
+        }
+    }
+    SDL_Surface *image = SDL_LoadPNG(LC_FILE(path));
+    bool valid = image && image->w > 0 && image->h > 0 && image->w <= 4096 && image->h <= 4096;
+    if (valid) *aspect = (float)image->w / image->h;
+    SDL_DestroySurface(image);
+    return valid;
+}
+
 static bool asset(App *a, Item *i, const char *id, bool required) {
     char path[720];
     Asset ref = resolve_asset(id, i->dir, i->collection, required);
@@ -66,18 +99,16 @@ static bool asset(App *a, Item *i, const char *id, bool required) {
     const char *name = ref.name;
     asset_path(path, sizeof path, &ref, i->dir);
     if (ref.kind == IMAGE) {
-        SDL_Surface *image = SDL_LoadPNG(LC_FILE(path));
-        bool valid = image && image->w > 0 && image->h > 0 && image->w <= 4096 && image->h <= 4096;
         unsigned slot = i->imageCount++;
         SET(i->images[slot], "%s", name);
-        if (valid) {
-            i->imageAspect[slot] = (float)image->w / image->h;
-        }
-        SDL_DestroySurface(image);
+        bool valid = image_size(i, &ref, path, &i->imageAspect[slot]);
         if (required && !valid) {
             report(a, i, "Missing or incompatible image %.180s", path);
             return false;
         }
+        // The guide sheet and the size record satisfy the packaged reference.
+        // A second generic file check would require the discarded source PNG.
+        return true;
     } else if (ref.kind == EFFECT_SHEET) {
         bool blood = !strcmp(ref.name, "blood"), impacts = !strcmp(ref.name, "impacts");
         bool available = a->headless ? valid_effect_sheet(path, name)

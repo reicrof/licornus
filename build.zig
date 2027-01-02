@@ -128,6 +128,7 @@ fn tool(b: *Build, target: Target, name: Str, source: Str) *Compile {
     }) });
 }
 
+const TextureProfile = enum { auto, off, astc, bc7 };
 const Config = struct {
     target: Target,
     platform: Platform,
@@ -143,6 +144,8 @@ const Config = struct {
     out: ?Str,
     use_pack: bool,
     source_zip: Build.LazyPath,
+    textures: TextureProfile,
+    python: Str,
 
     fn output(c: Config, b: *Build, mode: Mode) Str {
         return c.out orelse b.fmt("build/{s}{s}", .{ @tagName(c.platform), if (mode == .Debug) @as(Str, "") else "-release" });
@@ -164,6 +167,27 @@ const Config = struct {
         run.addFileArg(translate.getOutput());
         run.addArg(symbol);
         return run.addOutputDirectoryArg("snapshot");
+    }
+
+    // Decide before creating the Run step. The chosen profile is part of
+    // its cache key, even when build dependencies change between runs.
+    fn textureProfile(c: Config, b: *Build, mode: Mode) !TextureProfile {
+        if (mode == .Debug or !c.use_pack or c.textures == .off) return .off;
+        for ([_]Str{ c.host_sdk, c.sdk }) |sdk| {
+            const cooker = b.pathJoin(&.{ sdk, "tools/fieldwork_textures.py" });
+            std.Io.Dir.cwd().access(b.graph.io, cooker, .{}) catch {
+                if (c.textures == .auto) return .off;
+                std.log.err("GPU textures require an updated Fieldwork SDK at {s}", .{sdk});
+                return error.MissingTextureSdk;
+            };
+        }
+        if (c.textures != .auto) return c.textures;
+        const astc = c.platform == .@"macos-arm64";
+        const encoder = if (astc) @as(Str, "astc_encoder") else "ispc_texcomp";
+        const probe = "import importlib.util as u, sys; sys.exit(any(u.find_spec(m) is None for m in sys.argv[1:]))";
+        var code: u8 = undefined;
+        _ = b.runAllowFail(&.{ c.python, "-B", "-c", probe, "PIL", "numpy", encoder }, &code, .ignore) catch return .off;
+        return if (astc) .astc else .bc7;
     }
 
     fn product(c: Config, b: *Build, mode: Mode, checks: ?*Build.Step, compress: ?*Run) !*Run {
@@ -188,6 +212,14 @@ const Config = struct {
         prepare.addArgs(&.{ "prepare-assets", if (mode == .Debug) "dev" else "release" });
         prepare.addArtifactArg(c.native_check);
         const prepared = prepare.addOutputDirectoryArg("prepared");
+        const profile = try c.textureProfile(b, mode);
+        prepare.addArg(@tagName(profile));
+        if (profile != .off) {
+            prepare.addArg(c.python);
+            prepare.addFileArg(b.path("tools/texture_pack.py"));
+            prepare.addFileArg(sdk_path.path(b, "tools/fieldwork_textures.py"));
+            prepare.addArg(b.cache_root.join(b.allocator, &.{"texture-blocks"}) catch @panic("OOM"));
+        }
         try assets.track(b, prepare, "assets");
         const finish = assets.pack(b, sdk_path, "Finalize validated assets");
         const pack = assets.output(finish, "assets.zip");
@@ -366,6 +398,8 @@ pub fn build(b: *Build) !void {
     try assets.source(b, compress, "assets", "assets");
     const c: Config = .{
         .source_zip = source_zip,
+        .textures = b.option(TextureProfile, "textures", "Release GPU textures: auto, off, astc, bc7") orelse .auto,
+        .python = b.option(Str, "texture-python", "Python with the offline texture encoders") orelse "python3",
         .use_pack = b.option(bool, "packed", "Ship game data in assets.zip") orelse true,
         .target = target,
         .platform = platform,
