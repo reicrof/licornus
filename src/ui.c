@@ -112,7 +112,7 @@ static bool type_line(App *a, const char *text, int font, float x, float cy, flo
     for (const char *p = text; *p; p++) {
         int index = *p - 32;
         fw_ui_rect_t src = {index % GLYPH_COLUMNS * 84,
-                            GLYPH_TOP + (font * GLYPH_ROWS + index / GLYPH_COLUMNS) * 72, 84, 72};
+                            glyphTop[font] + index / GLYPH_COLUMNS * 72, 84, 72};
         fw_ui_rect_t dst = {x - 8 * scale, cy - 36 * scale, 84 * scale, 72 * scale};
         if (index) {
             if (raised) {

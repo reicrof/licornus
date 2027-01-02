@@ -1999,6 +1999,12 @@ static void inspect(fw_game_t *g) {
         if (!a->menuArt || !a->uiClick[0] || !a->uiHover[0] || !a->uiClick[1] || !a->uiHover[1]) {
             return fail(g, "theme artwork or interaction sounds");
         }
+        // The previous overlay must have selected the right sheet, including
+        // both returns to the shared background after a theme switch.
+        static const unsigned expected[] = {0, 0, 0, 1, 0, 0, 2, 0};
+        if (a->clock >= 2 && a->clock <= 9 && a->boundAtlas != a->menuSheets[expected[a->clock - 2]]) {
+            return fail(g, "wrong menu wallpaper");
+        }
         if (a->clock > 8) {
             fw_game_exit(g, 0);
             return;

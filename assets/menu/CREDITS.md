@@ -1,6 +1,6 @@
 # GameJam menu assets
 
-The UI atlas uses MainMenuBG, MainMenuBGMidas, MainMenuBGOR and GoldenMetal from GameJam2026. Its lettering uses Cinzel SemiBold, Barlow Black and Source Sans 3 Semibold. The font licenses accompany this file.
+The UI atlases use MainMenuBG, MainMenuBGMidas, MainMenuBGOR and GoldenMetal from GameJam2026. The lettering uses Cinzel SemiBold, Barlow Black and Source Sans 3 Semibold. The font licenses accompany this file.
 
 The gold cursor is a shaded projection of the GameJam pose of LibHand, by Marin Saric and contributors. See LibHand-ATTRIBUTION.txt and LibHand-LICENSE.txt for the original source, changes and CC BY 3.0 terms.
 

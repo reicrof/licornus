@@ -592,27 +592,57 @@ void preparation_draw(App *a) {
     }
 }
 
+// Fieldwork retains sprite sheets for the renderer session. Six palettes
+// share the Classic wallpaper. Load Midas and Outrun only on first use.
+static const fw_sprite_atlas_t *menu_sheet(fw_game_t *g, bool playing) {
+    static const char *const files[] = {
+        "assets/menu/classic.atlas", "assets/menu/midas.atlas", "assets/menu/outrun.atlas",
+        "assets/menu/classic_controls.atlas", "assets/menu/midas_controls.atlas"};
+    App *a = g->state;
+    _Static_assert(ARRAY(files) == ARRAY(a->menuSheets), "one cache entry per UI sheet");
+    int theme = a->profile.theme;
+    unsigned slot = theme == 3 ? 1 : theme == 6 ? 2 : 0;
+    // A still-bound menu already contains the controls. If a tutorial took
+    // its place, the HUD only needs the buttons and lettering, not the wall.
+    if (playing && (!a->boundAtlas || a->boundAtlas != a->menuSheets[slot])) {
+        if (theme == 2) slot = 3;
+        if (theme == 3) slot = 4;
+    }
+    if (!(a->menuSheetsTried & (1u << slot))) {
+        a->menuSheetsTried |= 1u << slot;
+        a->menuSheets[slot] = fw_renderer_load_sprite_atlas(g->renderer, files[slot], 1, 1);
+        if (!a->menuSheets[slot]) {
+            fprintf(stderr, "Menu artwork unavailable at %s. %s\n", files[slot], SDL_GetError());
+        }
+    }
+    return a->menuSheets[slot];
+}
+
 void preparation_atlas(fw_game_t *g) {
     App *a = g->state;
     Item *i = current(a);
     bool presentation = (a->screen == HOW || a->screen == COUNTDOWN) && !in_playground(a);
-    const fw_sprite_atlas_t *atlas = a->menuAtlas;
-    bool board = (a->screen == LIVE || a->screen == PLAYBACK || a->screen == PAUSED) &&
-                 a->scene.canvas.images;
+    bool play = a->screen == LIVE || a->screen == PLAYBACK || a->screen == PAUSED;
+    bool board = play && a->scene.canvas.images;
+    // Rebinding a linear sheet can decode and upload it again under HDR.
+    // Only the two gold HUDs use menu artwork during ordinary play.
+    if (play && !board && a->profile.theme != 2 && a->profile.theme != 3) {
+        return;
+    }
+    const fw_sprite_atlas_t *guide = NULL;
     if ((presentation || board) && i && i->imageCount) {
         if (!i->pregameAtlas) {
             char path[768];
             SET(path, "%s/assets/tutorial.png", i->dir);
             i->pregameAtlas = fw_renderer_load_sprite_atlas(g->renderer, path, 1, 1);
         }
-        if (i->pregameAtlas) {
-            atlas = i->pregameAtlas;
-        }
+        guide = i->pregameAtlas;
     }
-    a->menuArt = atlas == a->menuAtlas && atlas;
-    if (atlas) {
-        fw_renderer_set_ui_atlas(g->renderer, atlas);
+    const fw_sprite_atlas_t *atlas = guide ? guide : menu_sheet(g, play);
+    if (atlas != a->boundAtlas && fw_renderer_set_ui_atlas(g->renderer, atlas)) {
+        a->boundAtlas = atlas;
     }
+    a->menuArt = !guide && atlas && a->boundAtlas == atlas;
 }
 void preparation_post(fw_game_t *g, const fw_view_t *v, fw_frame_overlay_t *out) {
     App *a = g->state;

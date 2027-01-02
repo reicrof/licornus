@@ -77,10 +77,7 @@ static bool init(fw_game_t *g) {
         studio_open(g);
     }
     if (g->renderer) {
-        const fw_sprite_atlas_t *sheet =
-            fw_renderer_load_sprite_atlas(g->renderer, "assets/menu/themes.png", 1, 1);
-        a->menuAtlas = sheet;
-        a->menuArt = sheet && fw_renderer_set_ui_atlas(g->renderer, sheet);
+        preparation_atlas(g);
         unsigned buses[] = {1, 10};
         a->audio = fw_audio_open(buses, 2);
         if (a->audio) {

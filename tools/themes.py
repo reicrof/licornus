@@ -14,7 +14,6 @@ ui = assets / "Resources/UI"
 themes = ui / "Themes"
 out = Path("assets/menu")
 out.mkdir(parents=True, exist_ok=True)
-sheet = Image.new("RGBA", (2048, 2048))
 order = ("Classic", "Forest", "Golden", "MidasTouch", "Midnight", "Ocean", "Outrun", "Rose")
 
 
@@ -37,16 +36,21 @@ for name in order:
     header.append("    {" + ", ".join(rgb) + ", " + str(values["panel"][1]) + "},")
 header.append("};")
 
-# Downsample only the three full-screen backgrounds. Keep the relief normals,
-# pointer, metal and glyphs at their original resolution. Emit the same source
-# rectangles the renderer will use so sheet packing lives in one place.
-backgrounds = [(4, 4, 800, 450), (812, 4, 800, 450), (4, 462, 800, 450)]
-plates = [(812, 464, 912, 160), (812, 644, 512, 160), (1340, 644, 160, 160),
-          (812, 824, 1200, 160), (812, 1004, 777, 160)]
-metal = (1620, 4, 64, 256)
-pointer = (1712, 4, 192, 288)
-glyph_y, columns = 1180, 24
-rows = (95 + columns - 1) // columns
+# Each menu uses one linear UI sheet. Put only that wallpaper and the
+# controls that can appear over it on the same sheet. Legacy Gold shares
+# Classic's background, so its Barlow labels and metal live there too.
+classic = Image.new("RGBA", (1608, 1352))
+midas = Image.new("RGBA", (1608, 2288))
+outrun = Image.new("RGBA", (1608, 908))
+# Controls come first, so the same pixel coordinates work on the small
+# HUD-only sheets. The wallpaper always occupies the last 908 rows.
+wall_height = 908
+backgrounds = [(4, sheet.height - wall_height + 4, 1600, 900) for sheet in (classic, midas, outrun)]
+plates = [(4, 4, 912, 160), (924, 4, 512, 160), (792, 340, 160, 160),
+          (4, 172, 1200, 160), (4, 340, 777, 160)]
+metal = (1400, 4, 64, 256)
+pointer = (1328, 172, 192, 288)
+glyph_y, columns = (508, 4, 940), 16
 
 
 def rect(values):
@@ -61,15 +65,17 @@ header.append("static const fw_ui_rect_t themePointer = " + rect(pointer) + ";")
 # Inset the metal source by half a texel to avoid sampling its neighbours.
 x, y, w, h = metal
 header.append("static const fw_ui_rect_t themeMetal = " + rect((x + .5, y + .5, w - 1, h - 1)) + ";")
-header.append(f"enum {{ GLYPH_TOP = {glyph_y}, GLYPH_COLUMNS = {columns}, GLYPH_ROWS = {rows} }};")
+header.append(f"enum {{ GLYPH_COLUMNS = {columns} }};")
+header.append("static const int glyphTop[] = " + rect(glyph_y) + ";")
 
-for file, box in zip(("MainMenuBG", "MainMenuBGMidas", "MainMenuBGOR"), backgrounds):
+for file, sheet, background in zip(("MainMenuBG", "MainMenuBGMidas", "MainMenuBGOR"),
+                                   (classic, midas, outrun), backgrounds):
     with Image.open(assets / "Sprites/UI" / (file + ".png")) as image:
-        sheet.paste(image.resize(box[2:], Image.Resampling.LANCZOS), box[:2])
-sheet.paste(Image.open(themes / "GoldenMetal.png"), metal[:2])
+        sheet.paste(image.resize(background[2:], Image.Resampling.LANCZOS), background[:2])
+classic.paste(Image.open(themes / "GoldenMetal.png"), metal[:2])
 for x, y, width, height in plates:
-    sheet.paste(plate(width, height), (x, y))
-sheet.paste(hand(ui / "Midas/LibHandPointing.bytes"), pointer[:2])
+    midas.paste(plate(width, height), (x, y))
+midas.paste(hand(ui / "Midas/LibHandPointing.bytes"), pointer[:2])
 for notice in ("LibHand-ATTRIBUTION.txt","LibHand-LICENSE.txt"):
     (out / notice).write_text("\n".join(line.rstrip() for line in (ui/"Midas"/notice).read_text().splitlines())+"\n")
 
@@ -87,24 +93,31 @@ for i, digit in enumerate('123'):
 
 # A stable printable-ASCII subset for the title, button and small-copy faces.
 # Player names and international text continue to use the Unicode name renderer.
-draw = ImageDraw.Draw(sheet)
 fonts = [ui / "Midas/Cinzel-SemiBold.ttf", themes / "Barlow-Black.ttf",
          ui / "Midas/SourceSans3-Semibold.ttf"]
 header.append("static const float typeAdvance[3][95] = {")
-for row, path in enumerate(fonts):
+for top, path, sheet in zip(glyph_y, fonts, (midas, classic, midas)):
+    draw = ImageDraw.Draw(sheet)
     font = ImageFont.truetype(str(path), 48)
     advances = []
     for i in range(95):
         letter = chr(32 + i)
         advances.append(f"{font.getlength(letter):.4f}f")
-        x, y = (i % columns) * 84, glyph_y + (row * rows + i // columns) * 72
+        x, y = (i % columns) * 84, top + (i // columns) * 72
         draw.text((x+8, y+52), letter, fill="white", font=font, anchor="ls")
     header.append("    {" + ", ".join(advances) + "},")
 header.append("};")
 for license_path in (ui/"Midas/Cinzel-OFL.txt", themes/"Barlow-OFL.txt", ui/"Midas/SourceSans3-OFL.txt"):
     shutil.copy2(license_path, out)
 Path("src/theme_data.inc").write_text("\n".join(header) + "\n")
-sheet.save(out / "themes.png")
+# Fieldwork stores .png entries verbatim. The .atlas files contain PNG
+# with stored blocks so the asset packer can compress them once, off the
+# render path. First use and HDR sheet switches then skip DEFLATE decoding.
+for name, sheet in (("classic", classic), ("midas", midas), ("outrun", outrun)):
+    sheet.save(out / (name + ".atlas"), format="PNG", compress_level=0)
+    if sheet.height > wall_height:
+        controls = sheet.crop((0, 0, sheet.width, sheet.height - wall_height))
+        controls.save(out / (name + "_controls.atlas"), format="PNG", compress_level=0)
 
 for cue, file in (("click", assets/"SoundEffects/doom_shotgun_firing_sound_effect.mp3"),
                   ("hover", assets/"SoundEffects/uzi-reload.mp3"),

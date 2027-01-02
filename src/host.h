@@ -261,7 +261,8 @@ typedef struct {
     bool orbitDrag;
     LcRound round;
     PregameHost prep;
-    const fw_sprite_atlas_t *menuAtlas;
+    const fw_sprite_atlas_t *menuSheets[5], *boundAtlas;
+    unsigned menuSheetsTried;
     fw_alloc_t *level;
     void *state;
     LcScene scene;
